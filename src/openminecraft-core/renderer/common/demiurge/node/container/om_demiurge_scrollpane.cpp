@@ -396,6 +396,17 @@ void OMDemiurgeScrollPane::update()
     maxScrollX = std::max(0.0f, contentWidth - viewWidth);
     maxScrollY = std::max(0.0f, contentHeight - viewHeight);
 
+    // If the content fits, the bar must disappear even if the previous layout
+    // still reserved space for it during this frame.
+    if (maxScrollY <= 0.5f)
+    {
+        verticalVisible = false;
+    }
+    if (maxScrollX <= 0.5f)
+    {
+        horizontalVisible = false;
+    }
+
     // Only react to a meaningful shrink. The content viewport can jitter by a
     // pixel while scrollbars are laid out, and clamping on every jitter would
     // cancel wheel/bounce/inertia animations.

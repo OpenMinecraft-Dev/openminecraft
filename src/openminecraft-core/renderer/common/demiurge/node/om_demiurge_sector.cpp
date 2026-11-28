@@ -1,5 +1,6 @@
 
 #include "openminecraft/renderer/common/demiurge/node/om_demiurge_sector.hpp"
+#include "openminecraft/renderer/common/animation/om_animation_easing.hpp"
 #include "openminecraft/renderer/common/demiurge/om_demiurge_geometry.hpp"
 #include "openminecraft/renderer/common/demiurge/om_demiurge_srgb.hpp"
 #include "openminecraft/renderer/common/demiurge/om_demiurge_rendererhandler.hpp"
@@ -9,6 +10,15 @@
 namespace openminecraft::renderer::common::demiurge::node
 {
 OMDemiurgeSectorNode::OMDemiurgeSectorNode() = default;
+
+void OMDemiurgeSectorNode::animateAngles(float begin, float end, float seconds)
+{
+    animatedBeginAngle.setTo(0.0f);
+    animatedEndAngle.setTo(0.0f);
+    animatedBeginAngle.animateTo(begin, animation::easeOutCubic<float>, seconds);
+    animatedEndAngle.animateTo(end, animation::easeOutCubic<float>, seconds);
+    useAnimatedAngles = true;
+}
 OMDemiurgeSectorNode::~OMDemiurgeSectorNode() = default;
 
 auto OMDemiurgeSectorNode::submit(OMDemiurgeRendererHandler *handler, uint32_t depth) -> void
@@ -19,7 +29,7 @@ auto OMDemiurgeSectorNode::submit(OMDemiurgeRendererHandler *handler, uint32_t d
         this->handler = handler;
         goto update;
     }
-    if (stylesStorage.isModified())
+    if (stylesStorage.isModified() || useAnimatedAngles)
     {
     update:
         auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound");
@@ -30,8 +40,8 @@ auto OMDemiurgeSectorNode::submit(OMDemiurgeRendererHandler *handler, uint32_t d
         t->depth = depth;
         t->factor = stylesStorage.get<float>("factor", 2.0f);
         t->scale = stylesStorage.get<glm::vec2>("scale", glm::vec2(1.0f));
-        t->beginAngle = stylesStorage.get<float>("beginAngle", 0.0f);
-        t->endAngle = stylesStorage.get<float>("endAngle", 3.1415926 / 2);
+        t->beginAngle = useAnimatedAngles ? animatedBeginAngle.get() : stylesStorage.get<float>("beginAngle", 0.0f);
+        t->endAngle = useAnimatedAngles ? animatedEndAngle.get() : stylesStorage.get<float>("endAngle", 3.1415926 / 2);
 
         glm::vec3 defaultNormal = glm::vec3(0.0f, 0.0f, 1.0f);
         glm::vec3 targetNormal = glm::normalize(stylesStorage.get<glm::vec3>("rotationPivot", {0.0f, 0.0f, 1.0f}));

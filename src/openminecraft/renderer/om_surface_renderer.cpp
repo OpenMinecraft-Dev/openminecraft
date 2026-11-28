@@ -586,6 +586,11 @@ void OMSurfaceRenderer::rebuildTickerView()
         tickerList->umount(child);
     }
 
+    auto tickerContentSpace = std::make_shared<node::OMDemiurgePane>();
+    tickerContentSpace->style("width", OMDemiurgeSize::fill());
+    tickerContentSpace->style("height", OMDemiurgeSize::pixels(10.0f));
+    tickerList->mountDirect(tickerContentSpace);
+
     if (tickerPath.empty() || !tickerPath.back())
     {
         tickerList->mountDirect(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
@@ -605,10 +610,9 @@ void OMSurfaceRenderer::rebuildTickerView()
                 {"width", OMDemiurgeSize::fill()}});
     if (tickerPath.size() > 1)
     {
-        auto back = std::make_shared<node::controls::OMDemiurgeButton>(fontset.get());
-        back->style("label", "Back");
-        back->style("textHeight", 10);
-        back->style("width", OMDemiurgeSize::pixels(56.0f));
+        auto back = std::make_shared<node::controls::OMDemiurgeIconButton>(20.0f);
+        back->setIcon("M 11 2 L 4 7 L 11 12 L 11 9 L 13 9 L 13 5 L 11 5 Z", 14.0f);
+        back->setIconColor({1.0f, 1.0f, 1.0f, 1.0f});
         back->setBackgroundColor({0.17f, 0.17f, 0.20f, 1.0f});
         back->setOnClick([this]() {
             if (tickerPath.size() > 1)
@@ -647,7 +651,7 @@ void OMSurfaceRenderer::rebuildTickerView()
 
     auto body = std::make_shared<node::OMDemiurgePane>();
     body->style({{"flexDirection", Row},
-                 {"alignItems", FlexStart},
+                 {"alignItems", OMDemiurgeAlign::FlexStart},
                  {"flexGap", OMDemiurgeSize::pixels(8.0f)},
                  {"width", OMDemiurgeSize::fill()}});
 
@@ -682,12 +686,14 @@ void OMSurfaceRenderer::rebuildTickerView()
         sector->style("color", (int)((uint32_t)(c.r * 255.0f) << 24 | (uint32_t)(c.g * 255.0f) << 16 |
                                      (uint32_t)(c.b * 255.0f) << 8 | 255u));
         sector->style("factor", 2.0f);
-        sector->style("beginAngle", static_cast<float>(angle));
+        const float startAngle = static_cast<float>(angle);
         angle += 6.283185307179586 * std::max(0.0, child->durationMs()) / total;
         // A full circle wraps to 0 in the sector shader and collapses to an
         // empty wedge; keep the final angle just below 2π.
         const float endAngle = static_cast<float>(std::min(angle, 6.283185307179586 - 1.0e-4));
+        sector->style("beginAngle", startAngle);
         sector->style("endAngle", endAngle);
+        sector->animateAngles(startAngle, endAngle);
         chart->mountDirect(sector);
     }
     tickerList->mountDirect(body);
