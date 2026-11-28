@@ -3,6 +3,7 @@
 
 #include "openminecraft/renderer/om_renderer_layer.hpp"
 #include "openminecraft/renderer/om_renderer_object.hpp"
+#include <string>
 namespace openminecraft::renderer::common
 {
 class OMRendererHandler : public OMRendererObject
@@ -16,6 +17,9 @@ class OMRendererHandler : public OMRendererObject
     virtual void beforeFrame() = 0;
     virtual void afterFrame() = 0;
     virtual void submitTasks() = 0;
+
+    // Short name used by the in-app OMTicker debugger.
+    std::string tag = "handler";
 
     inline auto objType() -> OMRendererObjectType override
     {

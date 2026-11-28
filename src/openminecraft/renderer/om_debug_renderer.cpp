@@ -47,6 +47,7 @@ static inline auto fromBytes(uint64_t l) -> std::string
 OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::common::event::OMEventBusWrap &bus)
     : OMRendererHandler(renderer)
 {
+    tag = "debug";
     this->renderer = renderer;
 
     fontset = std::make_shared<geom::OMFontSet>();
@@ -300,6 +301,7 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
                                                    ->store(chunkstate))));
 
     internal = std::make_shared<OMDemiurgeRendererHandler>(renderer, node);
+    internal->tag = "debug_hud";
     internal->name = "debughud";
     renderer->registerHandler(internal);
 }

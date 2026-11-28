@@ -10,6 +10,7 @@ namespace openminecraft::renderer::common::wrap
 static int boxblurIndex = 0;
 OMRendererBlurHandler::OMRendererBlurHandler(OMRenderer *renderer, int passes) : OMRendererHandler(renderer)
 {
+    tag = "blur";
     this->renderer = renderer;
     this->passes = passes;
 

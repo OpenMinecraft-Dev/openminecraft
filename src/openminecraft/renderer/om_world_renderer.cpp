@@ -334,6 +334,7 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
                                  std::shared_ptr<OMChunkManager<16>> chunkManager, int renderDistance)
     : OMRendererHandler(renderer), camera(std::move(camera)), logger("OMWorldRenderer", this), renderer(renderer)
 {
+    tag = "world";
     const uint32_t airId = data::block::blockStateRegistry.id(data::block::makeBlockState("minecraft:air[]"));
 
     format.nextGroup()->decideStruct();

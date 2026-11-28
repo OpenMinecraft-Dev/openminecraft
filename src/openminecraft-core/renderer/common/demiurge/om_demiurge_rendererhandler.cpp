@@ -29,6 +29,7 @@ OMDemiurgeRendererHandler::OMDemiurgeRendererHandler(OMRenderer *renderer, std::
       sector(renderer, [&]() -> void { recordTask(); }), svg(renderer, [&]() -> void { recordTask(); }),
       shaderScene(renderer, [&]() -> void { recordTask(); }), logger("OMDemiurgeRendererHandler", this)
 {
+    tag = "demiurge";
     node = n;
 
     uniformBuffer = openminecraft::renderer::common::OMRendererBufferRef(

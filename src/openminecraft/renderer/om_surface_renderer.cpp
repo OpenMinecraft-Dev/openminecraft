@@ -43,6 +43,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
                                      openminecraft::renderer::common::event::OMEventBusWrap &bus)
     : OMRendererHandler(renderer), renderer(renderer), offset(0.0), bus(bus)
 {
+    tag = "surface";
     fontset = std::make_shared<geom::OMFontSet>();
 
     auto rawfile1 = vfs::fsfetch("/bootassets/openminecraft-renderer/font/MapleMono-NF-Regular.ttf");
@@ -522,6 +523,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
                ->mount(windowRoot);
 
     internal = std::make_shared<OMDemiurgeRendererHandler>(renderer, node);
+    internal->tag = "surface_ui";
     internal->name = "surface";
     renderer->registerHandler(internal);
 
@@ -603,6 +605,22 @@ void OMSurfaceRenderer::rebuildTickerView()
 
     auto current = tickerPath.back();
 
+    auto displayName = [](const std::string &id) -> std::string {
+        const auto rewrite = [&](const std::string &prefix, const std::string &replacement) -> std::string {
+            if (id.rfind(prefix, 0) == 0)
+            {
+                return replacement + id.substr(prefix.size());
+            }
+            return {};
+        };
+
+        if (auto s = rewrite("gl_before_frame/", "beforeFrame(GL) "); !s.empty()) return s;
+        if (auto s = rewrite("gl_after_frame/", "afterFrame(GL) "); !s.empty()) return s;
+        if (auto s = rewrite("vk_before_frame/", "beforeFrame(VK) "); !s.empty()) return s;
+        if (auto s = rewrite("vk_after_frame/", "afterFrame(VK) "); !s.empty()) return s;
+        return id;
+    };
+
     auto nav = std::make_shared<node::OMDemiurgePane>();
     nav->style({{"flexDirection", Row},
                 {"alignItems", Center},
@@ -625,7 +643,7 @@ void OMSurfaceRenderer::rebuildTickerView()
     }
     nav->mountDirect(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                          ->style({{"color", (int)0xffffffff},
-                                  {"text", fmt::format("{}  {:.3f} ms", current->id, current->durationMs())},
+                                  {"text", fmt::format("{}  {:.3f} ms", displayName(current->id), current->durationMs())},
                                   {"textHeight", 12}}));
     tickerList->mountDirect(nav);
 
@@ -708,7 +726,8 @@ void OMSurfaceRenderer::rebuildTickerView()
         auto c = colors[ci % colors.size()];
         ++ci;
 
-        std::string label = fmt::format("{}  {:.3f} ms [{}]", child->id, child->durationMs(), child->children.size());
+        std::string label = fmt::format("{}  {:.3f} ms [{}]", displayName(child->id), child->durationMs(),
+                                        child->children.size());
         if (label.size() > 42)
         {
             label.resize(39);

@@ -14,6 +14,7 @@ OMComposeRenderer::OMComposeRenderer(openminecraft::renderer::OMRenderer *render
                                      openminecraft::renderer::common::wrap::OMRendererTempTarget *scene)
     : openminecraft::renderer::common::OMRendererHandler(renderer), overlay(overlay), scene(scene), surface(surface)
 {
+    tag = "compose";
     this->renderer = renderer;
 
     basics::OMVertexFormat format;
