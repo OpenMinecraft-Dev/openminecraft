@@ -463,9 +463,11 @@ void OMRendererVk::render(OMTicker &t)
         t.pop();
 
         t.push("vk_pretasks");
-        for (auto r : handlers)
+        for (size_t i = 0; i < handlers.size(); ++i)
         {
-            r->beforeFrame();
+            t.push(fmt::format("vk_before_frame{}", i));
+            handlers[i]->beforeFrame();
+            t.pop();
         }
         t.pop();
 
@@ -517,9 +519,11 @@ void OMRendererVk::render(OMTicker &t)
         t.pop();
 
         t.push("vk_posttasks");
-        for (auto r : handlers)
+        for (size_t i = 0; i < handlers.size(); ++i)
         {
-            r->afterFrame();
+            t.push(fmt::format("vk_after_frame{}", i));
+            handlers[i]->afterFrame();
+            t.pop();
         }
         t.pop();
 

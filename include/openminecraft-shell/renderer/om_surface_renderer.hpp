@@ -23,6 +23,8 @@
 #include "openminecraft/renderer/common/demiurge/node/controls/om_demiurge_spinner.hpp"
 #include "openminecraft/renderer/common/demiurge/node/controls/om_demiurge_switch.hpp"
 #include "openminecraft/renderer/common/demiurge/om_demiurge_rendererhandler.hpp"
+#include "openminecraft/util/om_util_ticker_debug.hpp"
+#include <vector>
 namespace openminecraft::renderer::common::demiurge::node::controls
 {
 class OMDemiurgeDialog;
@@ -72,8 +74,17 @@ class OMSurfaceRenderer : public openminecraft::renderer::common::OMRendererHand
 
     std::shared_ptr<openminecraft::geom::OMFontSet> fontset;
 
+    std::shared_ptr<openminecraft::renderer::common::demiurge::node::OMDemiurgePane> tickerPage;
+    std::shared_ptr<openminecraft::renderer::common::demiurge::node::OMDemiurgePane> tickerList;
+    std::shared_ptr<openminecraft::util::OMTickDebugNode> tickerRoot;
+    std::vector<std::shared_ptr<openminecraft::util::OMTickDebugNode>> tickerPath;
+
     openminecraft::renderer::common::event::OMEventBusWrap &bus;
     void openScreen();
+
+    void captureTicker();
+    void rebuildTickerView();
+    void drillTicker(const std::shared_ptr<openminecraft::util::OMTickDebugNode> &node);
 };
 } // namespace openminecraft::shell::renderer
 

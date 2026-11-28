@@ -54,6 +54,7 @@
 #include <iomanip>
 
 #include "openminecraft-shell/om_application.hpp"
+#include "openminecraft/util/om_util_ticker_debug.hpp"
 #include "openminecraft/renderer/common/demiurge/node/controls/om_demiurge_textinput.hpp"
 #include "openminecraft-shell/om_application_terrain.hpp"
 
@@ -445,7 +446,9 @@ void OMApplication::mainLoop(OMBackend backend)
             SDL_SetWindowRelativeMouseMode(reinterpret_cast<SDL_Window *>(*win), inGame);
             win.applyTextInputState();
 
+            util::OMTickerDebugger::setTicker(&ticker);
             win()->render(ticker);
+            util::OMTickerDebugger::commit();
         }
 
         logger->info("exiting!");

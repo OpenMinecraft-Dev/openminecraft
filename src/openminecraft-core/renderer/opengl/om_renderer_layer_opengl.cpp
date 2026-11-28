@@ -357,9 +357,11 @@ void OMRendererOpenGL::render(util::OMTicker &t)
 
     t.push("gl_pretasks");
     runSchedules();
-    for (auto h : handlers)
+    for (size_t i = 0; i < handlers.size(); ++i)
     {
-        h->beforeFrame();
+        t.push(fmt::format("gl_before_frame{}", i));
+        handlers[i]->beforeFrame();
+        t.pop();
     }
     t.pop();
 
@@ -372,9 +374,11 @@ void OMRendererOpenGL::render(util::OMTicker &t)
     t.pop();
 
     t.push("gl_posttasks");
-    for (auto h : handlers)
+    for (size_t i = 0; i < handlers.size(); ++i)
     {
-        h->afterFrame();
+        t.push(fmt::format("gl_after_frame{}", i));
+        handlers[i]->afterFrame();
+        t.pop();
     }
     t.pop();
 

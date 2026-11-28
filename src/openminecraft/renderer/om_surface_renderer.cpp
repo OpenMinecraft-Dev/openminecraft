@@ -24,6 +24,7 @@
 #include "openminecraft/renderer/common/demiurge/node/controls/om_demiurge_label.hpp"
 #include "openminecraft/renderer/common/demiurge/node/controls/om_demiurge_tooltip.hpp"
 #include "openminecraft/renderer/common/demiurge/node/controls/om_demiurge_multiline_label.hpp"
+#include "openminecraft/renderer/common/demiurge/node/om_demiurge_sector.hpp"
 #include "openminecraft/renderer/common/demiurge/om_demiurge_geometry.hpp"
 #include "openminecraft/renderer/common/event/om_eventbus_wrap.hpp"
 #include "openminecraft/vfs/om_vfs_base.hpp"
@@ -446,6 +447,39 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
     deviceInfoScroll->setContentNode(deviceInfoLabel);
     pageMisc->mountDirect(deviceInfoScroll);
 
+    tickerPage = std::make_shared<node::OMDemiurgePane>();
+    tickerPage->style({{"flexDirection", Column},
+                       {"flexGap", OMDemiurgeSize::pixels(8.0f)},
+                       {"width", OMDemiurgeSize::fill()},
+                       {"height", OMDemiurgeSize::fill()}});
+    tickerPage->mountDirect(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                ->style({{"color", (int)0xffffffff},
+                                         {"text", "Ticker Debugger"},
+                                         {"textHeight", 18},
+                                         {"alignSelf", OMDemiurgeAlign::FlexStart}}));
+    auto dump = std::make_shared<node::controls::OMDemiurgeButton>(fontset.get());
+    dump->style("label", "Dump OMTicker");
+    dump->style("textHeight", 11);
+    dump->style("width", OMDemiurgeSize::pixels(160.0f));
+    dump->style("alignSelf", OMDemiurgeAlign::FlexStart);
+    dump->setBackgroundColor({0.17f, 0.17f, 0.20f, 1.0f});
+    dump->setOnClick([this]() { captureTicker(); });
+    tickerPage->mountDirect(dump);
+
+    tickerList = std::make_shared<node::OMDemiurgePane>();
+    tickerList->style({{"flexDirection", Column},
+                       {"alignItems", OMDemiurgeAlign::Stretch},
+                       {"flexGap", OMDemiurgeSize::pixels(4.0f)},
+                       {"width", OMDemiurgeSize::fill()}});
+    auto tickerScroll = std::make_shared<node::container::OMDemiurgeScrollPane>();
+    tickerScroll->style("width", OMDemiurgeSize::fill());
+    tickerScroll->style("height", OMDemiurgeSize::fill());
+    tickerScroll->style("flexGrow", 1.0f);
+    tickerScroll->setOrientation(node::container::OMDemiurgeScrollPaneOrientation::Vertical);
+    tickerScroll->setContentStretch(true);
+    tickerScroll->setContentNode(tickerList);
+    tickerPage->mountDirect(tickerScroll);
+
     demoTabs = std::make_shared<node::container::OMDemiurgeTabPane>(fontset.get());
     demoTabs->style("width", OMDemiurgeSize::fill());
     demoTabs->style("height", OMDemiurgeSize::fill());
@@ -453,6 +487,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
     demoTabs->addPage("Main", pageMain);
     demoTabs->addPage("Gallery", pageGallery);
     demoTabs->addPage("Misc", pageMisc);
+    demoTabs->addPage("Debug", tickerPage);
 
     // Keep the window frame (radius + border) as a child of a full-screen
     // root. Overlays such as Dialog and Tooltip mount on the outer root and
@@ -511,6 +546,180 @@ void OMSurfaceRenderer::beforeFrame()
 void OMSurfaceRenderer::afterFrame()
 {
     node->style("offsetY", OMDemiurgeSize::percent(offset.get()));
+}
+
+void OMSurfaceRenderer::captureTicker()
+{
+    tickerRoot = util::OMTickerDebugger::snapshot();
+    tickerPath.clear();
+    if (tickerRoot)
+    {
+        tickerPath.push_back(tickerRoot);
+    }
+    rebuildTickerView();
+}
+
+void OMSurfaceRenderer::drillTicker(const std::shared_ptr<util::OMTickDebugNode> &node)
+{
+    if (!node)
+    {
+        return;
+    }
+    if (tickerPath.size() > 8)
+    {
+        tickerPath.resize(8);
+    }
+    tickerPath.push_back(node);
+    rebuildTickerView();
+}
+
+void OMSurfaceRenderer::rebuildTickerView()
+{
+    if (!tickerList)
+    {
+        return;
+    }
+
+    auto old = tickerList->fetchChildren();
+    for (auto child : old)
+    {
+        tickerList->umount(child);
+    }
+
+    if (tickerPath.empty() || !tickerPath.back())
+    {
+        tickerList->mountDirect(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                    ->style({{"color", (int)0xffffff8c},
+                                             {"text", "Press Dump OMTicker."},
+                                             {"textHeight", 12},
+                                             {"alignSelf", OMDemiurgeAlign::FlexStart}}));
+        return;
+    }
+
+    auto current = tickerPath.back();
+
+    auto nav = std::make_shared<node::OMDemiurgePane>();
+    nav->style({{"flexDirection", Row},
+                {"alignItems", Center},
+                {"flexGap", OMDemiurgeSize::pixels(6.0f)},
+                {"width", OMDemiurgeSize::fill()}});
+    if (tickerPath.size() > 1)
+    {
+        auto back = std::make_shared<node::controls::OMDemiurgeButton>(fontset.get());
+        back->style("label", "Back");
+        back->style("textHeight", 10);
+        back->style("width", OMDemiurgeSize::pixels(56.0f));
+        back->setBackgroundColor({0.17f, 0.17f, 0.20f, 1.0f});
+        back->setOnClick([this]() {
+            if (tickerPath.size() > 1)
+            {
+                tickerPath.pop_back();
+                rebuildTickerView();
+            }
+        });
+        nav->mountDirect(back);
+    }
+    nav->mountDirect(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                         ->style({{"color", (int)0xffffffff},
+                                  {"text", fmt::format("{}  {:.3f} ms", current->id, current->durationMs())},
+                                  {"textHeight", 12}}));
+    tickerList->mountDirect(nav);
+
+    double total = 0.0;
+    for (const auto &child : current->children)
+    {
+        if (child)
+        {
+            total += std::max(0.0, child->durationMs());
+        }
+    }
+    if (total <= 0.0)
+    {
+        total = 1.0;
+    }
+
+    static constexpr std::array<glm::vec4, 8> colors = {{
+        {0.45f, 0.80f, 1.00f, 1.0f}, {0.55f, 0.95f, 0.60f, 1.0f},
+        {1.00f, 0.75f, 0.35f, 1.0f}, {1.00f, 0.48f, 0.45f, 1.0f},
+        {0.80f, 0.60f, 1.00f, 1.0f}, {0.35f, 0.90f, 0.85f, 1.0f},
+        {0.95f, 0.55f, 0.85f, 1.0f}, {0.80f, 0.85f, 0.45f, 1.0f},
+    }};
+
+    auto body = std::make_shared<node::OMDemiurgePane>();
+    body->style({{"flexDirection", Row},
+                 {"alignItems", FlexStart},
+                 {"flexGap", OMDemiurgeSize::pixels(8.0f)},
+                 {"width", OMDemiurgeSize::fill()}});
+
+    auto chart = std::make_shared<node::OMDemiurgePane>();
+    chart->style("width", OMDemiurgeSize::pixels(160.0f));
+    chart->style("height", OMDemiurgeSize::pixels(160.0f));
+    chart->style("alignSelf", OMDemiurgeAlign::FlexStart);
+    body->mountDirect(chart);
+
+    auto buttonColumn = std::make_shared<node::OMDemiurgePane>();
+    buttonColumn->style({{"flexDirection", Column},
+                         {"alignItems", OMDemiurgeAlign::Stretch},
+                         {"flexGap", OMDemiurgeSize::pixels(3.0f)},
+                         {"flexGrow", 1.0f}});
+    body->mountDirect(buttonColumn);
+
+    double angle = 0.0;
+    size_t ci = 0;
+    for (const auto &child : current->children)
+    {
+        if (!child)
+        {
+            continue;
+        }
+        auto c = colors[ci % colors.size()];
+        ++ci;
+
+        auto sector = std::make_shared<node::OMDemiurgeSectorNode>();
+        sector->style("position", Absolute);
+        sector->style("width", OMDemiurgeSize::pixels(160.0f));
+        sector->style("height", OMDemiurgeSize::pixels(160.0f));
+        sector->style("color", (int)((uint32_t)(c.r * 255.0f) << 24 | (uint32_t)(c.g * 255.0f) << 16 |
+                                     (uint32_t)(c.b * 255.0f) << 8 | 255u));
+        sector->style("factor", 2.0f);
+        sector->style("beginAngle", static_cast<float>(angle));
+        angle += 6.283185307179586 * std::max(0.0, child->durationMs()) / total;
+        // A full circle wraps to 0 in the sector shader and collapses to an
+        // empty wedge; keep the final angle just below 2π.
+        const float endAngle = static_cast<float>(std::min(angle, 6.283185307179586 - 1.0e-4));
+        sector->style("endAngle", endAngle);
+        chart->mountDirect(sector);
+    }
+    tickerList->mountDirect(body);
+
+    ci = 0;
+    for (const auto &child : current->children)
+    {
+        if (!child)
+        {
+            continue;
+        }
+        auto c = colors[ci % colors.size()];
+        ++ci;
+
+        std::string label = fmt::format("{}  {:.3f} ms [{}]", child->id, child->durationMs(), child->children.size());
+        if (label.size() > 42)
+        {
+            label.resize(39);
+            label += "...";
+        }
+
+        auto button = std::make_shared<node::controls::OMDemiurgeButton>(fontset.get());
+        button->style("label", label);
+        button->style("textHeight", 8);
+        button->style("height", OMDemiurgeSize::pixels(20.0f));
+        button->style("width", OMDemiurgeSize::fill());
+        button->style("flexShrink", 1.0f);
+        button->setBackgroundColor({0.13f, 0.13f, 0.16f, 1.0f});
+        button->setTextColor(c);
+        button->setOnClick([this, child]() { drillTicker(child); });
+        buttonColumn->mountDirect(button);
+    }
 }
 
 void OMSurfaceRenderer::openScreen()
