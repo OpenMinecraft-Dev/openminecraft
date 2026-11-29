@@ -460,7 +460,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
                                          {"alignSelf", OMDemiurgeAlign::FlexStart}}));
     auto dump = std::make_shared<node::controls::OMDemiurgeButton>(fontset.get());
     dump->style("label", "Dump OMTicker");
-    dump->style("textHeight", 11);
+    dump->style("textHeight", 14);
     dump->style("width", OMDemiurgeSize::pixels(160.0f));
     dump->style("alignSelf", OMDemiurgeAlign::FlexStart);
     dump->setBackgroundColor({0.17f, 0.17f, 0.20f, 1.0f});
@@ -638,7 +638,7 @@ void OMSurfaceRenderer::rebuildTickerView()
         tickerList->mountDirect(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                     ->style({{"color", (int)0xffffff8c},
                                              {"text", "Press Dump OMTicker."},
-                                             {"textHeight", 12},
+                                             {"textHeight", 14},
                                              {"alignSelf", OMDemiurgeAlign::FlexStart}}));
         return;
     }
@@ -675,7 +675,7 @@ void OMSurfaceRenderer::rebuildTickerView()
         std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
             ->style({{"color", (int)0xffffffff},
                      {"text", fmt::format("{}  {:.3f} ms", displayName(current->id), current->durationMs())},
-                     {"textHeight", 12}}));
+                     {"textHeight", 14}}));
     tickerList->mountDirect(nav);
 
     double total = 0.0;
@@ -771,8 +771,8 @@ void OMSurfaceRenderer::rebuildTickerView()
 
         auto button = std::make_shared<node::controls::OMDemiurgeButton>(fontset.get());
         button->style("label", label);
-        button->style("textHeight", 7);
-        button->style("height", OMDemiurgeSize::pixels(18.0f));
+        button->style("textHeight", 14);
+        button->style("height", OMDemiurgeSize::pixels(26.0f));
         button->style("width", OMDemiurgeSize::fill());
         button->style("flexShrink", 1.0f);
         button->setBackgroundColor({0.13f, 0.13f, 0.16f, 1.0f});

@@ -71,12 +71,12 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
     tickerDump->style("animationSpeed", 1.0f)->style("label", "Dump Ticker");
 
     chunkInfoNode = std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get());
-    chunkInfoNode->style({{"color", (int)0xffcccccc}, {"text", "-- chunks / -- rendered"}, {"textHeight", 12}});
+    chunkInfoNode->style({{"color", (int)0xffcccccc}, {"text", "-- chunks / -- rendered"}, {"textHeight", 14}});
 
     for (size_t i = 0; i < layerPercentNodes.size(); ++i)
     {
         layerPercentNodes[i] = std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get());
-        layerPercentNodes[i]->style({{"color", (int)0xff55ff55}, {"text", "(--)"}, {"textHeight", 11}});
+        layerPercentNodes[i]->style({{"color", (int)0xff55ff55}, {"text", "(--)"}, {"textHeight", 14}});
     }
 
     std::shared_ptr<demiurge::OMDemiurgeNode> operationsPanel;
@@ -119,34 +119,34 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", "\"virtual testing world\""},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    }))
                                        ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", ""},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    })
                                                    ->store(fpsTextNode))
                                        ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", ""},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    })
                                                    ->store(posTextNode))
                                        ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", ""},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    })
                                                    ->store(povTextNode))
                                        ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", ""},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    })
                                                    ->store(tickNode)))
                            ->mount(std::make_shared<node::OMDemiurgeRectNode>()
@@ -197,27 +197,27 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", renderer->driver()},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    }))
                                        ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", vm::os::fetchCpuName()},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    }))
                                        ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text",
                                                         vm::os::fetchSystemName() + " " + vm::os::fetchSystemVersion()},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    }))
                                        ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", fromBytes(vm::os::fetchMemoryTotal()) + " / Page " +
                                                                     fromBytes(vm::os::fetchPageSize())},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    })))
                            ->mount(std::make_shared<node::OMDemiurgeRectNode>()
                                        ->style({
@@ -241,14 +241,14 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", ""},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    })
                                                    ->store(precisionNode))
                                        ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", ""},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    })
                                                    ->store(precisionNode2)))
                            ->mount(std::make_shared<node::OMDemiurgeRectNode>()
@@ -274,42 +274,42 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", ""},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    })
                                                    ->store(vState))
                                        ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", ""},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    })
                                                    ->store(vcState))
                                        ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", ""},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    })
                                                    ->store(vfState))
                                        ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", ""},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    })
                                                    ->store(vtState))
                                        ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", ""},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    })
                                                    ->store(vtcState))
                                        ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                                    ->style({
                                                        {"color", (int)0xffffffff},
                                                        {"text", ""},
-                                                       {"textHeight", 12},
+                                                       {"textHeight", 14},
                                                    })
                                                    ->store(vtfState))
 ));

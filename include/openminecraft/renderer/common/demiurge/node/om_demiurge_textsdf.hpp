@@ -21,6 +21,8 @@ class OMDemiurgeTextSdfNode : public OMDemiurgeNode
     geom::OMFontSet *set = nullptr;
 
     std::vector<geom::OMFontSetShapeResult> shapeResult;
+    float glyphTop = 0.0f;
+    float glyphBottom = 0.0f;
 };
 } // namespace openminecraft::renderer::common::demiurge::node
 

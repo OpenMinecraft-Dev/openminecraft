@@ -1,4 +1,6 @@
 #include <utility>
+#include <cmath>
+#include <algorithm>
 
 #include "openminecraft/renderer/common/demiurge/node/om_demiurge_textsdf.hpp"
 #include "glm/common.hpp"
@@ -21,8 +23,23 @@ auto OMDemiurgeTextSdfNode::syncLayout() -> void
         auto b = set->bound(shapeResult);
         auto th = stylesStorage.get<int>("textHeight", 12);
 
-        stylesStorage.putLayout("minWidth", b.x * th);
-        stylesStorage.putLayout("minHeight", b.y * th);
+        glyphTop = 0.0f;
+        glyphBottom = 0.0f;
+        if (!shapeResult.empty())
+        {
+            glyphTop = shapeResult.front().position.y;
+            glyphBottom = shapeResult.front().position.y + shapeResult.front().size.y;
+            for (const auto &g : shapeResult)
+            {
+                glyphTop = std::min(glyphTop, g.position.y);
+                glyphBottom = std::max(glyphBottom, g.position.y + g.size.y);
+            }
+        }
+
+        const float padding = 1.0f;
+        const float topOverflow = std::max(0.0f, -glyphTop);
+        stylesStorage.putLayout("minWidth", std::ceil(b.x * th) + padding * 2.0f);
+        stylesStorage.putLayout("minHeight", std::ceil((glyphBottom + topOverflow) * th) + padding * 2.0f);
     }
     OMDemiurgeNode::syncLayout();
 }
@@ -64,7 +81,9 @@ auto OMDemiurgeTextSdfNode::submit(OMDemiurgeRendererHandler *handler, uint32_t 
             auto t = ch->temporary(glyphIds[i]);
             t->color = genLinear(stylesStorage.get<int>("color", 0));
             t->color.a *= opacity;
-            const glm::vec2 glyphPos(layoutBound.x + s[i].position.x * th, layoutBound.y + s[i].position.y * th);
+            const float topOverflow = std::max(0.0f, -glyphTop);
+            const glm::vec2 glyphPos(layoutBound.x + s[i].position.x * th,
+                                     layoutBound.y + (s[i].position.y + topOverflow) * th + 1.0f);
             const glm::vec2 glyphSize(s[i].size.x * th, s[i].size.y * th);
             const glm::vec2 glyphCenter = glyphPos + glyphSize * 0.5f;
             const glm::vec2 scaledCenter = textCenter + (glyphCenter - textCenter) * textScale;
