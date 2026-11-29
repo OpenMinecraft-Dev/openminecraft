@@ -78,13 +78,16 @@ class OMSurfaceRenderer : public openminecraft::renderer::common::OMRendererHand
     std::shared_ptr<openminecraft::renderer::common::demiurge::node::OMDemiurgePane> tickerList;
     std::shared_ptr<openminecraft::util::OMTickDebugNode> tickerRoot;
     std::vector<std::shared_ptr<openminecraft::util::OMTickDebugNode>> tickerPath;
+    std::shared_ptr<openminecraft::util::OMTickDebugNode> tickerDrillRequest;
+    bool tickerBackRequested = false;
 
     openminecraft::renderer::common::event::OMEventBusWrap &bus;
     void openScreen();
 
     void captureTicker();
     void rebuildTickerView();
-    void drillTicker(const std::shared_ptr<openminecraft::util::OMTickDebugNode> &node);
+    void requestTickerDrill(const std::shared_ptr<openminecraft::util::OMTickDebugNode> &node);
+    void requestTickerBack();
 };
 } // namespace openminecraft::shell::renderer
 

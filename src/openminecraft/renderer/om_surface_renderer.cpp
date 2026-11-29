@@ -464,7 +464,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
     dump->style("width", OMDemiurgeSize::pixels(160.0f));
     dump->style("alignSelf", OMDemiurgeAlign::FlexStart);
     dump->setBackgroundColor({0.17f, 0.17f, 0.20f, 1.0f});
-    dump->setOnClick([this]() { captureTicker(); });
+    dump->setOnClick([]() { util::OMTickerDebugger::requestDump(); });
     tickerPage->mountDirect(dump);
 
     tickerList = std::make_shared<node::OMDemiurgePane>();
@@ -547,9 +547,47 @@ void OMSurfaceRenderer::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
     {
         util::OMTickerScope s(ticker, "surface.beforeFrame.dumpRequest");
+        bool changed = false;
+
         if (util::OMTickerDebugger::takeDumpRequest())
         {
-            captureTicker();
+            tickerRoot = util::OMTickerDebugger::snapshot();
+            tickerPath.clear();
+            if (tickerRoot)
+            {
+                tickerPath.push_back(tickerRoot);
+            }
+            changed = true;
+        }
+
+        if (tickerBackRequested)
+        {
+            tickerBackRequested = false;
+            if (tickerPath.size() > 1)
+            {
+                tickerPath.pop_back();
+                changed = true;
+            }
+        }
+
+        if (tickerDrillRequest)
+        {
+            auto node = tickerDrillRequest;
+            tickerDrillRequest.reset();
+            if (node)
+            {
+                if (tickerPath.size() > 8)
+                {
+                    tickerPath.resize(8);
+                }
+                tickerPath.push_back(node);
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            rebuildTickerView();
         }
     }
 }
@@ -572,18 +610,14 @@ void OMSurfaceRenderer::captureTicker()
     rebuildTickerView();
 }
 
-void OMSurfaceRenderer::drillTicker(const std::shared_ptr<util::OMTickDebugNode> &node)
+void OMSurfaceRenderer::requestTickerDrill(const std::shared_ptr<util::OMTickDebugNode> &node)
 {
-    if (!node)
-    {
-        return;
-    }
-    if (tickerPath.size() > 8)
-    {
-        tickerPath.resize(8);
-    }
-    tickerPath.push_back(node);
-    rebuildTickerView();
+    tickerDrillRequest = node;
+}
+
+void OMSurfaceRenderer::requestTickerBack()
+{
+    tickerBackRequested = true;
 }
 
 void OMSurfaceRenderer::rebuildTickerView()
@@ -642,13 +676,7 @@ void OMSurfaceRenderer::rebuildTickerView()
         back->setIcon("M 11 2 L 4 7 L 11 12 L 11 9 L 13 9 L 13 5 L 11 5 Z", 14.0f);
         back->setIconColor({1.0f, 1.0f, 1.0f, 1.0f});
         back->setBackgroundColor({0.17f, 0.17f, 0.20f, 1.0f});
-        back->setOnClick([this]() {
-            if (tickerPath.size() > 1)
-            {
-                tickerPath.pop_back();
-                rebuildTickerView();
-            }
-        });
+        back->setOnClick([this]() { requestTickerBack(); });
         nav->mountDirect(back);
     }
     nav->mountDirect(
@@ -757,7 +785,7 @@ void OMSurfaceRenderer::rebuildTickerView()
         button->style("flexShrink", 1.0f);
         button->setBackgroundColor({0.13f, 0.13f, 0.16f, 1.0f});
         button->setTextColor(c);
-        button->setOnClick([this, child]() { drillTicker(child); });
+        button->setOnClick([this, child]() { requestTickerDrill(child); });
         buttonColumn->mountDirect(button);
     }
 }

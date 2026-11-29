@@ -1054,30 +1054,30 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
     {
         util::OMTickerScope cloudScope(ticker, "voxel.update.cameraCloud");
 
-    const std::array<int64_t, 3> cameraChunk = {cameraPos.chunkx, cameraPos.chunky, cameraPos.chunkz};
-    const glm::vec3 cameraLocal = {cameraPos.getModX(16), cameraPos.getY(), cameraPos.getModZ(16)};
+        const std::array<int64_t, 3> cameraChunk = {cameraPos.chunkx, cameraPos.chunky, cameraPos.chunkz};
+        const glm::vec3 cameraLocal = {cameraPos.getModX(16), cameraPos.getY(), cameraPos.getModZ(16)};
 
-    cameraMoved = !offsetUploadedOnce || cameraChunk != lastCameraChunk || cameraLocal != lastCameraLocal;
+        cameraMoved = !offsetUploadedOnce || cameraChunk != lastCameraChunk || cameraLocal != lastCameraLocal;
 
-    lastCameraChunk = cameraChunk;
-    lastCameraLocal = cameraLocal;
+        lastCameraChunk = cameraChunk;
+        lastCameraLocal = cameraLocal;
 
-    // Clouds are pinned at camera height (near the horizon): the layer is invisible when the view's top edge is below
-    // the horizon
-    renderClouds = (camera.getPitch() + camera.getFov() * 0.5f) > -2.0f;
+        // Clouds are pinned at camera height (near the horizon): the layer is invisible when the view's top edge is
+        // below the horizon
+        renderClouds = (camera.getPitch() + camera.getFov() * 0.5f) > -2.0f;
 
-    auto cur = std::chrono::steady_clock::now();
-    cloudTime += std::chrono::duration_cast<std::chrono::milliseconds>(cur - lastp).count() / 1000.0f * 3.0f;
-    cloudTime = std::fmod(cloudTime, 256 * 12);
-    lastp = cur;
+        auto cur = std::chrono::steady_clock::now();
+        cloudTime += std::chrono::duration_cast<std::chrono::milliseconds>(cur - lastp).count() / 1000.0f * 3.0f;
+        cloudTime = std::fmod(cloudTime, 256 * 12);
+        lastp = cur;
 
-    auto cloudc = colorManager->getCloudColor();
+        auto cloudc = colorManager->getCloudColor();
 
-    cloudData->updateData(std::array<OMVoxelCloud, 1>{
-        {{{cameraPos.getModX(256 * 12) + cloudTime, cameraPos.getY(), cameraPos.getModZ(256 * 12)},
-          cloudc.a,
-          srgbToLinear(glm::vec3(cloudc.r, cloudc.g, cloudc.b))}}}
-                              .data());
+        cloudData->updateData(std::array<OMVoxelCloud, 1>{
+            {{{cameraPos.getModX(256 * 12) + cloudTime, cameraPos.getY(), cameraPos.getModZ(256 * 12)},
+              cloudc.a,
+              srgbToLinear(glm::vec3(cloudc.r, cloudc.g, cloudc.b))}}}
+                                  .data());
     }
 
     using Position = basics::OMPosition<16, int64_t, float>;
