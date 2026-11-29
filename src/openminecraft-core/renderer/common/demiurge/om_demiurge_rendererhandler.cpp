@@ -185,6 +185,7 @@ void OMDemiurgeRendererHandler::recordTask(bool resize)
 
 void OMDemiurgeRendererHandler::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
+    util::OMTickerScope tickerScope(ticker, tag + ".beforeFrame");
     if (stopTick)
     {
         return;
@@ -192,45 +193,74 @@ void OMDemiurgeRendererHandler::beforeFrame(openminecraft::util::OMTicker &ticke
 
     auto ext = renderer->getLogicalExtent() / renderer->getUiScale();
 
-    node->flushDeferredActions();
-    ::openminecraft::renderer::common::demiurge::node::controls::OMDemiurgeTooltip::instance().update(node);
-    node->layout(fit ? YGUndefined : ext.x, fit ? YGUndefined : ext.y);
-    node->refreshHover();
-    node->submit(this, 0);
-    node->update();
-    node->flushDeferredActions();
+    {
+        util::OMTickerScope s(ticker, tag + ".beforeFrame.flushDeferred");
+        node->flushDeferredActions();
+    }
+    {
+        util::OMTickerScope s(ticker, tag + ".beforeFrame.tooltip");
+        ::openminecraft::renderer::common::demiurge::node::controls::OMDemiurgeTooltip::instance().update(node);
+    }
+    {
+        util::OMTickerScope s(ticker, tag + ".beforeFrame.layout");
+        node->layout(fit ? YGUndefined : ext.x, fit ? YGUndefined : ext.y);
+    }
+    {
+        util::OMTickerScope s(ticker, tag + ".beforeFrame.hover");
+        node->refreshHover();
+    }
+    {
+        util::OMTickerScope s(ticker, tag + ".beforeFrame.submit");
+        node->submit(this, 0);
+    }
+    {
+        util::OMTickerScope s(ticker, tag + ".beforeFrame.updateNodes");
+        node->update();
+    }
+    {
+        util::OMTickerScope s(ticker, tag + ".beforeFrame.flushDeferredAfter");
+        node->flushDeferredActions();
+    }
 
     if (structureDirty)
     {
+        util::OMTickerScope s(ticker, tag + ".beforeFrame.recordStructure");
         structureDirty = false;
         recordTask();
     }
 
-    // Opening a dialog or selector can introduce a new layer group / higher
-    // layer index after the task was recorded. Re-record before presenting so
-    // the new overlay is actually included in the command list.
-    const auto bounds = currentLayerBounds();
-    if (bounds.maxLayer != recordedLayerBounds.maxLayer ||
-        bounds.maxOverlayLayer != recordedLayerBounds.maxOverlayLayer ||
-        bounds.hasOverlay != recordedLayerBounds.hasOverlay)
     {
-        recordTask();
+        util::OMTickerScope s(ticker, tag + ".beforeFrame.recordLayers");
+        // Opening a dialog or selector can introduce a new layer group / higher
+        // layer index after the task was recorded. Re-record before presenting so
+        // the new overlay is actually included in the command list.
+        const auto bounds = currentLayerBounds();
+        if (bounds.maxLayer != recordedLayerBounds.maxLayer ||
+            bounds.maxOverlayLayer != recordedLayerBounds.maxOverlayLayer ||
+            bounds.hasOverlay != recordedLayerBounds.hasOverlay)
+        {
+            recordTask();
+        }
     }
 
-    rect.update();
-    roundedRect.update();
-    image.update();
-    sector.update();
-    svg.update();
-    shaderScene.update();
-    for (auto &p : fonts)
     {
-        p.second->update();
+        util::OMTickerScope s(ticker, tag + ".beforeFrame.upload");
+        rect.update();
+        roundedRect.update();
+        image.update();
+        sector.update();
+        svg.update();
+        shaderScene.update();
+        for (auto &p : fonts)
+        {
+            p.second->update();
+        }
     }
 }
 
 void OMDemiurgeRendererHandler::afterFrame(openminecraft::util::OMTicker &ticker)
 {
+    util::OMTickerScope tickerScope(ticker, tag + ".afterFrame");
     if (stopTick)
     {
         return;
@@ -240,6 +270,7 @@ void OMDemiurgeRendererHandler::afterFrame(openminecraft::util::OMTicker &ticker
     // rectangle changed (layout moved) so the clip follows the node.
     if (clipDirty)
     {
+        util::OMTickerScope s(ticker, tag + ".afterFrame.recordClip");
         clipDirty = false;
         recordTask();
     }

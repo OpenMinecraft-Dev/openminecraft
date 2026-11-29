@@ -1041,17 +1041,23 @@ auto OMVoxelManager::fetchChunkState() -> std::pair<uint32_t, uint32_t>
 static float cloudTime = 0.0f;
 static auto lastp = std::chrono::steady_clock::now();
 
-auto OMVoxelManager::update(basics::OMCamera &camera) -> void
+auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) -> void
 {
+    util::OMTickerScope updateScope(ticker, "voxel.update");
+
     // BFS occlusion culling measured as a net loss (6~7ms main-thread spikes during rotation).
     constexpr bool bfsOcclusionEnabled = false;
 
     auto cameraPos = camera.getPosRaw();
+    bool cameraMoved = false;
+
+    {
+        util::OMTickerScope cloudScope(ticker, "voxel.update.cameraCloud");
 
     const std::array<int64_t, 3> cameraChunk = {cameraPos.chunkx, cameraPos.chunky, cameraPos.chunkz};
     const glm::vec3 cameraLocal = {cameraPos.getModX(16), cameraPos.getY(), cameraPos.getModZ(16)};
 
-    const bool cameraMoved = !offsetUploadedOnce || cameraChunk != lastCameraChunk || cameraLocal != lastCameraLocal;
+    cameraMoved = !offsetUploadedOnce || cameraChunk != lastCameraChunk || cameraLocal != lastCameraLocal;
 
     lastCameraChunk = cameraChunk;
     lastCameraLocal = cameraLocal;
@@ -1072,6 +1078,7 @@ auto OMVoxelManager::update(basics::OMCamera &camera) -> void
           cloudc.a,
           srgbToLinear(glm::vec3(cloudc.r, cloudc.g, cloudc.b))}}}
                               .data());
+    }
 
     using Position = basics::OMPosition<16, int64_t, float>;
     const std::array<Position, 8> corners = {
@@ -1097,15 +1104,19 @@ auto OMVoxelManager::update(basics::OMCamera &camera) -> void
             corners[5] - camera.getPosRaw(), corners[3] - camera.getPosRaw(), corners[6] - camera.getPosRaw(),
         }}.data());
 
-    cameraForward = camera.getForward();
-    skyFogColor = calcActualFogColor();
+    {
+        util::OMTickerScope fogScope(ticker, "voxel.update.fogColor");
+        cameraForward = camera.getForward();
+        skyFogColor = calcActualFogColor();
 
-    updateColor();
-    updateFluidFog(camera);
-    uploadFogData();
+        updateColor();
+        updateFluidFog(camera);
+        uploadFogData();
+    }
 
     if (chunkManager->numChunks())
     {
+        util::OMTickerScope cullingScope(ticker, "voxel.update.chunkCulling");
         const auto camPosNow = camera.getPosRaw();
         const float yawNow = camera.getYaw();
         const float pitchNow = camera.getPitch();
@@ -1593,23 +1604,26 @@ auto OMVoxelManager::update(basics::OMCamera &camera) -> void
             offsetCacheDirty = false;
         }
 
-        compilerPool->upload(
-            voxelLayer, voxelComplexLayer, voxelFluidLayer, voxelTranslucentLayer, voxelTranslucentComplexLayer,
-            voxelTranslucentFluidLayer, [&](int slot, world::OMChunkIndex origin, uint64_t vis) {
-                auto chk = chunkManager->getChunk(slot);
-                if (!chk || chk->chunkx != origin.x || chk->chunky != origin.y || chk->chunkz != origin.z)
-                {
-                    return;
-                }
+        {
+            util::OMTickerScope uploadScope(ticker, "voxel.update.upload");
+            compilerPool->upload(
+                voxelLayer, voxelComplexLayer, voxelFluidLayer, voxelTranslucentLayer, voxelTranslucentComplexLayer,
+                voxelTranslucentFluidLayer, [&](int slot, world::OMChunkIndex origin, uint64_t vis) {
+                    auto chk = chunkManager->getChunk(slot);
+                    if (!chk || chk->chunkx != origin.x || chk->chunky != origin.y || chk->chunkz != origin.z)
+                    {
+                        return;
+                    }
 
-                if (sectionVisibility.size() <= static_cast<size_t>(slot))
-                {
-                    sectionVisibility.resize(static_cast<size_t>(slot) + 1, 0);
-                }
+                    if (sectionVisibility.size() <= static_cast<size_t>(slot))
+                    {
+                        sectionVisibility.resize(static_cast<size_t>(slot) + 1, 0);
+                    }
 
-                sectionVisibility[slot] = vis;
-                ++graphVersion;
-            });
+                    sectionVisibility[slot] = vis;
+                    ++graphVersion;
+                });
+        }
 
         const bool layerStateChanged = layerState != hashLayerState();
 

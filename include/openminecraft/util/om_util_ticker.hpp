@@ -50,6 +50,27 @@ class OMTicker
     std::stack<std::string> items;
     std::vector<std::pair<OMTickerEvent, uint64_t>> ticks;
 };
+
+// RAII scope so early returns in frame hooks still emit a matching pop.
+class OMTickerScope
+{
+  public:
+    OMTickerScope(OMTicker &ticker, std::string id) : ticker(ticker)
+    {
+        ticker.push(std::move(id));
+    }
+
+    ~OMTickerScope()
+    {
+        ticker.pop();
+    }
+
+    OMTickerScope(const OMTickerScope &) = delete;
+    OMTickerScope &operator=(const OMTickerScope &) = delete;
+
+  private:
+    OMTicker &ticker;
+};
 } // namespace openminecraft::util
 
 #endif

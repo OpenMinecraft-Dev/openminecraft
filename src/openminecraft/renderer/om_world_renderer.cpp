@@ -474,6 +474,10 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
 
 void OMWorldRenderer::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
+    util::OMTickerScope tickerScope(ticker, "world.beforeFrame");
+    {
+        util::OMTickerScope s(ticker, "world.beforeFrame.prepare");
+    }
 }
 
 void OMWorldRenderer::record(bool r)
@@ -491,18 +495,27 @@ auto OMWorldRenderer::getTick() -> int
 
 void OMWorldRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
 {
-    voxelManager->update(*camera);
-    struct CameraUniform
+    util::OMTickerScope tickerScope(ticker, "world.afterFrame");
     {
-        glm::mat4 viewProj;
-        glm::vec4 nearFar;
-    } cameraUniform = {camera->fetchProjMat() * camera->fetchViewMat(),
-                       glm::vec4(basics::OMCamera::nearPlane, basics::OMCamera::farPlane, 0.0f, 0.0f)};
-    cameraBuffer->synced = true;
-    cameraBuffer->updateData(&cameraUniform);
+        util::OMTickerScope s(ticker, "world.afterFrame.voxelUpdate");
+        voxelManager->update(*camera, ticker);
+    }
+
+    {
+        util::OMTickerScope s(ticker, "world.afterFrame.cameraUniform");
+        struct CameraUniform
+        {
+            glm::mat4 viewProj;
+            glm::vec4 nearFar;
+        } cameraUniform = {camera->fetchProjMat() * camera->fetchViewMat(),
+                           glm::vec4(basics::OMCamera::nearPlane, basics::OMCamera::farPlane, 0.0f, 0.0f)};
+        cameraBuffer->synced = true;
+        cameraBuffer->updateData(&cameraUniform);
+    }
 
     if (std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - tickTp).count() > 50)
     {
+        util::OMTickerScope s(ticker, "world.afterFrame.animationTick");
         tickTp = std::chrono::steady_clock::now();
         textureAtlas->updateAnim();
 

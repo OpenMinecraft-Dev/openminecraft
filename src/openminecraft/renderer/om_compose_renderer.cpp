@@ -103,8 +103,16 @@ void OMComposeRenderer::submitTasks()
 }
 void OMComposeRenderer::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
+    util::OMTickerScope tickerScope(ticker, "compose.beforeFrame");
+    {
+        util::OMTickerScope s(ticker, "compose.beforeFrame.prepare");
+    }
 }
 void OMComposeRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
 {
+    util::OMTickerScope tickerScope(ticker, "compose.afterFrame");
+    {
+        util::OMTickerScope s(ticker, "compose.afterFrame.prepare");
+    }
 }
 } // namespace openminecraft::shell::renderer

@@ -545,14 +545,22 @@ void OMSurfaceRenderer::submitTasks()
 }
 void OMSurfaceRenderer::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
-    if (util::OMTickerDebugger::takeDumpRequest())
+    util::OMTickerScope tickerScope(ticker, "surface.beforeFrame");
     {
-        captureTicker();
+        util::OMTickerScope s(ticker, "surface.beforeFrame.dumpRequest");
+        if (util::OMTickerDebugger::takeDumpRequest())
+        {
+            captureTicker();
+        }
     }
 }
 void OMSurfaceRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
 {
-    node->style("offsetY", OMDemiurgeSize::percent(offset.get()));
+    util::OMTickerScope tickerScope(ticker, "surface.afterFrame");
+    {
+        util::OMTickerScope s(ticker, "surface.afterFrame.applyOffset");
+        node->style("offsetY", OMDemiurgeSize::percent(offset.get()));
+    }
 }
 
 void OMSurfaceRenderer::captureTicker()

@@ -7,6 +7,7 @@
 #include "openminecraft/renderer/common/wrap/voxel/om_renderer_voxel_compiler_pool.hpp"
 #include "openminecraft/renderer/common/wrap/voxel/om_renderer_voxel_objects.hpp"
 #include "openminecraft/renderer/common/om_renderer_resource_set.hpp"
+#include "openminecraft/util/om_util_ticker.hpp"
 #include <unordered_map>
 
 namespace openminecraft::renderer::common::wrap::voxel
@@ -23,7 +24,7 @@ class OMVoxelManager
     ~OMVoxelManager();
 
     auto submit(OMRendererTask *, OMRendererTempTarget *, bool = true) -> OMRendererTask *;
-    auto update(basics::OMCamera &camera) -> void;
+    auto update(basics::OMCamera &camera, util::OMTicker &ticker) -> void;
 
     auto updateColor() -> void;
     auto calcActualFogColor() -> glm::vec3;

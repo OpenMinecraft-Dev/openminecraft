@@ -331,19 +331,28 @@ void OMDebugRenderer::submitTasks()
 }
 void OMDebugRenderer::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
+    util::OMTickerScope tickerScope(ticker, "debug.beforeFrame");
+    {
+        util::OMTickerScope s(ticker, "debug.beforeFrame.prepare");
+    }
 }
 
 void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
 {
-    const float frameTime = renderer->fetchFrameTime();
-    if (frameTime > 0.0f)
+    util::OMTickerScope tickerScope(ticker, "debug.afterFrame");
+    float frameTime = 0.0f;
     {
-        frameTimes.push_back(frameTime);
-
-        if (frameTimes.size() > 100)
+        util::OMTickerScope s(ticker, "debug.afterFrame.sampleFrameTime");
+        frameTime = renderer->fetchFrameTime();
+        if (frameTime > 0.0f)
         {
-            frameTimes.erase(frameTimes.begin(),
-                             frameTimes.begin() + static_cast<std::ptrdiff_t>(frameTimes.size() - 100));
+            frameTimes.push_back(frameTime);
+
+            if (frameTimes.size() > 100)
+            {
+                frameTimes.erase(frameTimes.begin(),
+                                 frameTimes.begin() + static_cast<std::ptrdiff_t>(frameTimes.size() - 100));
+            }
         }
     }
 
@@ -358,6 +367,7 @@ void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
 
     if (!frameTimes.empty())
     {
+        util::OMTickerScope s(ticker, "debug.afterFrame.fpsStats");
         double sum = 0.0;
 
         for (auto v : frameTimes)
@@ -396,6 +406,7 @@ void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
         off.write(stt.data(), stt.size());
     }
 
+    util::OMTickerScope poseScope(ticker, "debug.afterFrame.pose");
     auto m = camera->getPosRaw();
     posTextNode->style("text", fmt::format("{} {} {} + {:.2f} {:.2f} {:.2f}", m.chunkx, m.chunky, m.chunkz, m.localx,
                                            m.localy, m.localz));
@@ -407,6 +418,7 @@ void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
     precisionNode->style("text", fmt::format("float: {}", getUlpf(std::max(fx, fz))));
     precisionNode2->style("text", fmt::format("double: {}", getUlp(std::max(dx, dz))));
 
+    util::OMTickerScope voxelScope(ticker, "debug.afterFrame.voxelStats");
     auto st = stateFetch();
     auto lst = std::vector{vState, vcState, vfState, vtState, vtcState, vtfState};
     auto tags =
@@ -422,6 +434,9 @@ void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
     auto chunkst = chunkFetch();
     chunkstate->style("text", fmt::format("{} chunks / {} rendered", chunkst.first, chunkst.second));
 
-    tickNode->style("text", fmt::format("Tick: {}", gameTickFetch()));
+    {
+        util::OMTickerScope s(ticker, "debug.afterFrame.tick");
+        tickNode->style("text", fmt::format("Tick: {}", gameTickFetch()));
+    }
 }
 } // namespace openminecraft::shell::renderer
