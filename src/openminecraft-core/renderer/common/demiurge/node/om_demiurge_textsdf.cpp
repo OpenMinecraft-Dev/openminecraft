@@ -32,7 +32,7 @@ auto OMDemiurgeTextSdfNode::submit(OMDemiurgeRendererHandler *handler, uint32_t 
     this->handler = handler;
     if (stylesStorage.isModified())
     {
-        auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound");
+        auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound", OMDemiurgeRect{});
 
         auto text = stylesStorage.get<std::string>("text", "");
         auto &s = shapeResult;

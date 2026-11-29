@@ -20,7 +20,7 @@ auto OMDemiurgeTextSdfMultilineNode::syncLayout() -> void
     float boundWidth = 0.0f;
     try
     {
-        boundWidth = stylesStorage.get<OMDemiurgeRect>("layoutBound").width;
+        boundWidth = stylesStorage.get<OMDemiurgeRect>("layoutBound", OMDemiurgeRect{}).width;
     }
     catch (const std::bad_any_cast &)
     {
@@ -251,7 +251,7 @@ auto OMDemiurgeTextSdfMultilineNode::submit(OMDemiurgeRendererHandler *handler, 
 
     if (stylesStorage.isModified())
     {
-        const auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound");
+        const auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound", OMDemiurgeRect{});
         const auto ch = handler->fetchFontChannel(set);
         const auto th = static_cast<float>(stylesStorage.get<int>("textHeight", 12));
 

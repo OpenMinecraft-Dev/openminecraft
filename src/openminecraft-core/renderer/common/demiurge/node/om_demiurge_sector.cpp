@@ -34,7 +34,7 @@ auto OMDemiurgeSectorNode::submit(OMDemiurgeRendererHandler *handler, uint32_t d
     if (stylesStorage.isModified() || useAnimatedAngles)
     {
     update:
-        auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound");
+        auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound", OMDemiurgeRect{});
         auto t = handler->sector.temporary(sectorId);
         t->color = genLinear(stylesStorage.get<int>("color", 0));
         t->color.a *= fetchOpacity() * animatedOpacity.get();

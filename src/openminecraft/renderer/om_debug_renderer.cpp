@@ -347,12 +347,14 @@ void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
         }
     }
 
-    static uint64_t statFrame = 0;
-    static constexpr uint64_t statInterval = 10;
-    if ((++statFrame % statInterval) != 0)
+    // Throttle HUD text/layout updates to 10 Hz instead of every frame.
+    static auto lastHudUpdate = std::chrono::steady_clock::now();
+    const auto now = std::chrono::steady_clock::now();
+    if (std::chrono::duration_cast<std::chrono::milliseconds>(now - lastHudUpdate).count() < 100)
     {
         return;
     }
+    lastHudUpdate = now;
 
     if (!frameTimes.empty())
     {

@@ -20,7 +20,7 @@ auto OMDemiurgeSvgNode::submit(OMDemiurgeRendererHandler *handler, uint32_t dept
     if (stylesStorage.isModified())
     {
     update:
-        auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound");
+        auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound", OMDemiurgeRect{});
         auto t = handler->svg.temporary(svgId);
 
         t->position = {layoutBound.x, layoutBound.y, layoutBound.width, layoutBound.height};

@@ -26,7 +26,7 @@ auto OMDemiurgeImageNode::submit(OMDemiurgeRendererHandler *handler, uint32_t de
     if (stylesStorage.isModified())
     {
     update:
-        auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound");
+        auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound", OMDemiurgeRect{});
         auto t = handler->image.temporary(imageId);
         t->color = genLinear(stylesStorage.get<int>("color", 0));
         t->color.a *= fetchOpacity();

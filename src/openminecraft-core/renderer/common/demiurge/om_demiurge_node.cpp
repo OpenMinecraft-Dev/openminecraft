@@ -334,16 +334,20 @@ auto OMDemiurgeNode::syncBoundary(float x, float y) -> void
     auto b = boundary();
     b.x += x;
     b.y += y;
-    try
+    if (stylesStorage.has("layoutBound"))
     {
-        auto bo = stylesStorage.get<OMDemiurgeRect>("layoutBound");
-        if (b.x == bo.x && b.y == bo.y && b.width == bo.width && b.height == bo.height)
+        try
         {
-            goto updateChildren;
+            auto bo = stylesStorage.get<OMDemiurgeRect>("layoutBound");
+            if (b.x == bo.x && b.y == bo.y && b.width == bo.width && b.height == bo.height)
+            {
+                goto updateChildren;
+            }
         }
-    }
-    catch (std::bad_any_cast &e)
-    {
+        catch (std::bad_any_cast &)
+        {
+            stylesStorage.remove("layoutBound");
+        }
     }
 
     stylesStorage.put("layoutBound", b);

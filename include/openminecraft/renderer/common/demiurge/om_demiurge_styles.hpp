@@ -7,6 +7,7 @@
 #include <type_traits>
 #include <unordered_map>
 #include <cstdint>
+#include <cstdio>
 namespace openminecraft::renderer::common::demiurge
 {
 class OMDemiurgeStyles

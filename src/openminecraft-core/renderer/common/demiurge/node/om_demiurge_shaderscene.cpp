@@ -25,7 +25,7 @@ auto OMDemiurgeShaderSceneNode::submit(OMDemiurgeRendererHandler *handler, uint3
 
     if (created || stylesStorage.isModified())
     {
-        auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound");
+        auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound", OMDemiurgeRect{});
 
         auto *t = handler->shaderScene.temporary(sceneId);
         t->position = {layoutBound.x, layoutBound.y, layoutBound.width, layoutBound.height};

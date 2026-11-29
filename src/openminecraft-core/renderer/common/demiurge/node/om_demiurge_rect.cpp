@@ -21,7 +21,7 @@ auto OMDemiurgeRectNode::submit(OMDemiurgeRendererHandler *handler, uint32_t dep
     if (stylesStorage.isModified())
     {
     update:
-        auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound");
+        auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound", OMDemiurgeRect{});
         auto t = handler->roundedRect.temporary(rectId);
         // Controls whose color is driven by animation publish it as an internal
         // style (prefixed `internal.`) so the public `color` style is not
