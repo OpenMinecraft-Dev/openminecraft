@@ -102,6 +102,8 @@ class OMVoxelManager
     int renderDistance = 8;
     OMVoxelLayerStats layerStats = {};
     std::vector<bool> layerHasData;
+    std::vector<bool> meshUploaded;
+    bool meshRetryPending = false;
     std::vector<int> hidingChunks;
     std::vector<uint8_t> hidingFlag;
     // Chunk culling / rendering distance in 16-block chunks, configured by the application layer.

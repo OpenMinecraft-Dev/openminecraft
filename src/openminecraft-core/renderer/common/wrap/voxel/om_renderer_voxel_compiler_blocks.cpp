@@ -150,7 +150,13 @@ auto OMVoxelCompiler::checkSkipRendering(
         v.z += 1;
         break;
     }
-    return handler->querySkipsRendering(id, queryBlockState(chunk, externalAccessor, v.x, v.y, v.z), f);
+    const auto neighbour = queryBlockState(chunk, externalAccessor, v.x, v.y, v.z);
+    if (neighbour == airId.load())
+    {
+        return false;
+    }
+
+    return handler->querySkipsRendering(id, neighbour, f);
 }
 
 namespace
@@ -402,6 +408,15 @@ auto OMVoxelCompiler::checkVoxelOcculusion(
     }
 
     const auto neighbourState = queryBlockState(chunk, externalAccessor, n.x, n.y, n.z);
+
+    // At the world bottom/edges the neighbour is reported as the real air
+    // state. Never let an air state cull a boundary face; otherwise the bottom
+    // bedrock layer loses all of its outward faces.
+    if (neighbourState == airId.load())
+    {
+        return false;
+    }
+
     const auto neighbourModel = modelFetcher(neighbourState, chunk.chunkx, chunk.chunky, chunk.chunkz, n.x, n.y, n.z);
 
     if (handler->queryTranslucent(neighbourModel) || !handler->querySolidRender(neighbourModel))

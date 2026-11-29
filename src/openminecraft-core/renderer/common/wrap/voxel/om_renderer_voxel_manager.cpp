@@ -8,6 +8,7 @@
 #include "openminecraft/renderer/common/wrap/om_renderer_temptarget.hpp"
 #include "openminecraft/renderer/common/wrap/voxel/om_renderer_voxel_manager.hpp"
 #include <algorithm>
+#include <cstdio>
 #include "openminecraft/renderer/common/basics/om_camera.hpp"
 #include "openminecraft/renderer/common/basics/om_vertex_format.hpp"
 #include "openminecraft/renderer/common/om_renderer_buffer.hpp"
@@ -753,6 +754,10 @@ void OMVoxelManager::unloadChunk(int i)
     {
         layerHasData[i] = false;
     }
+    if (static_cast<size_t>(i) < meshUploaded.size())
+    {
+        meshUploaded[i] = false;
+    }
 
     if (!hadData)
     {
@@ -1143,7 +1148,7 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
 
         const bool cameraStill = !cameraMoved && yawNow == lastCameraYaw && pitchNow == lastCameraPitch;
         const bool chunksLoading = loadVersionNow != lastLoadVersion;
-        bool skipCulling = cameraStill && !chunksLoading && !extentChanged && cullingReady;
+        bool skipCulling = cameraStill && !chunksLoading && !extentChanged && cullingReady && !meshRetryPending;
 
         const int effectiveRenderDistance = chunkRenderDistance;
         const float cullRadius = static_cast<float>(effectiveRenderDistance) * 16.0f;
@@ -1157,6 +1162,7 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
         {
             chunkOffsetCache.resize(chunkManager->numChunks(), glm::vec4{INFINITY});
             layerHasData.resize(chunkManager->numChunks(), false);
+            meshUploaded.resize(chunkManager->numChunks(), false);
             skipCulling = false;
         }
 
@@ -1331,6 +1337,10 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
             {
                 layerHasData.resize(chunks.size(), false);
             }
+            if (meshUploaded.size() < chunks.size())
+            {
+                meshUploaded.resize(chunks.size(), false);
+            }
             if (hideFrames.size() < chunks.size())
             {
                 hideFrames.resize(chunks.size(), 0);
@@ -1392,6 +1402,7 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
                         const int64_t cdx = candidate->chunkx - camChunkX;
                         const int64_t cdz = candidate->chunkz - camChunkZ;
 
+                        
                         // Render distance is measured on complete chunk columns (16x16 horizontal), not on each
                         // 16x16x16 section: all sections of a column share the same distance state.
                         if (std::abs(cdx) <= cheapRange && std::abs(cdz) <= cheapRange)
@@ -1424,6 +1435,8 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
                     }
 
                     auto &chk = *ochk;
+
+                    
                     setOffset(i, glm::vec4{INFINITY});
 
                     if (chk.isEmpty())
@@ -1483,6 +1496,7 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
                         visible = false;
                     }
 
+                    
                     if (!visible)
                     {
                         // Keep recently visible chunks resident for a short grace period. Fast
@@ -1529,9 +1543,16 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
                     }
                     setOffset(i, glm::vec4(chunkOffset, 1.0f));
 
+                    
                     if (!chk.visible)
                     {
                         compilerPool->compile(i, true, compileDistanceSq);
+                        meshRetryPending = true;
+                    }
+                    else if (static_cast<size_t>(i) < meshUploaded.size() && !meshUploaded[i])
+                    {
+                        compilerPool->compile(i, true, compileDistanceSq);
+                        meshRetryPending = true;
                     }
                     else if (chk.isDirty())
                     {
@@ -1650,7 +1671,8 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
             util::OMTickerScope uploadScope(ticker, "voxel.update.upload");
             compilerPool->upload(
                 voxelLayer, voxelComplexLayer, voxelFluidLayer, voxelTranslucentLayer, voxelTranslucentComplexLayer,
-                voxelTranslucentFluidLayer, [&](int slot, world::OMChunkIndex origin, uint64_t vis) {
+                voxelTranslucentFluidLayer,
+                [&](int slot, world::OMChunkIndex origin, uint64_t vis) {
                     auto chk = chunkManager->getChunk(slot);
                     if (!chk || chk->chunkx != origin.x || chk->chunky != origin.y || chk->chunkz != origin.z)
                     {
@@ -1664,6 +1686,13 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
 
                     sectionVisibility[slot] = vis;
                     ++graphVersion;
+                },
+                [&](int slot) {
+                    if (static_cast<size_t>(slot) < meshUploaded.size())
+                    {
+                        meshUploaded[slot] = true;
+                        meshRetryPending = false;
+                    }
                 });
         }
 

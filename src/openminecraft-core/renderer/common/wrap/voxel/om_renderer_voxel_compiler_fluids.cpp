@@ -77,14 +77,15 @@ auto OMVoxelCompiler::checkFluidState(const world::OMChunk<16> &chunk,
             return std::clamp((8.0f - static_cast<float>(level)) / 9.0f, 0.0f, 1.0f);
         }
 
-        bool full = handler->querySoild(above);
+        bool full = handler->querySoild(above) || handler->queryFullBlock(above);
         if (full)
         {
             constexpr std::array<glm::ivec3, 4> around = {glm::ivec3{1, 1, 0}, glm::ivec3{-1, 1, 0},
                                                           glm::ivec3{0, 1, 1}, glm::ivec3{0, 1, -1}};
             for (const auto &offset : around)
             {
-                if (!handler->querySoild(modelAt(p + offset)) && !handler->queryFluid(modelAt(p + offset)))
+                if (!handler->querySoild(modelAt(p + offset)) && !handler->queryFluid(modelAt(p + offset)) &&
+                    !handler->queryFullBlock(modelAt(p + offset)))
                 {
                     full = false;
                     break;
@@ -144,7 +145,8 @@ auto OMVoxelCompiler::checkFluidState(const world::OMChunk<16> &chunk,
     }
 
     auto isForcedFull = [&](glm::ivec3 p) -> bool {
-        if (!handler->querySoild(modelAt(p + glm::ivec3{0, 1, 0})))
+        const auto upmodel = modelAt(p + glm::ivec3{0, 1, 0});
+        if (!handler->querySoild(upmodel) && !handler->queryFullBlock(upmodel))
         {
             return false;
         }
@@ -152,7 +154,8 @@ auto OMVoxelCompiler::checkFluidState(const world::OMChunk<16> &chunk,
                                                       glm::ivec3{0, 1, -1}};
         for (const auto &offset : around)
         {
-            if (!handler->querySoild(modelAt(p + offset)) && !handler->queryFluid(modelAt(p + offset)))
+            if (!handler->querySoild(modelAt(p + offset)) && !handler->queryFluid(modelAt(p + offset)) &&
+                !handler->queryFullBlock(modelAt(p + offset)))
             {
                 return false;
             }

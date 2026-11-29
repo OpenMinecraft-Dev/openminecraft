@@ -23,7 +23,8 @@ class OMVoxelCompilerPool
     void upload(OMVoxelLayer<OMVoxel> *cutout, OMVoxelLayer<OMVoxelComplex> *cutoutComplex,
                 OMVoxelLayer<OMVoxelFluid> *fluid, OMVoxelLayer<OMVoxel> *translucent,
                 OMVoxelLayer<OMVoxelComplex> *translucentComplex, OMVoxelLayer<OMVoxelFluid> *translucentFluid,
-                const std::function<void(int, world::OMChunkIndex, uint64_t)> &visSink);
+                const std::function<void(int, world::OMChunkIndex, uint64_t)> &visSink,
+                const std::function<void(int)> &uploadSink);
     void compile(int i, bool useCache = false, float distanceSq = 3.4e38f);
     auto pendingCount() -> uint64_t
     {

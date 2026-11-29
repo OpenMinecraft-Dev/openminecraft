@@ -312,6 +312,7 @@ OMVoxelCompilerPool::OMVoxelCompilerPool(world::OMChunkManager<16> &manager, OMV
 
                     const uint64_t sectionVis = computeSectionVisibility(blocking);
 
+                    
                     bufferMutex.lock();
                     cached[next] = true;
                     cachedOrigin[next] = origin;
@@ -350,7 +351,8 @@ void OMVoxelCompilerPool::upload(OMVoxelLayer<OMVoxel> *cutout, OMVoxelLayer<OMV
                                  OMVoxelLayer<OMVoxelFluid> *fluid, OMVoxelLayer<OMVoxel> *translucent,
                                  OMVoxelLayer<OMVoxelComplex> *translucentComplex,
                                  OMVoxelLayer<OMVoxelFluid> *translucentFluid,
-                                 const std::function<void(int, world::OMChunkIndex, uint64_t)> &visSink)
+                                 const std::function<void(int, world::OMChunkIndex, uint64_t)> &visSink,
+                                 const std::function<void(int)> &uploadSink)
 {
     std::lock_guard g(bufferMutex);
 
@@ -397,6 +399,10 @@ void OMVoxelCompilerPool::upload(OMVoxelLayer<OMVoxel> *cutout, OMVoxelLayer<OMV
 
             uploadSpent += static_cast<uint64_t>(it->second.size()) * elementSize;
             layer->loadData(slot, it->second, false);
+            if (uploadSink)
+            {
+                uploadSink(slot);
+            }
             it = pending.erase(it);
             ++processed;
         }
@@ -409,6 +415,7 @@ void OMVoxelCompilerPool::upload(OMVoxelLayer<OMVoxel> *cutout, OMVoxelLayer<OMV
     drain(this->fluid, fluid, sizeof(OMVoxelFluid));
     drain(this->translucentFluid, translucentFluid, sizeof(OMVoxelFluid));
 }
+
 void OMVoxelCompilerPool::requestVisibility(int i)
 {
     std::lock_guard g(poolMutex);
