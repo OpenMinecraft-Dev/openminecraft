@@ -1030,6 +1030,11 @@ auto OMVoxelManager::hashLayerState() -> std::array<uint32_t, 12>
     };
 }
 
+auto OMVoxelManager::fetchCompilerQueueSize() -> uint64_t
+{
+    return compilerPool ? compilerPool->pendingCount() : 0;
+}
+
 auto OMVoxelManager::fetchChunkState() -> std::pair<uint32_t, uint32_t>
 {
     uint32_t total = 0, nonfree = 0;

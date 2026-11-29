@@ -56,7 +56,7 @@ class OMDebugRenderer : public openminecraft::renderer::common::OMRendererHandle
     }
 
     std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode> node, fpsTextNode, posTextNode,
-        povTextNode, precisionNode, precisionNode2, tickNode, chunkInfoNode;
+        povTextNode, precisionNode, precisionNode2, tickNode, chunkInfoNode, compilerQueueNode;
     std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode> vState, vcState, vfState, vtState,
         vtcState, vtfState;
     std::array<std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode>, 6> layerPercentNodes;
@@ -71,6 +71,7 @@ class OMDebugRenderer : public openminecraft::renderer::common::OMRendererHandle
 
     std::function<int()> gameTickFetch;
     std::function<std::pair<uint32_t, uint32_t>()> chunkFetch;
+    std::function<uint64_t()> compilerQueueFetch;
     std::function<openminecraft::renderer::common::wrap::voxel::OMVoxelLayerStats()> overdrawFetch;
 
     auto getTex() -> openminecraft::renderer::common::OMRendererTexture *

@@ -25,6 +25,11 @@ class OMVoxelCompilerPool
                 OMVoxelLayer<OMVoxelComplex> *translucentComplex, OMVoxelLayer<OMVoxelFluid> *translucentFluid,
                 const std::function<void(int, world::OMChunkIndex, uint64_t)> &visSink);
     void compile(int i, bool useCache = false, float distanceSq = 3.4e38f);
+    auto pendingCount() -> uint64_t
+    {
+        std::lock_guard g(poolMutex);
+        return static_cast<uint64_t>(queuedChunks.size() + visRequests.size());
+    }
     // Lightweight visibility request (no geometry; only fills data for occlusion culling)
     void requestVisibility(int i);
     void dropCache(int i)

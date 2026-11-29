@@ -25,6 +25,7 @@ class OMVoxelManager
 
     auto submit(OMRendererTask *, OMRendererTempTarget *, bool = true) -> OMRendererTask *;
     auto update(basics::OMCamera &camera, util::OMTicker &ticker) -> void;
+    auto fetchCompilerQueueSize() -> uint64_t;
     auto fetchLayerStats() const -> OMVoxelLayerStats
     {
         return layerStats;

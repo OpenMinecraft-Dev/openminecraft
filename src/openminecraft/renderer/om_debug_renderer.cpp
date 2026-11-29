@@ -72,6 +72,8 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
 
     chunkInfoNode = std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get());
     chunkInfoNode->style({{"color", (int)0xffcccccc}, {"text", "-- chunks / -- rendered"}, {"textHeight", 14}});
+    compilerQueueNode = std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get());
+    compilerQueueNode->style({{"color", (int)0xffcccccc}, {"text", "Compiler queue: --"}, {"textHeight", 14}});
 
     for (size_t i = 0; i < layerPercentNodes.size(); ++i)
     {
@@ -322,6 +324,7 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
     if (chunkStatsPanel)
     {
         chunkStatsPanel->mountDirect(chunkInfoNode);
+        chunkStatsPanel->mountDirect(compilerQueueNode);
         std::array<std::shared_ptr<demiurge::OMDemiurgeNode>, 6> faceNodes = {
             vState, vcState, vfState, vtState, vtcState, vtfState};
         for (size_t i = 0; i < faceNodes.size(); ++i)
@@ -443,6 +446,11 @@ void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
     {
         const auto chunkState = chunkFetch();
         chunkInfoNode->style("text", fmt::format("{} chunks / {} rendered", chunkState.first, chunkState.second));
+    }
+
+    if (compilerQueueFetch && compilerQueueNode)
+    {
+        compilerQueueNode->style("text", fmt::format("Compiler queue: {}", compilerQueueFetch()));
     }
 
     if (overdrawFetch)
