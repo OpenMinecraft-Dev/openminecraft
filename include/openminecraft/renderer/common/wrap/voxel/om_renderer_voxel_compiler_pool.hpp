@@ -57,6 +57,7 @@ class OMVoxelCompilerPool
     uint32_t airId = 0;
 
     std::mutex poolMutex;
+    std::once_flag airOnce;
 
     // Compile requests: sorted by squared distance to the camera (nearest first)
     struct OMCompileRequest

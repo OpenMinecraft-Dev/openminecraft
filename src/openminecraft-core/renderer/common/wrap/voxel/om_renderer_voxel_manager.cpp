@@ -9,6 +9,7 @@
 #include "openminecraft/renderer/common/wrap/voxel/om_renderer_voxel_manager.hpp"
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include "openminecraft/renderer/common/basics/om_camera.hpp"
 #include "openminecraft/renderer/common/basics/om_vertex_format.hpp"
 #include "openminecraft/renderer/common/om_renderer_buffer.hpp"
@@ -75,6 +76,26 @@ struct Frustum
         return true;
     }
 };
+
+static constexpr uint32_t voxelDrawGranularity = 1024u * 1024u;
+
+static auto roundedInstanceCount(uint32_t usedBytes, uint32_t elementSize) -> uint32_t
+{
+    if (usedBytes == 0 || elementSize == 0)
+    {
+        return 0;
+    }
+
+    const uint64_t roundedBytes =
+        (static_cast<uint64_t>(usedBytes) + voxelDrawGranularity - 1) / voxelDrawGranularity * voxelDrawGranularity;
+    return static_cast<uint32_t>((roundedBytes + elementSize - 1) / elementSize);
+}
+
+static auto roundedLayerBytes(uint32_t usedBytes) -> uint32_t
+{
+    return static_cast<uint32_t>((static_cast<uint64_t>(usedBytes) + voxelDrawGranularity - 1) /
+                                 voxelDrawGranularity * voxelDrawGranularity);
+}
 
 OMVoxelManager::OMVoxelManager(
     OMRenderer *renderer, OMRendererRenderTarget *resolveTarget, const std::string &texTag,
@@ -1020,17 +1041,17 @@ auto OMVoxelManager::hashLayerState() -> std::array<uint32_t, 12>
     // change) re-records, and draws submit the rounded count too; extra instances are zeroed data rejected by the
     // vertex shader.
     return {
-        voxelLayer->buf()->usedSize(),
+        roundedLayerBytes(voxelLayer->buf()->usedSize()),
         voxelLayer->buf()->totalSize,
-        voxelComplexLayer->buf()->usedSize(),
+        roundedLayerBytes(voxelComplexLayer->buf()->usedSize()),
         voxelComplexLayer->buf()->totalSize,
-        voxelFluidLayer->buf()->usedSize(),
+        roundedLayerBytes(voxelFluidLayer->buf()->usedSize()),
         voxelFluidLayer->buf()->totalSize,
-        voxelTranslucentLayer->buf()->usedSize(),
+        roundedLayerBytes(voxelTranslucentLayer->buf()->usedSize()),
         voxelTranslucentLayer->buf()->totalSize,
-        voxelTranslucentComplexLayer->buf()->usedSize(),
+        roundedLayerBytes(voxelTranslucentComplexLayer->buf()->usedSize()),
         voxelTranslucentComplexLayer->buf()->totalSize,
-        voxelTranslucentFluidLayer->buf()->usedSize(),
+        roundedLayerBytes(voxelTranslucentFluidLayer->buf()->usedSize()),
         voxelTranslucentFluidLayer->buf()->totalSize,
     };
 }
@@ -1767,7 +1788,7 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
 
         if (recordPending)
         {
-            const bool forced = capacityChanged || chunkOffsetBufferReallocated;
+            const bool forced = layerStateChanged || capacityChanged || chunkOffsetBufferReallocated;
             const auto now = std::chrono::steady_clock::now();
             const bool elapsedEnough =
                 std::chrono::duration_cast<std::chrono::milliseconds>(now - lastRecordTime).count() >= 30;
@@ -1860,17 +1881,17 @@ auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveT
                    ->resourceSet(resources(pipeline))
                    ->vertexBuffer({voxelLayer->buf()->buffer()})
                    ->indexBuffer(voxelIndexBuffer)
-                   ->drawIndexedInstanceN(6, voxelLayer->buf()->usedSize() / sizeof(OMVoxel))
+                   ->drawIndexedInstanceN(6, roundedInstanceCount(voxelLayer->buf()->usedSize(), sizeof(OMVoxel)))
                    ->pipeline(complexPipeline)
                    ->resourceSet(resources(complexPipeline))
                    ->vertexBuffer({voxelComplexLayer->buf()->buffer()})
                    ->indexBuffer(voxelIndexBuffer)
-                   ->drawIndexedInstanceN(6, voxelComplexLayer->buf()->usedSize() / sizeof(OMVoxelComplex))
+                   ->drawIndexedInstanceN(6, roundedInstanceCount(voxelComplexLayer->buf()->usedSize(), sizeof(OMVoxelComplex)))
                    ->pipeline(fluidPipeline)
                    ->resourceSet(resources(fluidPipeline))
                    ->vertexBuffer({voxelFluidLayer->buf()->buffer()})
                    ->indexBuffer(voxelIndexBuffer)
-                   ->drawIndexedInstanceN(6, voxelFluidLayer->buf()->usedSize() / sizeof(OMVoxelFluid))
+                   ->drawIndexedInstanceN(6, roundedInstanceCount(voxelFluidLayer->buf()->usedSize(), sizeof(OMVoxelFluid)))
                    ->endDebugTag();
 
     if (samples != 1)
@@ -1918,17 +1939,17 @@ auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveT
         ->resourceSet(resources(translucentPipeline))
         ->vertexBuffer({voxelTranslucentLayer->buf()->buffer()})
         ->indexBuffer(voxelIndexBuffer)
-        ->drawIndexedInstanceN(6, voxelTranslucentLayer->buf()->usedSize() / sizeof(OMVoxel))
+        ->drawIndexedInstanceN(6, roundedInstanceCount(voxelTranslucentLayer->buf()->usedSize(), sizeof(OMVoxel)))
         ->pipeline(translucentComplexPipeline)
         ->resourceSet(resources(translucentComplexPipeline))
         ->vertexBuffer({voxelTranslucentComplexLayer->buf()->buffer()})
         ->indexBuffer(voxelIndexBuffer)
-        ->drawIndexedInstanceN(6, voxelTranslucentComplexLayer->buf()->usedSize() / sizeof(OMVoxelComplex))
+        ->drawIndexedInstanceN(6, roundedInstanceCount(voxelTranslucentComplexLayer->buf()->usedSize(), sizeof(OMVoxelComplex)))
         ->pipeline(translucentFluidPipeline)
         ->resourceSet(resources(translucentFluidPipeline))
         ->vertexBuffer({voxelTranslucentFluidLayer->buf()->buffer()})
         ->indexBuffer(voxelIndexBuffer)
-        ->drawIndexedInstanceN(6, voxelTranslucentFluidLayer->buf()->usedSize() / sizeof(OMVoxelFluid))
+        ->drawIndexedInstanceN(6, roundedInstanceCount(voxelTranslucentFluidLayer->buf()->usedSize(), sizeof(OMVoxelFluid)))
         ->endDebugTag();
 
     if (samples != 1)

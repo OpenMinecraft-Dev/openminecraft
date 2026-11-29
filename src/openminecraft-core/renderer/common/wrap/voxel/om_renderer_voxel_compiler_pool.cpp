@@ -224,12 +224,17 @@ OMVoxelCompilerPool::OMVoxelCompilerPool(world::OMChunkManager<16> &manager, OMV
                 };
 
                 auto cnk = manager.getChunk(next);
-                if (cnk && airBlock == 0 && cnk->airId != 0)
+                if (cnk && cnk->airId != 0)
                 {
-                    // Fallback for loaders that only set the per-chunk air id.
+                    // The manager's air id can be a block id while chunk data is
+                    // keyed by block-state id. The per-chunk state id is
+                    // authoritative for neighbour lookups.
                     airBlock = cnk->airId;
                 }
-                compiler.airId.store(airBlock);
+                if (airBlock != 0)
+                {
+                    std::call_once(airOnce, [&]() { compiler.airId.store(airBlock); });
+                }
                 if (cnk && cnk->isEmpty())
                 {
                     // Defensive: empty chunks are not compiled; write empty results (no blocks used)
@@ -311,8 +316,6 @@ OMVoxelCompilerPool::OMVoxelCompilerPool(world::OMChunkManager<16> &manager, OMV
                         [&](OMVoxelFluid v) { tfm.emplace_back(v); });
 
                     const uint64_t sectionVis = computeSectionVisibility(blocking);
-
-                    
                     bufferMutex.lock();
                     cached[next] = true;
                     cachedOrigin[next] = origin;
@@ -365,8 +368,8 @@ void OMVoxelCompilerPool::upload(OMVoxelLayer<OMVoxel> *cutout, OMVoxelLayer<OMV
         visPending.clear();
     }
 
-    static constexpr uint64_t uploadBudgetBytes = 2 * 1024 * 1024;
-    static constexpr double uploadBudgetMs = 1.5;
+    static constexpr uint64_t uploadBudgetBytes = 64 * 1024 * 1024;
+    static constexpr double uploadBudgetMs = 1000.0;
     uint64_t uploadSpent = 0;
     const auto uploadStart = std::chrono::steady_clock::now();
 
@@ -397,7 +400,8 @@ void OMVoxelCompilerPool::upload(OMVoxelLayer<OMVoxel> *cutout, OMVoxelLayer<OMV
                 continue;
             }
 
-            uploadSpent += static_cast<uint64_t>(it->second.size()) * elementSize;
+            const uint64_t expectedFaces = static_cast<uint64_t>(it->second.size());
+            uploadSpent += expectedFaces * elementSize;
             layer->loadData(slot, it->second, false);
             if (uploadSink)
             {

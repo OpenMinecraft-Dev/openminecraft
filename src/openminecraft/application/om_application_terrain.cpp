@@ -341,14 +341,20 @@ static void preloadChunks(world::OMChunkManager<16> &manager, std::function<void
                  tempToName.size());
 }
 
+static auto envEnabled(const char *name) -> bool
+{
+    const char *value = std::getenv(name);
+    return value != nullptr && value[0] != '\0' && std::strcmp(value, "0") != 0;
+}
+
 auto startupCamera() -> OMStartupCamera
 {
-    static const bool preloadFromDisk = std::getenv("OM_CHUNK_PRELOAD") != nullptr;
+    static const bool preloadFromDisk = envEnabled("OM_CHUNK_PRELOAD");
     constexpr int64_t worldOffsetChunks = 0;
 
     OMStartupCamera cam;
 
-    if (std::getenv("OM_CHUNK_TEST") != nullptr)
+    if (envEnabled("OM_CHUNK_TEST"))
     {
         // Two isolated test chunks along +X, viewed from the south.
         cam.chunkX = 0;
@@ -379,6 +385,14 @@ auto startupCamera() -> OMStartupCamera
         cam.localZ = 8.0f;
         cam.yaw = 45.0f;
         cam.pitch = -50.0f;
+
+        if (envEnabled("OM_CAMERA_BELOW_BEDROCK"))
+        {
+            // Stand just below the y=-64 bedrock floor and look up.
+            cam.chunkY = -5;
+            cam.localY = 14.0f;
+            cam.pitch = 85.0f;
+        }
     }
     else
     {
@@ -851,10 +865,10 @@ static void runChunkTestGeneration(world::OMChunkManager<16> &manager, std::func
 void runTerrainGeneration(world::OMChunkManager<16> &manager, std::atomic<bool> &stopProducing,
                           std::function<void(double)> statusReport)
 {
-    static const bool preloadFromDisk = std::getenv("OM_CHUNK_PRELOAD") != nullptr;
+    static const bool preloadFromDisk = envEnabled("OM_CHUNK_PRELOAD");
     constexpr int64_t worldOffsetChunks = 0;
 
-    if (std::getenv("OM_CHUNK_TEST") != nullptr)
+    if (envEnabled("OM_CHUNK_TEST"))
     {
         runChunkTestGeneration(manager, statusReport);
         return;

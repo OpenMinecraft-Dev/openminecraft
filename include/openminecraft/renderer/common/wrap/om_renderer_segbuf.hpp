@@ -175,7 +175,7 @@ class OMRendererSegBuf
 
     // Default upload budget per flush: avoid multi-hundred-MB uploads causing tens of ms of stutter.
     // Unfinished ranges resume next frame (at most 6 layers x this value per frame).
-    static constexpr uint64_t flushBudgetBytes = 1 * 1024 * 1024;
+    static constexpr uint64_t flushBudgetBytes = 64 * 1024 * 1024;
 
     void flushDirty(uint64_t budget = flushBudgetBytes)
     {

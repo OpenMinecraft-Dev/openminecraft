@@ -162,17 +162,26 @@ static auto caseCheck(OMBlockState &bs, std::shared_ptr<json::OMJsonNode> node) 
     return true;
 }
 
-auto OMBlockStateResolver::fetchModel(OMIdentifier ident, OMBlockState state, int variant) -> int
+auto OMBlockStateResolver::fetchModel(OMIdentifier ident, OMBlockState state, int variant) const -> int
 {
-    if (states[ident].count(state))
-    {
-        auto &m = states[ident][state];
-        return m[variant % m.size()];
-    }
-    else
+    // This is called concurrently from all chunk compiler threads. Never use
+    // operator[] here: it inserts an empty entry and can race with another
+    // worker while the unordered_map rehashes, which silently returns model 0
+    // and drops faces.
+    auto identIt = states.find(ident);
+    if (identIt == states.end())
     {
         return 0;
     }
+
+    auto stateIt = identIt->second.find(state);
+    if (stateIt == identIt->second.end() || stateIt->second.empty())
+    {
+        return 0;
+    }
+
+    auto &m = stateIt->second;
+    return m[variant % m.size()];
 }
 
 void OMBlockStateResolver::buildModel(OMIdentifier ident, OMBlockState state)

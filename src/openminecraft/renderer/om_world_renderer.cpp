@@ -446,7 +446,12 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
     colorManager->updateGameTime(12000);
     voxelManager = new wrap::voxel::OMVoxelManager(
         renderer, tempTarget->target(), textureAtlas->texture.getTag(), textureAtlas->textureSecondary.getTag(),
-        chunkManager, [&](bool r) -> void { record(r); }, this->voxelHandler,
+        chunkManager,
+        [&](bool r) -> void {
+            voxelRecordPending = true;
+            voxelRecordResize = r;
+        },
+        this->voxelHandler,
         [&](uint32_t v, uint64_t cx, uint64_t cy, uint64_t cz, int x, int y, int z) -> uint32_t {
             const auto &reg = data::block::blockStateRegistry.idToRegistry[v];
             uint64_t h = (cx * 16 + x) * 341873128712L + (cy * 16 + y) * 132897987541L + cz * 16 + z + 1L;
@@ -474,6 +479,12 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
 
 void OMWorldRenderer::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
+    util::OMTickerScope s(ticker, "world.beforeFrame.recordVoxel");
+    if (voxelRecordPending)
+    {
+        voxelRecordPending = false;
+        record(voxelRecordResize);
+    }
 }
 
 void OMWorldRenderer::record(bool r)

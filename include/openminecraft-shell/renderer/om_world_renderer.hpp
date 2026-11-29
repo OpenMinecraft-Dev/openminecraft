@@ -77,6 +77,8 @@ class OMWorldRenderer : public OMRendererHandler
 
   private:
     OMRenderer *renderer;
+    bool voxelRecordPending = false;
+    bool voxelRecordResize = false;
 
     std::shared_ptr<OMShader> outputVtx;
     std::shared_ptr<OMShader> outputFrg;
