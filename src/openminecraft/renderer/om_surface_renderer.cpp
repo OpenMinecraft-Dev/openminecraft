@@ -543,14 +543,14 @@ OMSurfaceRenderer::~OMSurfaceRenderer()
 void OMSurfaceRenderer::submitTasks()
 {
 }
-void OMSurfaceRenderer::beforeFrame()
+void OMSurfaceRenderer::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
     if (util::OMTickerDebugger::takeDumpRequest())
     {
         captureTicker();
     }
 }
-void OMSurfaceRenderer::afterFrame()
+void OMSurfaceRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
 {
     node->style("offsetY", OMDemiurgeSize::percent(offset.get()));
 }

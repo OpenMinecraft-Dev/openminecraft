@@ -18,8 +18,8 @@ class OMComposeRenderer : public openminecraft::renderer::common::OMRendererHand
     virtual ~OMComposeRenderer() override;
 
     void submitTasks() override;
-    void beforeFrame() override;
-    void afterFrame() override;
+    void beforeFrame(openminecraft::util::OMTicker &ticker) override;
+    void afterFrame(openminecraft::util::OMTicker &ticker) override;
 
   private:
     std::shared_ptr<openminecraft::renderer::common::wrap::OMRendererBlurHandler> blurHandler;

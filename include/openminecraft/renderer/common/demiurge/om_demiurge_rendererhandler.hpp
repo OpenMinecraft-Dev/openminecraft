@@ -40,8 +40,8 @@ class OMDemiurgeRendererHandler : public OMRendererHandler
     ~OMDemiurgeRendererHandler() override;
 
     void submitTasks() override;
-    void beforeFrame() override;
-    void afterFrame() override;
+    void beforeFrame(openminecraft::util::OMTicker &ticker) override;
+    void afterFrame(openminecraft::util::OMTicker &ticker) override;
 
     void recordTask(bool resize = false);
 

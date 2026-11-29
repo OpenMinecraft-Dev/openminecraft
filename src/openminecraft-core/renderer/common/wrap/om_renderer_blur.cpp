@@ -136,10 +136,10 @@ void OMRendererBlurHandler::update(OMRendererBlurArg a)
     blurArgs2->updateData(&temp2);
 }
 
-void OMRendererBlurHandler::beforeFrame()
+void OMRendererBlurHandler::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
 }
-void OMRendererBlurHandler::afterFrame()
+void OMRendererBlurHandler::afterFrame(openminecraft::util::OMTicker &ticker)
 {
 }
 void OMRendererBlurHandler::submitTasks()

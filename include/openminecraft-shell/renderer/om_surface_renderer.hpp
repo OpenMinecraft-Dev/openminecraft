@@ -40,8 +40,8 @@ class OMSurfaceRenderer : public openminecraft::renderer::common::OMRendererHand
     virtual ~OMSurfaceRenderer() override;
 
     void submitTasks() override;
-    void beforeFrame() override;
-    void afterFrame() override;
+    void beforeFrame(openminecraft::util::OMTicker &ticker) override;
+    void afterFrame(openminecraft::util::OMTicker &ticker) override;
 
     std::shared_ptr<openminecraft::renderer::common::demiurge::node::controls::OMDemiurgeProgressBar> chunkStatusBar;
 

@@ -28,19 +28,9 @@ struct OMTickDebugNode
 class OMTickerDebugger
 {
   public:
-    static void setTicker(OMTicker *ticker)
+    static void commit(OMTicker &ticker)
     {
-        current() = ticker;
-    }
-
-    static void commit()
-    {
-        auto *ticker = current();
-        if (ticker == nullptr)
-        {
-            return;
-        }
-        lastSnapshot() = build(*ticker);
+        lastSnapshot() = build(ticker);
     }
 
     static void setDumpHandler(std::function<void()> handler)
@@ -131,11 +121,6 @@ class OMTickerDebugger
         return snapshot;
     }
 
-    static auto current() -> OMTicker *&
-    {
-        static OMTicker *ticker = nullptr;
-        return ticker;
-    }
 };
 } // namespace openminecraft::util
 

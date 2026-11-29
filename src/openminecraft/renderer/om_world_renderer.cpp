@@ -472,7 +472,7 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
     logger.debug("{} {} {} {}", l.x, l.y, l.z, l.w);
 }
 
-void OMWorldRenderer::beforeFrame()
+void OMWorldRenderer::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
 }
 
@@ -489,7 +489,7 @@ auto OMWorldRenderer::getTick() -> int
     return gameT;
 }
 
-void OMWorldRenderer::afterFrame()
+void OMWorldRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
 {
     voxelManager->update(*camera);
     struct CameraUniform

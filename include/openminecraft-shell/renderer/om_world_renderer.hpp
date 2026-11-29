@@ -49,8 +49,8 @@ class OMWorldRenderer : public OMRendererHandler
 
     // INFO: count frames per second, submit and create tasks, etc.
     void submitTasks() override;
-    void beforeFrame() override;
-    void afterFrame() override;
+    void beforeFrame(openminecraft::util::OMTicker &ticker) override;
+    void afterFrame(openminecraft::util::OMTicker &ticker) override;
 
     void record(bool r);
     auto getTick() -> int;

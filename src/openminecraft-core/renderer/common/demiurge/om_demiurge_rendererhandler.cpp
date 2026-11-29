@@ -183,7 +183,7 @@ void OMDemiurgeRendererHandler::recordTask(bool resize)
     }
 }
 
-void OMDemiurgeRendererHandler::beforeFrame()
+void OMDemiurgeRendererHandler::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
     if (stopTick)
     {
@@ -229,7 +229,7 @@ void OMDemiurgeRendererHandler::beforeFrame()
     }
 }
 
-void OMDemiurgeRendererHandler::afterFrame()
+void OMDemiurgeRendererHandler::afterFrame(openminecraft::util::OMTicker &ticker)
 {
     if (stopTick)
     {

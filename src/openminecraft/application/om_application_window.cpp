@@ -446,9 +446,8 @@ void OMApplication::mainLoop(OMBackend backend)
             SDL_SetWindowRelativeMouseMode(reinterpret_cast<SDL_Window *>(*win), inGame);
             win.applyTextInputState();
 
-            util::OMTickerDebugger::setTicker(&ticker);
             win()->render(ticker);
-            util::OMTickerDebugger::commit();
+            util::OMTickerDebugger::commit(ticker);
         }
 
         logger->info("exiting!");

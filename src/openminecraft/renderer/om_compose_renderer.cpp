@@ -101,10 +101,10 @@ void OMComposeRenderer::submitTasks()
 
     main->finishN();
 }
-void OMComposeRenderer::beforeFrame()
+void OMComposeRenderer::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
 }
-void OMComposeRenderer::afterFrame()
+void OMComposeRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
 {
 }
 } // namespace openminecraft::shell::renderer

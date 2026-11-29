@@ -329,11 +329,11 @@ OMDebugRenderer::~OMDebugRenderer()
 void OMDebugRenderer::submitTasks()
 {
 }
-void OMDebugRenderer::beforeFrame()
+void OMDebugRenderer::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
 }
 
-void OMDebugRenderer::afterFrame()
+void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
 {
     const float frameTime = renderer->fetchFrameTime();
     if (frameTime > 0.0f)

@@ -35,8 +35,8 @@ class OMRendererBlurHandler : public OMRendererHandler
 
     void update(OMRendererBlurArg);
 
-    void beforeFrame() override;
-    void afterFrame() override;
+    void beforeFrame(openminecraft::util::OMTicker &ticker) override;
+    void afterFrame(openminecraft::util::OMTicker &ticker) override;
     void submitTasks() override;
 
     auto firstLayerTask(OMRendererTask *, std::string) -> OMRendererTask *;

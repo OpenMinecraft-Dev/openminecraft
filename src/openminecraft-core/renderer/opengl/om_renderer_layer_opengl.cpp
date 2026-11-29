@@ -360,7 +360,7 @@ void OMRendererOpenGL::render(util::OMTicker &t)
     for (size_t i = 0; i < handlers.size(); ++i)
     {
         t.push(fmt::format("gl_before_frame/{}", handlers[i]->tag));
-        handlers[i]->beforeFrame();
+        handlers[i]->beforeFrame(t);
         t.pop();
     }
     t.pop();
@@ -377,7 +377,7 @@ void OMRendererOpenGL::render(util::OMTicker &t)
     for (size_t i = 0; i < handlers.size(); ++i)
     {
         t.push(fmt::format("gl_after_frame/{}", handlers[i]->tag));
-        handlers[i]->afterFrame();
+        handlers[i]->afterFrame(t);
         t.pop();
     }
     t.pop();
