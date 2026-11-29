@@ -654,14 +654,6 @@ void OMSurfaceRenderer::rebuildTickerView()
             return {};
         };
 
-        if (auto s = rewrite("gl_before_frame/", "beforeFrame(GL) "); !s.empty())
-            return s;
-        if (auto s = rewrite("gl_after_frame/", "afterFrame(GL) "); !s.empty())
-            return s;
-        if (auto s = rewrite("vk_before_frame/", "beforeFrame(VK) "); !s.empty())
-            return s;
-        if (auto s = rewrite("vk_after_frame/", "afterFrame(VK) "); !s.empty())
-            return s;
         return id;
     };
 
