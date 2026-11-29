@@ -785,6 +785,7 @@ void OMSurfaceRenderer::rebuildTickerView()
         button->style("flexShrink", 1.0f);
         button->setBackgroundColor({0.13f, 0.13f, 0.16f, 1.0f});
         button->setTextColor(c);
+        button->setDisabled(child->children.empty(), false);
         button->setOnClick([this, child]() { requestTickerDrill(child); });
         buttonColumn->mountDirect(button);
     }
