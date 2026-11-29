@@ -130,6 +130,10 @@ class OMDemiurgeScrollPane : public OMDemiurgePane, public OMDemiurgeControl
     float maxScrollY = 0.0f;
     float lastMaxScrollX = -1.0f;
     float lastMaxScrollY = -1.0f;
+    float lastPaneWidth = -1.0f;
+    float lastPaneHeight = -1.0f;
+    bool verticalReleased = false;
+    bool horizontalReleased = false;
 
     std::function<void(float, float)> handleScroll = [](float, float) {};
 

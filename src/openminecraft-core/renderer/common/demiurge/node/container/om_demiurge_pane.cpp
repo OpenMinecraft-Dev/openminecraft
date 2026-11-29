@@ -10,6 +10,11 @@ auto OMDemiurgePane::submit(OMDemiurgeRendererHandler *handler, uint32_t depth) 
 {
     for (auto c : children)
     {
+        if (!c->isVisible())
+        {
+            continue;
+        }
+
         c->submit(handler, c->isLayerOverlay() ? overlayLayer(depth + 1) : depth + 1);
     }
 }

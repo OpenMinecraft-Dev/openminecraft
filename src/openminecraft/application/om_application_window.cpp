@@ -88,7 +88,7 @@ void OMApplication::mainLoop(OMBackend backend)
 
     try
     {
-        OMWindowConfig conf = {backend, false, 240, 854, 480};
+        OMWindowConfig conf = {backend, false, 240, 1024, 768};
         // INFO: requires at least OpenGL 4.0 Core Profile or Vulkan 1.2
         OMWindow win({util::OMVersion(4, 0, 0, 0), util::OMVersion(1, 2, 0, 0)}, conf,
                      "/bootassets/openminecraft-renderer/shaders");

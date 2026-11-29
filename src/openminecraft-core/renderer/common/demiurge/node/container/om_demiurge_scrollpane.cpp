@@ -339,6 +339,27 @@ void OMDemiurgeScrollPane::update()
     const float gap = std::max(0.0f, stylesStorage.get<float>("scrollbarGap", 4.0f));
     const float paneWidth = width;
     const float paneHeight = height;
+    const bool paneChanged = paneWidth != lastPaneWidth || paneHeight != lastPaneHeight;
+    lastPaneWidth = paneWidth;
+    lastPaneHeight = paneHeight;
+
+    // Resize can happen several times per second. Re-layout with the new
+    // cross-axis constraint before reading the measured content size.
+    if (paneChanged)
+    {
+        if (orientation == OMDemiurgeScrollPaneOrientation::Vertical)
+        {
+            const float provisionalWidth = std::max(0.0f, paneWidth - thickness - gap);
+            contentHost->style("width", OMDemiurgeSize::pixels(provisionalWidth));
+            contentHost->layout(provisionalWidth, YGUndefined);
+        }
+        else if (orientation == OMDemiurgeScrollPaneOrientation::Horizontal)
+        {
+            const float provisionalHeight = std::max(0.0f, paneHeight - thickness - gap);
+            contentHost->style("height", OMDemiurgeSize::pixels(provisionalHeight));
+            contentHost->layout(YGUndefined, provisionalHeight);
+        }
+    }
 
     contentWidth = 0.0f;
     contentHeight = 0.0f;
@@ -391,6 +412,28 @@ void OMDemiurgeScrollPane::update()
     else
     {
         contentHost->style("width", OMDemiurgeSize::fit())->style("height", OMDemiurgeSize::fit());
+    }
+
+    if (paneChanged)
+    {
+        if (orientation == OMDemiurgeScrollPaneOrientation::Vertical)
+        {
+            contentHost->layout(viewWidth, YGUndefined);
+        }
+        else if (orientation == OMDemiurgeScrollPaneOrientation::Horizontal)
+        {
+            contentHost->layout(YGUndefined, viewHeight);
+        }
+
+        try
+        {
+            const auto bound = contentHost->fetchLayoutBound();
+            contentWidth = std::max(0.0f, bound.width);
+            contentHeight = std::max(0.0f, bound.height);
+        }
+        catch (std::bad_any_cast &)
+        {
+        }
     }
 
     maxScrollX = std::max(0.0f, contentWidth - viewWidth);
@@ -459,6 +502,38 @@ void OMDemiurgeScrollPane::update()
 
     verticalBar->setVisible(verticalVisible);
     horizontalBar->setVisible(horizontalVisible);
+
+    // A hidden bar must not keep a stale layout slot or stale channel elements
+    // from the previous frame.
+    if (!verticalVisible)
+    {
+        verticalBar->style("width", OMDemiurgeSize::pixels(0.0f))
+            ->style("height", OMDemiurgeSize::pixels(0.0f));
+        if (!verticalReleased)
+        {
+            verticalBar->remove();
+            verticalReleased = true;
+        }
+    }
+    else
+    {
+        verticalReleased = false;
+    }
+
+    if (!horizontalVisible)
+    {
+        horizontalBar->style("width", OMDemiurgeSize::pixels(0.0f))
+            ->style("height", OMDemiurgeSize::pixels(0.0f));
+        if (!horizontalReleased)
+        {
+            horizontalBar->remove();
+            horizontalReleased = true;
+        }
+    }
+    else
+    {
+        horizontalReleased = false;
+    }
 
     if (verticalVisible)
     {
