@@ -7,6 +7,7 @@
 #include "openminecraft/renderer/common/demiurge/om_demiurge_node.hpp"
 #include "openminecraft/renderer/common/om_renderer_handler.hpp"
 #include "openminecraft/renderer/common/demiurge/om_demiurge_rendererhandler.hpp"
+#include "openminecraft/renderer/common/wrap/voxel/om_renderer_voxel_objects.hpp"
 #include "openminecraft/renderer/common/om_renderer_texture.hpp"
 #include <array>
 #include <cmath>
@@ -55,9 +56,10 @@ class OMDebugRenderer : public openminecraft::renderer::common::OMRendererHandle
     }
 
     std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode> node, fpsTextNode, posTextNode,
-        povTextNode, precisionNode, precisionNode2, tickNode;
+        povTextNode, precisionNode, precisionNode2, tickNode, chunkInfoNode;
     std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode> vState, vcState, vfState, vtState,
-        vtcState, vtfState, chunkstate;
+        vtcState, vtfState;
+    std::array<std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode>, 6> layerPercentNodes;
     std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeRendererHandler> internal;
     std::shared_ptr<openminecraft::geom::OMFontSet> fontset;
     std::vector<std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode>> sectorNodes = {},
@@ -66,9 +68,10 @@ class OMDebugRenderer : public openminecraft::renderer::common::OMRendererHandle
     openminecraft::renderer::OMRenderer *renderer;
     openminecraft::renderer::common::basics::OMCamera *camera;
 
-    std::function<std::array<std::tuple<uint32_t, uint32_t, uint32_t>, 6>()> stateFetch;
-    std::function<std::pair<uint32_t, uint32_t>()> chunkFetch;
+
     std::function<int()> gameTickFetch;
+    std::function<std::pair<uint32_t, uint32_t>()> chunkFetch;
+    std::function<openminecraft::renderer::common::wrap::voxel::OMVoxelLayerStats()> overdrawFetch;
 
     auto getTex() -> openminecraft::renderer::common::OMRendererTexture *
     {

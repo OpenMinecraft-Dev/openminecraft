@@ -151,9 +151,9 @@ void OMApplication::mainLoop(OMBackend backend)
         auto hnd3 = std::make_shared<renderer::OMComposeRenderer>(win(), hnd4->internal->middleTarget,
                                                                   hnd2->internal->middleTarget, hnd->tempTarget);
         hnd2->camera = camera.get();
-        hnd2->stateFetch = [&]() { return hnd->voxelManager->fetchLayerState(); };
-        hnd2->chunkFetch = [&]() { return hnd->voxelManager->fetchChunkState(); };
         hnd2->gameTickFetch = [&]() { return hnd->getTick(); };
+        hnd2->chunkFetch = [&]() { return hnd->voxelManager->fetchChunkState(); };
+        hnd2->overdrawFetch = [&]() { return hnd->voxelManager->fetchLayerStats(); };
         hnd->voxelManager->fetchLayerState();
         win()->registerHandler(hnd2);
         win()->registerHandler(hnd4);

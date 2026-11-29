@@ -4,6 +4,7 @@
 #include "glm/ext/vector_float3.hpp"
 #include "glm/fwd.hpp"
 #include "openminecraft/world/om_world_chunk.hpp"
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <initializer_list>
@@ -11,6 +12,18 @@
 
 namespace openminecraft::renderer::common::wrap::voxel
 {
+struct OMVoxelLayerUsage
+{
+    uint64_t processedFaces = 0;
+    uint64_t extraFaces = 0;
+    double extraRatio = 0.0;
+};
+
+struct OMVoxelLayerStats
+{
+    std::array<OMVoxelLayerUsage, 6> layers = {};
+};
+
 struct OMVoxelAABB
 {
     glm::vec3 offset;

@@ -83,6 +83,7 @@ class OMRendererSegBuf
                 {
                     freeBlocks.erase(it);
                 }
+                ++allocatedBlocks;
                 return allocated;
             }
         }
@@ -96,6 +97,11 @@ class OMRendererSegBuf
     {
         if (block.length == 0)
             return;
+
+        if (allocatedBlocks > 0)
+        {
+            --allocatedBlocks;
+        }
 
         std::memset(shadow.data() + block.offset, 0, block.length);
         markDirty(block.offset, block.length);
@@ -232,10 +238,52 @@ class OMRendererSegBuf
         return freeBlocks.size();
     }
 
+    auto freeBytes() const -> uint64_t
+    {
+        uint64_t bytes = 0;
+        for (const auto &block : freeBlocks)
+        {
+            bytes += block.length;
+        }
+        return bytes;
+    }
+
+    auto freeRegionCount() const -> uint32_t
+    {
+        return static_cast<uint32_t>(freeBlocks.size());
+    }
+
+    // Free bytes that still lie inside the submitted range [0, limit).
+    // These bytes are holes in the draw range and are processed as empty faces.
+    auto freeBytesBefore(uint64_t limit) const -> uint64_t
+    {
+        uint64_t bytes = 0;
+        for (const auto &block : freeBlocks)
+        {
+            if (block.offset >= limit)
+            {
+                break;
+            }
+            const uint64_t begin = block.offset;
+            const uint64_t end = std::min<uint64_t>(static_cast<uint64_t>(block.offset) + block.length, limit);
+            if (end > begin)
+            {
+                bytes += end - begin;
+            }
+        }
+        return bytes;
+    }
+
+    auto allocatedRegionCount() const -> uint32_t
+    {
+        return allocatedBlocks;
+    }
+
   private:
     OMRenderer *renderer;
     std::vector<OMRendererSegBufBlock> freeBlocks;
     std::vector<uint8_t> shadow;
+    uint32_t allocatedBlocks = 0;
 
     struct OMRendererSegBufDirtyRange
     {

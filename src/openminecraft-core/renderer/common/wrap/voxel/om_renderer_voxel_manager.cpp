@@ -732,6 +732,8 @@ OMVoxelManager::~OMVoxelManager()
 
 void OMVoxelManager::unloadChunk(int i)
 {
+    const bool hadData = static_cast<size_t>(i) < layerHasData.size() && layerHasData[i];
+
     if (static_cast<size_t>(i) < sectionVisibility.size())
     {
         sectionVisibility[i] = 0;
@@ -745,6 +747,16 @@ void OMVoxelManager::unloadChunk(int i)
             chunkOffsetCache[i] = glm::vec4{INFINITY};
             offsetCacheDirty = true;
         }
+    }
+
+    if (static_cast<size_t>(i) < layerHasData.size())
+    {
+        layerHasData[i] = false;
+    }
+
+    if (!hadData)
+    {
+        return;
     }
 
     std::vector<OMVoxel> m = {}, tm = {};
@@ -1141,6 +1153,7 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
         if (chunkOffsetCache.size() != chunkManager->numChunks())
         {
             chunkOffsetCache.resize(chunkManager->numChunks(), glm::vec4{INFINITY});
+            layerHasData.resize(chunkManager->numChunks(), false);
             skipCulling = false;
         }
 
@@ -1311,9 +1324,17 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
             {
                 chunkOffsetCache.resize(chunks.size(), glm::vec4{INFINITY});
             }
+            if (layerHasData.size() < chunks.size())
+            {
+                layerHasData.resize(chunks.size(), false);
+            }
             if (hideFrames.size() < chunks.size())
             {
                 hideFrames.resize(chunks.size(), 0);
+            }
+            if (hidingFlag.size() < chunks.size())
+            {
+                hidingFlag.resize(chunks.size(), 0);
             }
         };
 
@@ -1404,7 +1425,7 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
 
                     if (chk.isEmpty())
                     {
-                        if (chk.visible)
+                        if (chk.visible || (static_cast<size_t>(i) < layerHasData.size() && layerHasData[i]))
                         {
                             unloadChunk(i);
                             chk.visible = false;
@@ -1469,6 +1490,12 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
 
                         if (chk.visible)
                         {
+                            if (hideFrames[i] == 0 && static_cast<size_t>(i) < hidingFlag.size())
+                            {
+                                hidingFlag[i] = 1;
+                                hidingChunks.push_back(i);
+                            }
+
                             if (hideFrames[i] < OMVoxelManager::unloadDelay)
                             {
                                 ++hideFrames[i];
@@ -1482,6 +1509,10 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
                         }
                         else
                         {
+                            if (static_cast<size_t>(i) < layerHasData.size() && layerHasData[i])
+                            {
+                                unloadChunk(i);
+                            }
                             hideFrames[i] = 0;
                         }
 
@@ -1489,6 +1520,10 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
                     }
 
                     hideFrames[i] = 0;
+                    if (static_cast<size_t>(i) < hidingFlag.size())
+                    {
+                        hidingFlag[i] = 0;
+                    }
                     setOffset(i, glm::vec4(chunkOffset, 1.0f));
 
                     if (!chk.visible)
@@ -1502,63 +1537,67 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
 
                     chk.solveDirty();
                     chk.visible = true;
+                    if (static_cast<size_t>(i) < layerHasData.size())
+                    {
+                        layerHasData[i] = true;
+                    }
                 }
             });
 
             cullingReady = true;
         }
-        else
+        else if (!hidingChunks.empty())
         {
-            if (pendingUnload > 0)
-            {
-                int unloadBudget = 32;
-                uint32_t remaining = 0;
+            // Camera is still, but some chunks are in their delayed-unload grace
+            // period. Advance only that small list instead of re-culling every
+            // loaded chunk.
+            int unloadBudget = 32;
+            size_t write = 0;
 
-                chunkManager->withChunks([&](std::vector<std::shared_ptr<world::OMChunk<16>>> &chunks) -> void {
-                    syncSlotState(chunks);
+            chunkManager->withChunks([&](std::vector<std::shared_ptr<world::OMChunk<16>>> &chunks) -> void {
+                syncSlotState(chunks);
 
-                    for (int i = 0; i < static_cast<int>(chunks.size()); ++i)
+                for (size_t n = 0; n < hidingChunks.size(); ++n)
+                {
+                    const int i = hidingChunks[n];
+
+                    if (i < 0 || static_cast<size_t>(i) >= chunks.size())
                     {
-                        auto &ochk = chunks[i];
-
-                        if (!ochk)
-                        {
-                            if (unloadBudget > 0)
-                            {
-                                --unloadBudget;
-                                unloadChunk(i);
-                            }
-                            continue;
-                        }
-
-                        auto &chk = *ochk;
-
-                        if (!chk.visible || hideFrames[i] == 0)
-                        {
-                            continue;
-                        }
-
-                        if (hideFrames[i] < OMVoxelManager::unloadDelay)
-                        {
-                            ++hideFrames[i];
-                            ++remaining;
-                        }
-                        else if (unloadBudget > 0)
-                        {
-                            --unloadBudget;
-                            unloadChunk(i);
-                            chk.visible = false;
-                        }
-                        else
-                        {
-                            ++hideFrames[i];
-                            ++remaining;
-                        }
+                        continue;
                     }
-                });
 
-                pendingUnload = remaining;
-            }
+                    auto &chk = chunks[i];
+                    if (!chk || !chk->visible || hideFrames[i] == 0)
+                    {
+                        if (static_cast<size_t>(i) < hidingFlag.size())
+                        {
+                            hidingFlag[i] = 0;
+                        }
+                        continue;
+                    }
+
+                    if (hideFrames[i] < OMVoxelManager::unloadDelay)
+                    {
+                        ++hideFrames[i];
+                    }
+                    else if (unloadBudget > 0)
+                    {
+                        --unloadBudget;
+                        unloadChunk(i);
+                        chk->visible = false;
+                        hideFrames[i] = 0;
+                        if (static_cast<size_t>(i) < hidingFlag.size())
+                        {
+                            hidingFlag[i] = 0;
+                        }
+                        continue;
+                    }
+
+                    hidingChunks[write++] = i;
+                }
+            });
+
+            hidingChunks.resize(write);
         }
 
         bool chunkOffsetBufferReallocated = false;
@@ -1713,6 +1752,29 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
 
 auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveTarget, bool r) -> OMRendererTask *
 {
+    const auto collectUsage = [&](auto *layer, size_t index, uint64_t faceSize) {
+        if (!layer)
+        {
+            return;
+        }
+        auto *buf = layer->buf();
+        const uint64_t usedBytes = buf->usedSize();
+        const uint64_t processedFaces = faceSize > 0 ? usedBytes / faceSize : 0;
+        const uint64_t emptyBytes = buf->freeBytesBefore(usedBytes);
+        const uint64_t extraFaces = faceSize > 0 ? emptyBytes / faceSize : 0;
+        layerStats.layers[index].processedFaces = processedFaces;
+        layerStats.layers[index].extraFaces = extraFaces;
+        layerStats.layers[index].extraRatio =
+            processedFaces > 0 ? static_cast<double>(extraFaces) / processedFaces : 0.0;
+    };
+
+    collectUsage(voxelLayer, 0, sizeof(OMVoxel));
+    collectUsage(voxelComplexLayer, 1, sizeof(OMVoxelComplex));
+    collectUsage(voxelFluidLayer, 2, sizeof(OMVoxelFluid));
+    collectUsage(voxelTranslucentLayer, 3, sizeof(OMVoxel));
+    collectUsage(voxelTranslucentComplexLayer, 4, sizeof(OMVoxelComplex));
+    collectUsage(voxelTranslucentFluidLayer, 5, sizeof(OMVoxelFluid));
+
     if (r)
     {
         cutoutTargetMS->setStoreDepth(true);

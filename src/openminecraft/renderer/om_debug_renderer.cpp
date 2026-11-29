@@ -70,7 +70,17 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
     tickerDump->setBackgroundColor({0.17f, 0.17f, 0.20f, 1.0f});
     tickerDump->style("animationSpeed", 1.0f)->style("label", "Dump Ticker");
 
+    chunkInfoNode = std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get());
+    chunkInfoNode->style({{"color", (int)0xffcccccc}, {"text", "-- chunks / -- rendered"}, {"textHeight", 12}});
+
+    for (size_t i = 0; i < layerPercentNodes.size(); ++i)
+    {
+        layerPercentNodes[i] = std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get());
+        layerPercentNodes[i]->style({{"color", (int)0xff55ff55}, {"text", "(--)"}, {"textHeight", 11}});
+    }
+
     std::shared_ptr<demiurge::OMDemiurgeNode> operationsPanel;
+    std::shared_ptr<demiurge::OMDemiurgeNode> chunkStatsPanel;
 
     node = std::make_shared<node::OMDemiurgePane>()
                ->style({
@@ -259,6 +269,7 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
                                                        {"text", "Chunk stats"},
                                                        {"textHeight", 16},
                                                    }))
+                                       ->store(chunkStatsPanel)
                                        ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                                    ->style({
                                                        {"color", (int)0xffffffff},
@@ -301,17 +312,30 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
                                                        {"textHeight", 12},
                                                    })
                                                    ->store(vtfState))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", ""},
-                                                       {"textHeight", 12},
-                                                   })
-                                                   ->store(chunkstate))));
+));
 
     if (operationsPanel)
     {
         operationsPanel->mountDirect(tickerDump);
+    }
+
+    if (chunkStatsPanel)
+    {
+        chunkStatsPanel->mountDirect(chunkInfoNode);
+        std::array<std::shared_ptr<demiurge::OMDemiurgeNode>, 6> faceNodes = {
+            vState, vcState, vfState, vtState, vtcState, vtfState};
+        for (size_t i = 0; i < faceNodes.size(); ++i)
+        {
+            auto row = std::make_shared<node::OMDemiurgePane>();
+            row->style({{"flexDirection", Row},
+                        {"alignItems", OMDemiurgeAlign::Center},
+                        {"flexGap", OMDemiurgeSize::pixels(6.0f)}});
+
+            chunkStatsPanel->umount(faceNodes[i]);
+            row->mountDirect(faceNodes[i]);
+            row->mountDirect(layerPercentNodes[i]);
+            chunkStatsPanel->mountDirect(row);
+        }
     }
 
     internal = std::make_shared<OMDemiurgeRendererHandler>(renderer, node);
@@ -413,25 +437,34 @@ void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
     precisionNode->style("text", fmt::format("float: {}", getUlpf(std::max(fx, fz))));
     precisionNode2->style("text", fmt::format("double: {}", getUlp(std::max(dx, dz))));
 
-    util::OMTickerScope voxelScope(ticker, "debug.afterFrame.voxelStats");
-    auto st = stateFetch();
-    auto lst = std::vector{vState, vcState, vfState, vtState, vtcState, vtfState};
-    auto tags =
-        std::vector{"Voxel", "VoxelComplex", "VoxelFluid", "VoxelTrans", "VoxelTransComplex", "VoxelTransFluid"};
+    tickNode->style("text", fmt::format("Tick: {}", gameTickFetch()));
 
-    for (int i = 0; i < 6; ++i)
+    if (chunkFetch && chunkInfoNode)
     {
-        const auto &d = st[i];
-        lst[i]->style("text", fmt::format("{}: {} / {}, {} blocks", tags[i], fromBytes(std::get<0>(d)),
-                                          fromBytes(std::get<1>(d)), std::get<2>(d)));
+        const auto chunkState = chunkFetch();
+        chunkInfoNode->style("text", fmt::format("{} chunks / {} rendered", chunkState.first, chunkState.second));
     }
 
-    auto chunkst = chunkFetch();
-    chunkstate->style("text", fmt::format("{} chunks / {} rendered", chunkst.first, chunkst.second));
-
+    if (overdrawFetch)
     {
-        util::OMTickerScope s(ticker, "debug.afterFrame.tick");
-        tickNode->style("text", fmt::format("Tick: {}", gameTickFetch()));
+        util::OMTickerScope s(ticker, "debug.afterFrame.layerStats");
+        static constexpr std::array<const char *, 6> layerNames = {
+            "Voxel", "VoxelComplex", "VoxelFluid", "VoxelTrans", "VoxelTransComplex", "VoxelTransFluid"};
+        const auto stats = overdrawFetch();
+        std::array<std::shared_ptr<demiurge::OMDemiurgeNode>, 6> nodes = {vState, vcState, vfState, vtState,
+                                                                          vtcState, vtfState};
+        for (size_t i = 0; i < nodes.size(); ++i)
+        {
+            if (nodes[i])
+            {
+                nodes[i]->style("text", fmt::format("{}: {} faces + {} extra", layerNames[i],
+                                                    stats.layers[i].processedFaces, stats.layers[i].extraFaces));
+
+                const double pct = stats.layers[i].extraRatio * 100.0;
+                const int color = pct <= 0.0 ? 0xff55ff55 : (pct >= 75.0 ? 0xffff5555 : 0xffffdd55);
+                layerPercentNodes[i]->style({{"text", fmt::format("({:.2f}%)", pct)}, {"color", color}});
+            }
+        }
     }
 }
 } // namespace openminecraft::shell::renderer

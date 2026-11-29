@@ -380,8 +380,23 @@ void OMVoxelCompilerPool::upload(OMVoxelLayer<OMVoxel> *cutout, OMVoxelLayer<OMV
                 break;
             }
 
+            const int slot = it->first;
+            auto chunk = manager.getChunk(slot);
+            auto originIt = cachedOrigin.find(slot);
+            const bool valid = chunk && chunk->visible && originIt != cachedOrigin.end() &&
+                               chunk->chunkx == originIt->second.x && chunk->chunky == originIt->second.y &&
+                               chunk->chunkz == originIt->second.z;
+
+            if (!valid)
+            {
+                // The slot was unloaded or reused after this compile was queued.
+                // Never upload geometry that no longer belongs to the current chunk.
+                it = pending.erase(it);
+                continue;
+            }
+
             uploadSpent += static_cast<uint64_t>(it->second.size()) * elementSize;
-            layer->loadData(it->first, it->second, false);
+            layer->loadData(slot, it->second, false);
             it = pending.erase(it);
             ++processed;
         }

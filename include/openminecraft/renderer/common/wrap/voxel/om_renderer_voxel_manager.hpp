@@ -25,6 +25,10 @@ class OMVoxelManager
 
     auto submit(OMRendererTask *, OMRendererTempTarget *, bool = true) -> OMRendererTask *;
     auto update(basics::OMCamera &camera, util::OMTicker &ticker) -> void;
+    auto fetchLayerStats() const -> OMVoxelLayerStats
+    {
+        return layerStats;
+    }
 
     auto updateColor() -> void;
     auto calcActualFogColor() -> glm::vec3;
@@ -95,6 +99,10 @@ class OMVoxelManager
     glm::vec3 fluidFogColor = glm::vec3(1.0f);
     glm::vec3 cameraForward = glm::vec3(0.0f, 0.0f, 1.0f);
     int renderDistance = 8;
+    OMVoxelLayerStats layerStats = {};
+    std::vector<bool> layerHasData;
+    std::vector<int> hidingChunks;
+    std::vector<uint8_t> hidingFlag;
     // Chunk culling / rendering distance in 16-block chunks, configured by the application layer.
     int chunkRenderDistance = 9;
 
