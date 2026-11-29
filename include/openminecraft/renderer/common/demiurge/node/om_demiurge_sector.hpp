@@ -17,6 +17,7 @@ class OMDemiurgeSectorNode : public OMDemiurgeNode
     void animateAngles(float begin, float end, float seconds = 0.35f);
     animation::OMAnimationValue<float> animatedBeginAngle{0.0f};
     animation::OMAnimationValue<float> animatedEndAngle{0.0f};
+    animation::OMAnimationValue<float> animatedOpacity{1.0f};
 
   private:
     int sectorId = -1;

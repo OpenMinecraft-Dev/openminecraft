@@ -471,7 +471,8 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
     tickerList->style({{"flexDirection", Column},
                        {"alignItems", OMDemiurgeAlign::Stretch},
                        {"flexGap", OMDemiurgeSize::pixels(4.0f)},
-                       {"width", OMDemiurgeSize::fill()}});
+                       {"width", OMDemiurgeSize::fill()},
+                       {"border", OMDemiurgeEdgeInsets{10, 10, 10, 10}}});
     auto tickerScroll = std::make_shared<node::container::OMDemiurgeScrollPane>();
     tickerScroll->style("width", OMDemiurgeSize::fill());
     tickerScroll->style("height", OMDemiurgeSize::fill());
@@ -544,6 +545,10 @@ void OMSurfaceRenderer::submitTasks()
 }
 void OMSurfaceRenderer::beforeFrame()
 {
+    if (util::OMTickerDebugger::takeDumpRequest())
+    {
+        captureTicker();
+    }
 }
 void OMSurfaceRenderer::afterFrame()
 {
@@ -588,11 +593,6 @@ void OMSurfaceRenderer::rebuildTickerView()
         tickerList->umount(child);
     }
 
-    auto tickerContentSpace = std::make_shared<node::OMDemiurgePane>();
-    tickerContentSpace->style("width", OMDemiurgeSize::fill());
-    tickerContentSpace->style("height", OMDemiurgeSize::pixels(10.0f));
-    tickerList->mountDirect(tickerContentSpace);
-
     if (tickerPath.empty() || !tickerPath.back())
     {
         tickerList->mountDirect(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
@@ -614,10 +614,14 @@ void OMSurfaceRenderer::rebuildTickerView()
             return {};
         };
 
-        if (auto s = rewrite("gl_before_frame/", "beforeFrame(GL) "); !s.empty()) return s;
-        if (auto s = rewrite("gl_after_frame/", "afterFrame(GL) "); !s.empty()) return s;
-        if (auto s = rewrite("vk_before_frame/", "beforeFrame(VK) "); !s.empty()) return s;
-        if (auto s = rewrite("vk_after_frame/", "afterFrame(VK) "); !s.empty()) return s;
+        if (auto s = rewrite("gl_before_frame/", "beforeFrame(GL) "); !s.empty())
+            return s;
+        if (auto s = rewrite("gl_after_frame/", "afterFrame(GL) "); !s.empty())
+            return s;
+        if (auto s = rewrite("vk_before_frame/", "beforeFrame(VK) "); !s.empty())
+            return s;
+        if (auto s = rewrite("vk_after_frame/", "afterFrame(VK) "); !s.empty())
+            return s;
         return id;
     };
 
@@ -641,10 +645,11 @@ void OMSurfaceRenderer::rebuildTickerView()
         });
         nav->mountDirect(back);
     }
-    nav->mountDirect(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                         ->style({{"color", (int)0xffffffff},
-                                  {"text", fmt::format("{}  {:.3f} ms", displayName(current->id), current->durationMs())},
-                                  {"textHeight", 12}}));
+    nav->mountDirect(
+        std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+            ->style({{"color", (int)0xffffffff},
+                     {"text", fmt::format("{}  {:.3f} ms", displayName(current->id), current->durationMs())},
+                     {"textHeight", 12}}));
     tickerList->mountDirect(nav);
 
     double total = 0.0;
@@ -661,10 +666,14 @@ void OMSurfaceRenderer::rebuildTickerView()
     }
 
     static constexpr std::array<glm::vec4, 8> colors = {{
-        {0.45f, 0.80f, 1.00f, 1.0f}, {0.55f, 0.95f, 0.60f, 1.0f},
-        {1.00f, 0.75f, 0.35f, 1.0f}, {1.00f, 0.48f, 0.45f, 1.0f},
-        {0.80f, 0.60f, 1.00f, 1.0f}, {0.35f, 0.90f, 0.85f, 1.0f},
-        {0.95f, 0.55f, 0.85f, 1.0f}, {0.80f, 0.85f, 0.45f, 1.0f},
+        {0.45f, 0.80f, 1.00f, 1.0f},
+        {0.55f, 0.95f, 0.60f, 1.0f},
+        {1.00f, 0.75f, 0.35f, 1.0f},
+        {1.00f, 0.48f, 0.45f, 1.0f},
+        {0.80f, 0.60f, 1.00f, 1.0f},
+        {0.35f, 0.90f, 0.85f, 1.0f},
+        {0.95f, 0.55f, 0.85f, 1.0f},
+        {0.80f, 0.85f, 0.45f, 1.0f},
     }};
 
     auto body = std::make_shared<node::OMDemiurgePane>();
@@ -726,8 +735,8 @@ void OMSurfaceRenderer::rebuildTickerView()
         auto c = colors[ci % colors.size()];
         ++ci;
 
-        std::string label = fmt::format("{}  {:.3f} ms [{}]", displayName(child->id), child->durationMs(),
-                                        child->children.size());
+        std::string label =
+            fmt::format("{}  {:.3f} ms [{}]", displayName(child->id), child->durationMs(), child->children.size());
         if (label.size() > 42)
         {
             label.resize(39);

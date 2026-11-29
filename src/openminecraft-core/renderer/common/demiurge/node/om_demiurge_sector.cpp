@@ -17,6 +17,8 @@ void OMDemiurgeSectorNode::animateAngles(float begin, float end, float seconds)
     animatedEndAngle.setTo(0.0f);
     animatedBeginAngle.animateTo(begin, animation::easeOutCubic<float>, seconds);
     animatedEndAngle.animateTo(end, animation::easeOutCubic<float>, seconds);
+    animatedOpacity.setTo(0.0f);
+    animatedOpacity.animateTo(1.0f, animation::easeOutCubic<float>, seconds);
     useAnimatedAngles = true;
 }
 OMDemiurgeSectorNode::~OMDemiurgeSectorNode() = default;
@@ -35,7 +37,7 @@ auto OMDemiurgeSectorNode::submit(OMDemiurgeRendererHandler *handler, uint32_t d
         auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound");
         auto t = handler->sector.temporary(sectorId);
         t->color = genLinear(stylesStorage.get<int>("color", 0));
-        t->color.a *= fetchOpacity();
+        t->color.a *= fetchOpacity() * animatedOpacity.get();
         t->position = {layoutBound.x, layoutBound.y, layoutBound.width, layoutBound.height};
         t->depth = depth;
         t->factor = stylesStorage.get<float>("factor", 2.0f);

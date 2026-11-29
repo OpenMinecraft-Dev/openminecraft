@@ -102,6 +102,7 @@ class OMDemiurgeRendererHandler : public OMRendererHandler
     bool stopTick = false;
     bool fit = false;
     bool clipDirty = false;
+    bool structureDirty = false;
     LayerBounds recordedLayerBounds;
     std::string name = "default";
 

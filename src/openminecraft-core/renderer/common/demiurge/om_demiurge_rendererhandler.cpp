@@ -47,6 +47,14 @@ OMDemiurgeRendererHandler::OMDemiurgeRendererHandler(OMRenderer *renderer, std::
     svg.init(uniformBuffer.getTag(), middleTarget->targetTagName());
     shaderScene.init(uniformBuffer.getTag(), middleTarget->targetTagName());
 
+    auto markStructureDirty = [this]() { structureDirty = true; };
+    rect.structureChanged = markStructureDirty;
+    roundedRect.structureChanged = markStructureDirty;
+    image.structureChanged = markStructureDirty;
+    sector.structureChanged = markStructureDirty;
+    svg.structureChanged = markStructureDirty;
+    shaderScene.structureChanged = markStructureDirty;
+
     basics::OMVertexFormat simp;
     simp.nextGroup()->decideStruct();
 }
@@ -76,6 +84,7 @@ auto OMDemiurgeRendererHandler::fetchFontChannel(geom::OMFontSet *s)
     }
 
     auto c = std::make_shared<element::OMDemiurgeTextSdfChannel>(this->renderer, [&]() -> void { recordTask(); }, s);
+    c->structureChanged = [this]() { structureDirty = true; };
     c->reserve(2048);
     c->init(uniformBuffer.getTag(), middleTarget->targetTagName());
     fonts[s] = c;
@@ -190,6 +199,12 @@ void OMDemiurgeRendererHandler::beforeFrame()
     node->submit(this, 0);
     node->update();
     node->flushDeferredActions();
+
+    if (structureDirty)
+    {
+        structureDirty = false;
+        recordTask();
+    }
 
     // Opening a dialog or selector can introduce a new layer group / higher
     // layer index after the task was recorded. Re-record before presenting so

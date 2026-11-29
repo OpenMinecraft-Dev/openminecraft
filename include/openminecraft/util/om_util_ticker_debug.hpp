@@ -3,6 +3,7 @@
 
 #include "openminecraft/util/om_util_ticker.hpp"
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -40,6 +41,23 @@ class OMTickerDebugger
             return;
         }
         lastSnapshot() = build(*ticker);
+    }
+
+    static void setDumpHandler(std::function<void()> handler)
+    {
+        dumpHandler() = std::move(handler);
+    }
+
+    static void requestDump()
+    {
+        dumpRequested() = true;
+    }
+
+    static auto takeDumpRequest() -> bool
+    {
+        const bool requested = dumpRequested();
+        dumpRequested() = false;
+        return requested;
     }
 
     static auto snapshot() -> std::shared_ptr<OMTickDebugNode>
@@ -93,6 +111,18 @@ class OMTickerDebugger
         }
 
         return root;
+    }
+
+    static auto dumpRequested() -> bool &
+    {
+        static bool requested = false;
+        return requested;
+    }
+
+    static auto dumpHandler() -> std::function<void()> &
+    {
+        static std::function<void()> handler;
+        return handler;
     }
 
     static auto lastSnapshot() -> std::shared_ptr<OMTickDebugNode> &

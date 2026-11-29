@@ -50,6 +50,7 @@ template <typename T> class OMDemiurgeChannel : public OMDemiurgeAbstractChannel
                     removed.erase(it);
                     active[i] = true;
                     updateMaxLayer(depth);
+                    onStructureChanged();
                     return i;
                 }
             }
@@ -60,6 +61,7 @@ template <typename T> class OMDemiurgeChannel : public OMDemiurgeAbstractChannel
         active.resize(objects.size(), true);
         hasDirty = true;
         updateMaxLayer(depth);
+        onStructureChanged();
         return objects.size() - 1;
     }
 
@@ -112,6 +114,11 @@ template <typename T> class OMDemiurgeChannel : public OMDemiurgeAbstractChannel
 
         for (int i = 0; i < static_cast<int>(objects.size()); ++i)
         {
+            if (i < static_cast<int>(active.size()) && !active[i])
+            {
+                continue;
+            }
+
             const auto depth = objectGetDepth(objects[i]);
 
             if (sameLayer(depth, layer))
@@ -145,6 +152,7 @@ template <typename T> class OMDemiurgeChannel : public OMDemiurgeAbstractChannel
         hasDirty = true;
         active[i] = false;
         removed.emplace_back(i);
+        onStructureChanged();
 
         const uint32_t maxLayer = isOverlayLayer(depth) ? overlayLayer(maxLayerOverlayValue) : maxLayerNormalValue;
         if (sameLayer(depth, maxLayer))
@@ -156,6 +164,16 @@ template <typename T> class OMDemiurgeChannel : public OMDemiurgeAbstractChannel
     virtual auto onRemove(int i) -> void
     {
     }
+
+    virtual auto onStructureChanged() -> void
+    {
+        if (structureChanged)
+        {
+            structureChanged();
+        }
+    }
+
+    std::function<void()> structureChanged;
 
     inline auto dirtyIter(std::function<void(int begin, int length)> f) -> void
     {

@@ -10,6 +10,7 @@
 #include "openminecraft/renderer/common/demiurge/node/om_demiurge_rect.hpp"
 #include "openminecraft/renderer/common/demiurge/node/controls/om_demiurge_label.hpp"
 #include "openminecraft/renderer/common/demiurge/om_demiurge_geometry.hpp"
+#include "openminecraft/util/om_util_ticker_debug.hpp"
 #include "openminecraft/vfs/om_vfs_base.hpp"
 #include "openminecraft/vm/os/om_hardware.hpp"
 #include <array>
@@ -63,6 +64,13 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
         bus.handle(event::Custom, e);
     });
     button->setBackgroundColor({0.17f, 0.17f, 0.20f, 1.0f});
+
+    auto tickerDump = std::make_shared<node::controls::OMDemiurgeButton>(fontset.get());
+    tickerDump->setOnClick([]() { openminecraft::util::OMTickerDebugger::requestDump(); });
+    tickerDump->setBackgroundColor({0.17f, 0.17f, 0.20f, 1.0f});
+    tickerDump->style("animationSpeed", 1.0f)->style("label", "Dump Ticker");
+
+    std::shared_ptr<demiurge::OMDemiurgeNode> operationsPanel;
 
     node = std::make_shared<node::OMDemiurgePane>()
                ->style({
@@ -148,6 +156,7 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
                                                        {"text", "Operations"},
                                                        {"textHeight", 16},
                                                    }))
+                                       ->store(operationsPanel)
                                        ->mount(button->style("animationSpeed", 1.0f)->style("label", "Main Menu"))))
                ->mount(std::make_shared<node::OMDemiurgePane>()
                            ->style({
@@ -299,6 +308,11 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
                                                        {"textHeight", 12},
                                                    })
                                                    ->store(chunkstate))));
+
+    if (operationsPanel)
+    {
+        operationsPanel->mountDirect(tickerDump);
+    }
 
     internal = std::make_shared<OMDemiurgeRendererHandler>(renderer, node);
     internal->tag = "debug_hud";
