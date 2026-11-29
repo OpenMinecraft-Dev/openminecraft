@@ -156,7 +156,13 @@ class OMRendererSegBuf
             markDirty(target.offset, block.length);
             markDirty(block.offset, block.length);
 
-            freeBlocks.push_back(block);
+            // Keep the free list sorted during compaction. It is searched in
+            // order by later iterations, so appending an arbitrary freed block
+            // would break the invariant used by target selection.
+            const auto freePos = std::lower_bound(
+                freeBlocks.begin(), freeBlocks.end(), block,
+                [](const OMRendererSegBufBlock &a, const OMRendererSegBufBlock &b) { return a.offset < b.offset; });
+            freeBlocks.insert(freePos, block);
 
             block.offset = target.offset;
             result.push_back(block);
@@ -375,11 +381,14 @@ class OMRendererSegBuf
         const uint32_t grownBytes = newTotal - oldTotal;
         const std::string newTag = bufferTag + ".g" + std::to_string(++generation);
         auto *newBuffer = renderer->registerBuffer(newTag, InstanceData, newTotal);
-        buffer()->copyTo(newBuffer);
 
-        // Zero and expose the entire grown region, not only one old-sized slice.
+        // The shadow is authoritative: flushDirty may still have pending ranges
+        // that the old GPU buffer does not contain yet. Copy the full CPU shadow,
+        // not the old GPU buffer, otherwise those pending faces disappear when
+        // the segment buffer grows.
         shadow.resize(newTotal, 0);
-        newBuffer->updateDataPart(shadow.data() + oldTotal, grownBytes, grownBytes);
+        newBuffer->updateDataPart(shadow.data(), 0, oldTotal);
+        newBuffer->updateDataPart(shadow.data() + oldTotal, oldTotal, grownBytes);
 
         // The old GPU buffer may still be referenced by in-flight frames: release it a few frames later
         retiredBuffers.emplace_back(bufferTag, frameCounter);
