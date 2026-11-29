@@ -185,7 +185,6 @@ void OMDemiurgeRendererHandler::recordTask(bool resize)
 
 void OMDemiurgeRendererHandler::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
-    util::OMTickerScope tickerScope(ticker, tag + ".beforeFrame");
     if (stopTick)
     {
         return;
@@ -260,7 +259,6 @@ void OMDemiurgeRendererHandler::beforeFrame(openminecraft::util::OMTicker &ticke
 
 void OMDemiurgeRendererHandler::afterFrame(openminecraft::util::OMTicker &ticker)
 {
-    util::OMTickerScope tickerScope(ticker, tag + ".afterFrame");
     if (stopTick)
     {
         return;

@@ -138,17 +138,9 @@ void OMRendererBlurHandler::update(OMRendererBlurArg a)
 
 void OMRendererBlurHandler::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
-    util::OMTickerScope tickerScope(ticker, "blur.beforeFrame");
-    {
-        util::OMTickerScope s(ticker, "blur.beforeFrame.prepare");
-    }
 }
 void OMRendererBlurHandler::afterFrame(openminecraft::util::OMTicker &ticker)
 {
-    util::OMTickerScope tickerScope(ticker, "blur.afterFrame");
-    {
-        util::OMTickerScope s(ticker, "blur.afterFrame.prepare");
-    }
 }
 void OMRendererBlurHandler::submitTasks()
 {

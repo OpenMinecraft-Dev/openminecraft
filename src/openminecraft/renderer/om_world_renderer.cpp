@@ -474,10 +474,6 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
 
 void OMWorldRenderer::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
-    util::OMTickerScope tickerScope(ticker, "world.beforeFrame");
-    {
-        util::OMTickerScope s(ticker, "world.beforeFrame.prepare");
-    }
 }
 
 void OMWorldRenderer::record(bool r)
@@ -495,7 +491,6 @@ auto OMWorldRenderer::getTick() -> int
 
 void OMWorldRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
 {
-    util::OMTickerScope tickerScope(ticker, "world.afterFrame");
     {
         util::OMTickerScope s(ticker, "world.afterFrame.voxelUpdate");
         voxelManager->update(*camera, ticker);

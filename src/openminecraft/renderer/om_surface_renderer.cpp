@@ -545,7 +545,6 @@ void OMSurfaceRenderer::submitTasks()
 }
 void OMSurfaceRenderer::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
-    util::OMTickerScope tickerScope(ticker, "surface.beforeFrame");
     {
         util::OMTickerScope s(ticker, "surface.beforeFrame.dumpRequest");
         if (util::OMTickerDebugger::takeDumpRequest())
@@ -556,7 +555,6 @@ void OMSurfaceRenderer::beforeFrame(openminecraft::util::OMTicker &ticker)
 }
 void OMSurfaceRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
 {
-    util::OMTickerScope tickerScope(ticker, "surface.afterFrame");
     {
         util::OMTickerScope s(ticker, "surface.afterFrame.applyOffset");
         node->style("offsetY", OMDemiurgeSize::percent(offset.get()));
@@ -753,8 +751,8 @@ void OMSurfaceRenderer::rebuildTickerView()
 
         auto button = std::make_shared<node::controls::OMDemiurgeButton>(fontset.get());
         button->style("label", label);
-        button->style("textHeight", 8);
-        button->style("height", OMDemiurgeSize::pixels(20.0f));
+        button->style("textHeight", 7);
+        button->style("height", OMDemiurgeSize::pixels(18.0f));
         button->style("width", OMDemiurgeSize::fill());
         button->style("flexShrink", 1.0f);
         button->setBackgroundColor({0.13f, 0.13f, 0.16f, 1.0f});

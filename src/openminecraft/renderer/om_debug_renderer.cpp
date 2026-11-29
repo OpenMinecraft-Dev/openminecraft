@@ -331,15 +331,10 @@ void OMDebugRenderer::submitTasks()
 }
 void OMDebugRenderer::beforeFrame(openminecraft::util::OMTicker &ticker)
 {
-    util::OMTickerScope tickerScope(ticker, "debug.beforeFrame");
-    {
-        util::OMTickerScope s(ticker, "debug.beforeFrame.prepare");
-    }
 }
 
 void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
 {
-    util::OMTickerScope tickerScope(ticker, "debug.afterFrame");
     float frameTime = 0.0f;
     {
         util::OMTickerScope s(ticker, "debug.afterFrame.sampleFrameTime");
