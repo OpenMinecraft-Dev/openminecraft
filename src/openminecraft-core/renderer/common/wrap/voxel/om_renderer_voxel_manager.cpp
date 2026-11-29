@@ -1055,8 +1055,6 @@ static auto lastp = std::chrono::steady_clock::now();
 
 auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) -> void
 {
-    util::OMTickerScope updateScope(ticker, "voxel.update");
-
     // BFS occlusion culling measured as a net loss (6~7ms main-thread spikes during rotation).
     constexpr bool bfsOcclusionEnabled = false;
 
