@@ -30,6 +30,8 @@ struct OMRendererDrawIndexedIndirect
 class OMRendererTask : public OMRendererObject
 {
   public:
+    std::string name;
+
     OMRendererTask(OMRenderer *renderer)
     {
     }

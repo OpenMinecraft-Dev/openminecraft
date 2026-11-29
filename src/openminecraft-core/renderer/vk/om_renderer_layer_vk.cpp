@@ -392,6 +392,7 @@ void OMRendererVk::baseInit()
 auto OMRendererVk::createTask(std::string name) -> common::OMRendererTask *
 {
     auto task = new OMRendererTaskVk(this);
+    task->name = name;
     registerTask(name, task);
     return task;
 }
@@ -403,7 +404,78 @@ auto OMRendererVk::createPipeline() -> common::OMRendererPipeline *
 
 auto OMRendererVk::allocateBuffer(common::OMBufferUsage usage, uint64_t length) -> common::OMRendererBuffer *
 {
-    return new OMRendererBufferVk(usage, length, this);
+    auto *buffer = new OMRendererBufferVk(usage, length, this);
+    syncBuffers.push_back(buffer);
+    return buffer;
+}
+
+void OMRendererVk::requestBufferSync(OMRendererBufferVk *buffer)
+{
+    if (std::find(syncBuffers.begin(), syncBuffers.end(), buffer) == syncBuffers.end())
+    {
+        syncBuffers.push_back(buffer);
+    }
+}
+
+void OMRendererVk::removeBufferSync(OMRendererBufferVk *buffer)
+{
+    syncBuffers.erase(std::remove(syncBuffers.begin(), syncBuffers.end(), buffer), syncBuffers.end());
+}
+
+void OMRendererVk::recordBufferSyncCommand()
+{
+    bool any = false;
+    for (auto *buffer : syncBuffers)
+    {
+        if (buffer && buffer->hasPendingSync(thisFrame))
+        {
+            any = true;
+            break;
+        }
+    }
+
+    if (!any)
+    {
+        if (syncCommandReady.size() > static_cast<size_t>(thisFrame))
+        {
+            syncCommandReady[thisFrame] = false;
+        }
+        return;
+    }
+
+    if (syncCommandBuffers.size() < static_cast<size_t>(framesInFlight))
+    {
+        syncCommandBuffers.resize(framesInFlight);
+        syncCommandReady.resize(framesInFlight, false);
+    }
+
+    auto &cmd = syncCommandBuffers[thisFrame];
+    if (!cmd)
+    {
+        cmd = logicalDevice.allocateCommandBuffers(
+            CommandBufferAllocateInfo(tempCommandPool, CommandBufferLevel::ePrimary, 1))[0];
+    }
+
+    cmd.reset();
+    cmd.begin(CommandBufferBeginInfo(CommandBufferUsageFlagBits::eOneTimeSubmit));
+
+    for (auto *buffer : syncBuffers)
+    {
+        if (buffer)
+        {
+            buffer->recordSyncCopy(cmd, thisFrame);
+        }
+    }
+
+    cmd.pipelineBarrier(PipelineStageFlagBits::eTransfer, PipelineStageFlagBits::eAllGraphics,
+                        DependencyFlags{}, MemoryBarrier(AccessFlagBits::eTransferWrite,
+                                                         AccessFlagBits::eShaderRead |
+                                                             AccessFlagBits::eVertexAttributeRead |
+                                                             AccessFlagBits::eUniformRead |
+                                                             AccessFlagBits::eIndexRead),
+                        {}, {});
+    cmd.end();
+    syncCommandReady[thisFrame] = true;
 }
 
 auto OMRendererVk::allocateTexture(uint64_t width, uint64_t height, uint64_t layers, uint64_t mipmap,
@@ -483,12 +555,22 @@ void OMRendererVk::render(OMTicker &t)
         lifeCycle->setFrameTag(thisFrame, frame->currentFrameSerial());
         t.pop();
 
+        recordBufferSyncCommand();
+
         std::vector<CommandBuffer> cmdBuffers = {};
         for (int i = 0; i < layeredTasks.size(); ++i)
         {
             t.push(fmt::format("vk_task_layer{}", i));
 
             cmdBuffers.clear();
+
+            if (i == 0 && syncCommandReady.size() > static_cast<size_t>(thisFrame) &&
+                syncCommandReady[thisFrame])
+            {
+                cmdBuffers.push_back(syncCommandBuffers[thisFrame]);
+                syncCommandReady[thisFrame] = false;
+            }
+
             for (auto tsk : layeredTasks[i])
             {
                 auto task = reinterpret_cast<OMRendererTaskVk *>(tsk);

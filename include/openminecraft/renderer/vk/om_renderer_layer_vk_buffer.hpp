@@ -7,6 +7,7 @@
 #endif
 #include "vulkan/vulkan.hpp"
 #include "vulkan/vulkan_core.h"
+#include <vector>
 
 namespace openminecraft::renderer::vk
 {
@@ -26,9 +27,19 @@ class OMRendererBufferVk : public common::OMRendererBuffer
     ::vk::Buffer buffer;
     ::vk::DeviceMemory bufferMemory;
 
+    auto hasPendingSync(uint32_t slot) const -> bool;
+    void recordSyncCopy(::vk::CommandBuffer cmd, uint32_t slot);
+
   private:
     void initialize();
     void release() const;
+    void ensureSecondary();
+    void releaseSecondary();
+
+    std::vector<::vk::Buffer> secondaryBuffers;
+    std::vector<::vk::DeviceMemory> secondaryMemories;
+    std::vector<void *> secondaryData;
+    std::vector<bool> secondaryPending;
 };
 } // namespace openminecraft::renderer::vk
 

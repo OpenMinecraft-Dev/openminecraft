@@ -35,6 +35,7 @@
                              (uint32_t)err.code().value()))
 namespace openminecraft::renderer::vk
 {
+class OMRendererBufferVk;
 auto vkAlloc(void *, size_t size, size_t align, VkSystemAllocationScope s) -> void *;
 auto vkRealloc(void *, void *o, size_t size, size_t align, VkSystemAllocationScope s) -> void *;
 void vkFree(void *, void *p);
@@ -62,6 +63,8 @@ class OMRendererVk : public OMRenderer
     auto createGpuCpuBridge(bool signaled) -> common::OMRendererGpuCpuBridge * override;
     auto isFrameComplete(uint32_t frameIndex, uint64_t frameSerial) -> bool override;
     auto allocateBuffer(common::OMBufferUsage usage, uint64_t length) -> common::OMRendererBuffer * override;
+    void requestBufferSync(OMRendererBufferVk *buffer);
+    void removeBufferSync(OMRendererBufferVk *buffer);
     auto allocateTexture(uint64_t width, uint64_t height, uint64_t layers, uint64_t mipmap, common::OMTextureType type,
                          common::OMTextureArrangement arr) -> common::OMRendererTexture * override;
     auto createRenderTarget() -> common::OMRendererRenderTarget * override;
@@ -122,7 +125,12 @@ class OMRendererVk : public OMRenderer
 
     bool needRebuild = false;
 
+    std::vector<OMRendererBufferVk *> syncBuffers;
+    std::vector<::vk::CommandBuffer> syncCommandBuffers;
+    std::vector<bool> syncCommandReady;
+
   private:
+    void recordBufferSyncCommand();
     friend class OMRendererFrameContextVk;
     bool active = true;
     std::thread *scheThr = nullptr;

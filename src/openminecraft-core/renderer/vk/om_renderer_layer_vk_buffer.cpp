@@ -22,7 +22,9 @@ OMRendererBufferVk::OMRendererBufferVk(OMBufferUsage usage, uint64_t length, OMR
 
 OMRendererBufferVk::~OMRendererBufferVk()
 {
-    reinterpret_cast<OMRendererVk *>(renderer)->logicalDevice.waitIdle();
+    auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
+    renderer->removeBufferSync(this);
+    renderer->logicalDevice.waitIdle();
     this->release();
 }
 
@@ -52,19 +54,19 @@ static auto mapToUsageFlag(OMBufferUsage usage) -> BufferUsageFlags
     case VertexData:
     case InstanceData:
     default:
-        return BufferUsageFlagBits::eVertexBuffer;
+        return BufferUsageFlagBits::eVertexBuffer | BufferUsageFlagBits::eTransferDst;
     case VertexIndex:
-        return BufferUsageFlagBits::eIndexBuffer;
+        return BufferUsageFlagBits::eIndexBuffer | BufferUsageFlagBits::eTransferDst;
     case Misc:
         return BufferUsageFlagBits::eTransferSrc | BufferUsageFlagBits::eTransferDst;
     case Uniform:
-        return BufferUsageFlagBits::eUniformBuffer;
+        return BufferUsageFlagBits::eUniformBuffer | BufferUsageFlagBits::eTransferDst;
     case Indirect:
-        return BufferUsageFlagBits::eIndirectBuffer;
+        return BufferUsageFlagBits::eIndirectBuffer | BufferUsageFlagBits::eTransferDst;
     case ShaderStorage:
-        return BufferUsageFlagBits::eStorageBuffer;
+        return BufferUsageFlagBits::eStorageBuffer | BufferUsageFlagBits::eTransferDst;
     case UniformTexel:
-        return BufferUsageFlagBits::eUniformTexelBuffer;
+        return BufferUsageFlagBits::eUniformTexelBuffer | BufferUsageFlagBits::eTransferDst;
     }
 }
 
@@ -101,6 +103,8 @@ void OMRendererBufferVk::release() const
     {
         auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
 
+        const_cast<OMRendererBufferVk *>(this)->releaseSecondary();
+
         if (alwaysMapped)
         {
             renderer->logicalDevice.unmapMemory(this->bufferMemory);
@@ -115,11 +119,84 @@ void OMRendererBufferVk::release() const
     }
 }
 
+void OMRendererBufferVk::ensureSecondary()
+{
+    if (!secondaryBuffers.empty())
+    {
+        return;
+    }
+
+    auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
+    const auto memprop = renderer->physicalDevice.getMemoryProperties();
+    const uint32_t slots = static_cast<uint32_t>(std::max(1, renderer->framesInFlight));
+
+    secondaryBuffers.resize(slots);
+    secondaryMemories.resize(slots);
+    secondaryData.resize(slots, nullptr);
+    secondaryPending.resize(slots, false);
+
+    for (uint32_t i = 0; i < slots; ++i)
+    {
+        secondaryBuffers[i] = renderer->logicalDevice.createBuffer(
+            BufferCreateInfo({}, this->length, BufferUsageFlagBits::eTransferSrc, SharingMode::eExclusive),
+            renderer->allocator);
+        const auto req = renderer->logicalDevice.getBufferMemoryRequirements(secondaryBuffers[i]);
+        secondaryMemories[i] = renderer->logicalDevice.allocateMemory(
+            MemoryAllocateInfo(req.size, findMemoryType(req.memoryTypeBits, defFlags(), memprop)), renderer->allocator);
+        renderer->logicalDevice.bindBufferMemory(secondaryBuffers[i], secondaryMemories[i], 0);
+        secondaryData[i] = renderer->logicalDevice.mapMemory(secondaryMemories[i], 0, this->length);
+    }
+}
+
+void OMRendererBufferVk::releaseSecondary()
+{
+    auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
+    for (size_t i = 0; i < secondaryBuffers.size(); ++i)
+    {
+        if (secondaryData[i])
+        {
+            renderer->logicalDevice.unmapMemory(secondaryMemories[i]);
+        }
+        renderer->logicalDevice.destroyBuffer(secondaryBuffers[i], renderer->allocator);
+        renderer->logicalDevice.freeMemory(secondaryMemories[i], renderer->allocator);
+    }
+    secondaryBuffers.clear();
+    secondaryMemories.clear();
+    secondaryData.clear();
+    secondaryPending.clear();
+}
+
+auto OMRendererBufferVk::hasPendingSync(uint32_t slot) const -> bool
+{
+    return slot < secondaryPending.size() && secondaryPending[slot];
+}
+
+void OMRendererBufferVk::recordSyncCopy(::vk::CommandBuffer cmd, uint32_t slot)
+{
+    if (slot >= secondaryBuffers.size() || !secondaryPending[slot])
+    {
+        return;
+    }
+
+    cmd.copyBuffer(secondaryBuffers[slot], buffer, BufferCopy(0, 0, this->length));
+    secondaryPending[slot] = false;
+}
+
 void OMRendererBufferVk::updateData(void *src)
 {
     try
     {
         auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
+
+        if (synced)
+        {
+            ensureSecondary();
+            const uint32_t slot = static_cast<uint32_t>((renderer->thisFrame + 1) % secondaryBuffers.size());
+            std::memcpy(secondaryData[slot], src, this->length);
+            secondaryPending[slot] = true;
+            renderer->requestBufferSync(this);
+            return;
+        }
 
         if (alwaysMapped)
         {
@@ -192,6 +269,16 @@ void OMRendererBufferVk::updateDataPart(void *src, uint64_t offset, uint64_t len
     try
     {
         auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
+
+        if (synced)
+        {
+            ensureSecondary();
+            const uint32_t slot = static_cast<uint32_t>((renderer->thisFrame + 1) % secondaryBuffers.size());
+            std::memcpy(reinterpret_cast<uint8_t *>(secondaryData[slot]) + offset, src, length);
+            secondaryPending[slot] = true;
+            renderer->requestBufferSync(this);
+            return;
+        }
 
         if (alwaysMapped)
         {
