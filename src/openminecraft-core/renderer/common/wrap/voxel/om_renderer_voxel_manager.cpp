@@ -1828,8 +1828,8 @@ auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveT
         translucentTargetMS->constructWithDepth(cutoutTargetMS->depthTexTag(), renderer->getExtent(), samples, true);
         cutoutTarget->construct(renderer->getExtent());
         translucentTarget->construct(renderer->getExtent(), 1, true);
-        cloudTargetMS->setClearDepth(false);
-        cloudTargetMS->constructWithDepth(cutoutTargetMS->depthTexTag(), renderer->getExtent(), samples);
+        cloudTargetMS->setClearDepth(true);
+        cloudTargetMS->construct(renderer->getExtent(), samples);
         cloudTarget->construct(renderer->getExtent());
         resources(composePipeline)->bindInput(0, (samples == 1 ? cutoutTargetMS : cutoutTarget)->colorTexture());
         resources(composePipeline)
@@ -1892,6 +1892,8 @@ auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveT
     {
         tsk->resolve(cutoutTarget->target());
     }
+
+    tsk->copyDepth(cutoutTargetMS->target(), cloudTargetMS->target());
 
     tsk->beginDebugTag("clouds")
         ->clearColor(glm::vec4(0.0), 0)
