@@ -138,8 +138,6 @@ class OMVoxelManager
     std::array<int64_t, 3> lastBfsSection = {INT64_MIN, INT64_MIN, INT64_MIN};
     std::chrono::steady_clock::time_point lastBfsTime = std::chrono::steady_clock::now();
     bool bfsValid = false;
-    // Whether clouds are visible (layer invisible when pitch + half FOV is below the horizon; the pass can be skipped)
-    bool renderClouds = true;
     glm::vec2 lastExtent = glm::vec2(0.0f);
 
     void unloadChunk(int i);

@@ -629,6 +629,26 @@ void OMRendererTaskOpenGL::finish()
     finished = true;
 }
 
+void OMRendererTaskOpenGL::copyDepthTo(common::OMRendererRenderTarget *source,
+                                   common::OMRendererRenderTarget *destination)
+{
+    if (source == nullptr || destination == nullptr)
+    {
+        return;
+    }
+
+    auto *src = reinterpret_cast<OMRendererRenderTargetOpenGL *>(source);
+    auto *dst = reinterpret_cast<OMRendererRenderTargetOpenGL *>(destination);
+    const auto size = destination->fetchSize();
+    const GLuint w = static_cast<GLuint>(size.x);
+    const GLuint h = static_cast<GLuint>(size.y);
+
+    ops.push_back({BindFramebuffer, GL_READ_FRAMEBUFFER, src->framebuffer});
+    ops.push_back({BindFramebuffer, GL_DRAW_FRAMEBUFFER, dst->framebuffer});
+    ops.push_back({BlitFramebuffer, 0, 0, w, h, 0, 0, w, h, GL_DEPTH_BUFFER_BIT, GL_NEAREST});
+    ops.push_back({BindFramebuffer, GL_FRAMEBUFFER, dst->framebuffer});
+}
+
 void OMRendererTaskOpenGL::resolveTo(common::OMRendererRenderTarget *target)
 {
     auto result = reinterpret_cast<OMRendererRenderTargetOpenGL *>(target)->framebuffer;

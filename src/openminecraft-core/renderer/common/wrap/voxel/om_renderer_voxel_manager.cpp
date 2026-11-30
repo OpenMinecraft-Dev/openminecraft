@@ -93,8 +93,8 @@ static auto roundedInstanceCount(uint32_t usedBytes, uint32_t elementSize) -> ui
 
 static auto roundedLayerBytes(uint32_t usedBytes) -> uint32_t
 {
-    return static_cast<uint32_t>((static_cast<uint64_t>(usedBytes) + voxelDrawGranularity - 1) /
-                                 voxelDrawGranularity * voxelDrawGranularity);
+    return static_cast<uint32_t>((static_cast<uint64_t>(usedBytes) + voxelDrawGranularity - 1) / voxelDrawGranularity *
+                                 voxelDrawGranularity);
 }
 
 OMVoxelManager::OMVoxelManager(
@@ -1103,10 +1103,6 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
         lastCameraChunk = cameraChunk;
         lastCameraLocal = cameraLocal;
 
-        // Clouds are pinned at camera height (near the horizon): the layer is invisible when the view's top edge is
-        // below the horizon
-        renderClouds = (camera.getPitch() + camera.getFov() * 0.5f) > -2.0f;
-
         auto cur = std::chrono::steady_clock::now();
         cloudTime += std::chrono::duration_cast<std::chrono::milliseconds>(cur - lastp).count() / 1000.0f * 3.0f;
         cloudTime = std::fmod(cloudTime, 256 * 12);
@@ -1423,7 +1419,6 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
                         const int64_t cdx = candidate->chunkx - camChunkX;
                         const int64_t cdz = candidate->chunkz - camChunkZ;
 
-                        
                         // Render distance is measured on complete chunk columns (16x16 horizontal), not on each
                         // 16x16x16 section: all sections of a column share the same distance state.
                         if (std::abs(cdx) <= cheapRange && std::abs(cdz) <= cheapRange)
@@ -1457,7 +1452,6 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
 
                     auto &chk = *ochk;
 
-                    
                     setOffset(i, glm::vec4{INFINITY});
 
                     if (chk.isEmpty())
@@ -1517,7 +1511,6 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
                         visible = false;
                     }
 
-                    
                     if (!visible)
                     {
                         // Keep recently visible chunks resident for a short grace period. Fast
@@ -1564,7 +1557,6 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
                     }
                     setOffset(i, glm::vec4(chunkOffset, 1.0f));
 
-                    
                     if (!chk.visible)
                     {
                         compilerPool->compile(i, true, compileDistanceSq);
@@ -1848,79 +1840,68 @@ auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveT
         resources(cloudComposePipeline)->bindInput(1, (samples == 1 ? cloudTargetMS : cloudTarget)->additionalTex(0));
     }
 
-    auto tsk = task->target(lightmap->target())
-                   ->beginDebugTag("environment")
-                   ->pipeline(lightmapPipeline)
-                   ->resourceSet(resources(lightmapPipeline))
-                   ->drawN(6)
-                   ->clearColor({0.0f, 0.0f, 0.0f, 0.0f})
-                   ->clearDepth(1.0f)
-                   ->target(cutoutTargetMS->target())
-                   ->pipeline(skyPipeline)
-                   ->resourceSet(resources(skyPipeline))
-                   ->drawN(6)
-                   ->pipeline(skyDiscPipeline)
-                   ->resourceSet(resources(skyDiscPipeline))
-                   ->drawN(10)
-                   ->pipeline(sunrisePipeline)
-                   ->resourceSet(resources(sunrisePipeline))
-                   ->drawN(18)
-                   ->pipeline(sunPipeline)
-                   ->resourceSet(resources(sunPipeline))
-                   ->drawN(6)
-                   ->pipeline(moonPipeline)
-                   ->resourceSet(resources(moonPipeline))
-                   ->drawN(6)
-                   ->pipeline(starPipeline)
-                   ->resourceSet(resources(starPipeline))
-                   ->vertexBuffer({starBuffer})
-                   ->drawInstanceN(6, starBuffer->length / sizeof(float) / 5)
-                   ->endDebugTag()
-                   ->beginDebugTag("cutout/opaque chunks")
-                   ->pipeline(pipeline)
-                   ->resourceSet(resources(pipeline))
-                   ->vertexBuffer({voxelLayer->buf()->buffer()})
-                   ->indexBuffer(voxelIndexBuffer)
-                   ->drawIndexedInstanceN(6, roundedInstanceCount(voxelLayer->buf()->usedSize(), sizeof(OMVoxel)))
-                   ->pipeline(complexPipeline)
-                   ->resourceSet(resources(complexPipeline))
-                   ->vertexBuffer({voxelComplexLayer->buf()->buffer()})
-                   ->indexBuffer(voxelIndexBuffer)
-                   ->drawIndexedInstanceN(6, roundedInstanceCount(voxelComplexLayer->buf()->usedSize(), sizeof(OMVoxelComplex)))
-                   ->pipeline(fluidPipeline)
-                   ->resourceSet(resources(fluidPipeline))
-                   ->vertexBuffer({voxelFluidLayer->buf()->buffer()})
-                   ->indexBuffer(voxelIndexBuffer)
-                   ->drawIndexedInstanceN(6, roundedInstanceCount(voxelFluidLayer->buf()->usedSize(), sizeof(OMVoxelFluid)))
-                   ->endDebugTag();
+    auto tsk =
+        task->target(lightmap->target())
+            ->beginDebugTag("environment")
+            ->pipeline(lightmapPipeline)
+            ->resourceSet(resources(lightmapPipeline))
+            ->drawN(6)
+            ->clearColor({0.0f, 0.0f, 0.0f, 0.0f})
+            ->clearDepth(1.0f)
+            ->target(cutoutTargetMS->target())
+            ->pipeline(skyPipeline)
+            ->resourceSet(resources(skyPipeline))
+            ->drawN(6)
+            ->pipeline(skyDiscPipeline)
+            ->resourceSet(resources(skyDiscPipeline))
+            ->drawN(10)
+            ->pipeline(sunrisePipeline)
+            ->resourceSet(resources(sunrisePipeline))
+            ->drawN(18)
+            ->pipeline(sunPipeline)
+            ->resourceSet(resources(sunPipeline))
+            ->drawN(6)
+            ->pipeline(moonPipeline)
+            ->resourceSet(resources(moonPipeline))
+            ->drawN(6)
+            ->pipeline(starPipeline)
+            ->resourceSet(resources(starPipeline))
+            ->vertexBuffer({starBuffer})
+            ->drawInstanceN(6, starBuffer->length / sizeof(float) / 5)
+            ->endDebugTag()
+            ->beginDebugTag("cutout/opaque chunks")
+            ->pipeline(pipeline)
+            ->resourceSet(resources(pipeline))
+            ->vertexBuffer({voxelLayer->buf()->buffer()})
+            ->indexBuffer(voxelIndexBuffer)
+            ->drawIndexedInstanceN(6, roundedInstanceCount(voxelLayer->buf()->usedSize(), sizeof(OMVoxel)))
+            ->pipeline(complexPipeline)
+            ->resourceSet(resources(complexPipeline))
+            ->vertexBuffer({voxelComplexLayer->buf()->buffer()})
+            ->indexBuffer(voxelIndexBuffer)
+            ->drawIndexedInstanceN(6,
+                                   roundedInstanceCount(voxelComplexLayer->buf()->usedSize(), sizeof(OMVoxelComplex)))
+            ->pipeline(fluidPipeline)
+            ->resourceSet(resources(fluidPipeline))
+            ->vertexBuffer({voxelFluidLayer->buf()->buffer()})
+            ->indexBuffer(voxelIndexBuffer)
+            ->drawIndexedInstanceN(6, roundedInstanceCount(voxelFluidLayer->buf()->usedSize(), sizeof(OMVoxelFluid)))
+            ->endDebugTag();
 
     if (samples != 1)
     {
         tsk->resolve(cutoutTarget->target());
     }
 
-    renderClouds = true;
-    if (renderClouds)
-    {
-        tsk->beginDebugTag("clouds")
-            ->clearColor(glm::vec4(0.0), 0)
-            ->clearColor(glm::vec4(1.0), 1)
-            ->target(cloudTargetMS->target())
-            ->pipeline(cloudPipeline)
-            ->resourceSet(resources(cloudPipeline))
-            ->vertexBuffer({cloudBuffer})
-            ->drawInstanceN(36, cloudBuffer->length / sizeof(uint32_t))
-            ->endDebugTag();
-    }
-    else
-    {
-        // Whole layer invisible: only clear the target so later compose does not sample last frame's clouds
-        tsk->beginDebugTag("clouds(skip)")
-            ->clearColor(glm::vec4(0.0), 0)
-            ->clearColor(glm::vec4(1.0), 1)
-            ->target(cloudTargetMS->target())
-            ->endDebugTag();
-    }
+    tsk->beginDebugTag("clouds")
+        ->clearColor(glm::vec4(0.0), 0)
+        ->clearColor(glm::vec4(1.0), 1)
+        ->target(cloudTargetMS->target())
+        ->pipeline(cloudPipeline)
+        ->resourceSet(resources(cloudPipeline))
+        ->vertexBuffer({cloudBuffer})
+        ->drawInstanceN(36, cloudBuffer->length / sizeof(uint32_t))
+        ->endDebugTag();
 
     if (samples != 1)
     {
@@ -1930,12 +1911,11 @@ auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveT
     tsk->beginDebugTag("translucent chunks")
         ->clearColor(glm::vec4(0.0), 0)
         ->clearColor(glm::vec4(1.0), 1)
-        ->target(translucentTargetMS->target());
-    if (renderClouds)
-    {
-        tsk->pipeline(cloudComposePipeline)->resourceSet(resources(cloudComposePipeline))->drawN(6);
-    }
-    tsk->pipeline(translucentPipeline)
+        ->target(translucentTargetMS->target())
+        ->pipeline(cloudComposePipeline)
+        ->resourceSet(resources(cloudComposePipeline))
+        ->drawN(6)
+        ->pipeline(translucentPipeline)
         ->resourceSet(resources(translucentPipeline))
         ->vertexBuffer({voxelTranslucentLayer->buf()->buffer()})
         ->indexBuffer(voxelIndexBuffer)
@@ -1944,12 +1924,14 @@ auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveT
         ->resourceSet(resources(translucentComplexPipeline))
         ->vertexBuffer({voxelTranslucentComplexLayer->buf()->buffer()})
         ->indexBuffer(voxelIndexBuffer)
-        ->drawIndexedInstanceN(6, roundedInstanceCount(voxelTranslucentComplexLayer->buf()->usedSize(), sizeof(OMVoxelComplex)))
+        ->drawIndexedInstanceN(
+            6, roundedInstanceCount(voxelTranslucentComplexLayer->buf()->usedSize(), sizeof(OMVoxelComplex)))
         ->pipeline(translucentFluidPipeline)
         ->resourceSet(resources(translucentFluidPipeline))
         ->vertexBuffer({voxelTranslucentFluidLayer->buf()->buffer()})
         ->indexBuffer(voxelIndexBuffer)
-        ->drawIndexedInstanceN(6, roundedInstanceCount(voxelTranslucentFluidLayer->buf()->usedSize(), sizeof(OMVoxelFluid)))
+        ->drawIndexedInstanceN(
+            6, roundedInstanceCount(voxelTranslucentFluidLayer->buf()->usedSize(), sizeof(OMVoxelFluid)))
         ->endDebugTag();
 
     if (samples != 1)

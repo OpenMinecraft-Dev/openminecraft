@@ -125,6 +125,17 @@ class OMRendererTask : public OMRendererObject
         return this;
     }
     virtual void bindTarget(OMRendererRenderTarget *target) = 0;
+
+    // Copy only the depth attachment between two render targets. Used to give
+    // a later pass its own writable depth without touching the main depth.
+    virtual void copyDepthTo(OMRendererRenderTarget *source, OMRendererRenderTarget *destination)
+    {
+    }
+    inline auto copyDepth(OMRendererRenderTarget *source, OMRendererRenderTarget *destination) -> OMRendererTask *
+    {
+        copyDepthTo(source, destination);
+        return this;
+    }
     inline auto target(OMRendererRenderTarget *target) -> OMRendererTask *
     {
         bindTarget(target);

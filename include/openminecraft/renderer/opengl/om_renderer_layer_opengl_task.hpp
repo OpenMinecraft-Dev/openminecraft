@@ -96,6 +96,7 @@ class OMRendererTaskOpenGL : public common::OMRendererTask
     void bindIndirectBuffer(common::OMRendererBuffer *buffer) override;
     auto isSupportIndirect() const -> bool override;
     void bindTarget(common::OMRendererRenderTarget *target) override;
+    void copyDepthTo(common::OMRendererRenderTarget *source, common::OMRendererRenderTarget *destination) override;
     void draw(uint64_t vertexCount) override;
     void drawInstance(uint64_t vertexCount, uint64_t instanceCount) override;
     void drawInstance(uint64_t vertexCount, uint64_t instanceCount, uint64_t firstInstance) override;

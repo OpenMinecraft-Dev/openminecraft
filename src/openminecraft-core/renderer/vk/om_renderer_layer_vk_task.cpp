@@ -328,6 +328,69 @@ void OMRendererTaskVk::finish()
         throw OMRendererException(VkErrorTranslate(e, "openminecraft.renderer.vk.err.task"));
     }
 }
+void OMRendererTaskVk::copyDepthTo(common::OMRendererRenderTarget *source,
+                               common::OMRendererRenderTarget *destination)
+{
+    try
+    {
+        auto *srcTarget = reinterpret_cast<OMRendererRenderTargetVk *>(source);
+        auto *dstTarget = reinterpret_cast<OMRendererRenderTargetVk *>(destination);
+        if (srcTarget == nullptr || dstTarget == nullptr)
+        {
+            return;
+        }
+
+        OMRendererTextureVk *srcDepth = nullptr;
+        OMRendererTextureVk *dstDepth = nullptr;
+        for (auto *texture : srcTarget->textures)
+        {
+            if (!common::isColorFormat(texture->arr))
+            {
+                srcDepth = reinterpret_cast<OMRendererTextureVk *>(texture);
+            }
+        }
+        for (auto *texture : dstTarget->textures)
+        {
+            if (!common::isColorFormat(texture->arr))
+            {
+                dstDepth = reinterpret_cast<OMRendererTextureVk *>(texture);
+            }
+        }
+        if (srcDepth == nullptr || dstDepth == nullptr)
+        {
+            return;
+        }
+
+        const auto size = destination->fetchSize();
+        const Extent3D extent(static_cast<uint32_t>(size.x), static_cast<uint32_t>(size.y), 1);
+        const ImageSubresourceRange range(ImageAspectFlagBits::eDepth, 0, 1, 0, 1);
+
+        auto barrier = [&](OMRendererTextureVk *texture, ImageLayout oldLayout, ImageLayout newLayout) {
+            ImageMemoryBarrier b({}, AccessFlagBits::eDepthStencilAttachmentWrite, newLayout, oldLayout,
+                                 VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, texture->image, range);
+            commandBuffer.pipelineBarrier(PipelineStageFlagBits::eLateFragmentTests,
+                                          PipelineStageFlagBits::eTransfer, {}, {}, {}, {b});
+        };
+
+        barrier(srcDepth, ImageLayout::eDepthStencilAttachmentOptimal, ImageLayout::eTransferSrcOptimal);
+        barrier(dstDepth, ImageLayout::eDepthStencilAttachmentOptimal, ImageLayout::eTransferDstOptimal);
+
+        ImageCopy copy{};
+        copy.srcSubresource = ImageSubresourceLayers(ImageAspectFlagBits::eDepth, 0, 0, 1);
+        copy.dstSubresource = ImageSubresourceLayers(ImageAspectFlagBits::eDepth, 0, 0, 1);
+        copy.extent = extent;
+        commandBuffer.copyImage(srcDepth->image, ImageLayout::eTransferSrcOptimal, dstDepth->image,
+                                ImageLayout::eTransferDstOptimal, {copy});
+
+        barrier(srcDepth, ImageLayout::eTransferSrcOptimal, ImageLayout::eDepthStencilAttachmentOptimal);
+        barrier(dstDepth, ImageLayout::eTransferDstOptimal, ImageLayout::eDepthStencilAttachmentOptimal);
+    }
+    catch (SystemError &e)
+    {
+        throw OMRendererException(VkErrorTranslate(e, "openminecraft.renderer.vk.err.task"));
+    }
+}
+
 void OMRendererTaskVk::resolveTo(common::OMRendererRenderTarget *target)
 {
     try
