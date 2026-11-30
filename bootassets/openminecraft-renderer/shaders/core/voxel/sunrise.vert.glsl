@@ -39,8 +39,9 @@ void main()
     float cz = cos(zRad);
     float sz = sin(zRad);
     mat3 rotZ = mat3(cz, sz, 0.0, -sz, cz, 0.0, 0.0, 0.0, 1.0);
-    mat3 scaleM = mat3(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, sun.color.a);
-    mat3 combined = rotX90 * rotZ * scaleM;
+    // Alpha is a color/blend value in vanilla, not a geometry scale. Using it
+    // as a scale made the sunset halo fade non-linearly and linger too long.
+    mat3 combined = rotX90 * rotZ;
 
     actualPos.xyz = combined * actualPos.xyz;
     gl_Position = camera.viewProj * actualPos;
