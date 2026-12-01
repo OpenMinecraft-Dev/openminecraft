@@ -450,7 +450,17 @@ void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
 
     if (compilerQueueFetch && compilerQueueNode)
     {
-        compilerQueueNode->style("text", fmt::format("Compiler queue: {}", compilerQueueFetch()));
+        uint64_t pending = compilerQueueFetch();
+        uint32_t busy = 0;
+        uint32_t total = 0;
+        if (compilerWorkerFetch)
+        {
+            const auto stats = compilerWorkerFetch();
+            busy = stats.first;
+            total = stats.second;
+        }
+        compilerQueueNode->style("text",
+                                 fmt::format("Compiler queue: {} ({}/{} workers busy)", pending, busy, total));
     }
 
     if (overdrawFetch)

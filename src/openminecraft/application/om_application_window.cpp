@@ -154,6 +154,7 @@ void OMApplication::mainLoop(OMBackend backend)
         hnd2->gameTickFetch = [&]() { return hnd->getTick(); };
         hnd2->chunkFetch = [&]() { return hnd->voxelManager->fetchChunkState(); };
         hnd2->compilerQueueFetch = [&]() { return hnd->voxelManager->fetchCompilerQueueSize(); };
+        hnd2->compilerWorkerFetch = [&]() { return hnd->voxelManager->fetchCompilerWorkerStats(); };
         hnd2->overdrawFetch = [&]() { return hnd->voxelManager->fetchLayerStats(); };
         hnd->voxelManager->fetchLayerState();
         win()->registerHandler(hnd2);

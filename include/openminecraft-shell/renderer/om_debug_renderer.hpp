@@ -72,6 +72,7 @@ class OMDebugRenderer : public openminecraft::renderer::common::OMRendererHandle
     std::function<int()> gameTickFetch;
     std::function<std::pair<uint32_t, uint32_t>()> chunkFetch;
     std::function<uint64_t()> compilerQueueFetch;
+    std::function<std::pair<uint32_t, uint32_t>()> compilerWorkerFetch;
     std::function<openminecraft::renderer::common::wrap::voxel::OMVoxelLayerStats()> overdrawFetch;
 
     auto getTex() -> openminecraft::renderer::common::OMRendererTexture *

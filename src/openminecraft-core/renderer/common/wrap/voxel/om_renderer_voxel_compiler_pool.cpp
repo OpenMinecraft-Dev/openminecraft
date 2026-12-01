@@ -10,6 +10,25 @@
 
 namespace openminecraft::renderer::common::wrap::voxel
 {
+namespace
+{
+struct OMVoxelWorkerBusyGuard
+{
+    explicit OMVoxelWorkerBusyGuard(std::atomic<uint32_t> &counter) : counter(counter)
+    {
+        counter.fetch_add(1, std::memory_order_relaxed);
+    }
+    ~OMVoxelWorkerBusyGuard()
+    {
+        counter.fetch_sub(1, std::memory_order_relaxed);
+    }
+    OMVoxelWorkerBusyGuard(const OMVoxelWorkerBusyGuard &) = delete;
+    OMVoxelWorkerBusyGuard &operator=(const OMVoxelWorkerBusyGuard &) = delete;
+
+    std::atomic<uint32_t> &counter;
+};
+} // namespace
+
 auto computeSectionVisibility(const std::array<uint8_t, 4096> &blocking) -> uint64_t
 {
     std::array<int16_t, 4096> comp;
@@ -130,6 +149,7 @@ OMVoxelCompilerPool::OMVoxelCompilerPool(world::OMChunkManager<16> &manager, OMV
                         visRequests.pop_back();
                         visQueued.erase(next);
                         poolMutex.unlock();
+                        OMVoxelWorkerBusyGuard busyGuard(busyWorkers);
 
                         auto visChunk = manager.getChunk(next);
                         if (visChunk)
@@ -166,6 +186,7 @@ OMVoxelCompilerPool::OMVoxelCompilerPool(world::OMChunkManager<16> &manager, OMV
                     queuedIndex.erase(queuedIt);
                 }
                 poolMutex.unlock();
+                OMVoxelWorkerBusyGuard busyGuard(busyWorkers);
 
                 std::unordered_map<world::OMChunkIndex, std::shared_ptr<const world::OMChunk<16>>> neighborCache;
                 // Missing / not-rendered neighbours must be returned as the real air block-state id, NOT 0:

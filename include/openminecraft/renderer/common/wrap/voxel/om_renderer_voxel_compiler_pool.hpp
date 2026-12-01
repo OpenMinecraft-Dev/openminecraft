@@ -4,6 +4,7 @@
 #include "openminecraft/renderer/common/wrap/voxel/om_renderer_voxel_compiler.hpp"
 #include "openminecraft/renderer/common/wrap/voxel/om_renderer_voxel_layer.hpp"
 #include "openminecraft/world/om_world_chunkmanager.hpp"
+#include <atomic>
 #include <functional>
 #include <mutex>
 #include <queue>
@@ -30,6 +31,12 @@ class OMVoxelCompilerPool
     {
         std::lock_guard g(poolMutex);
         return static_cast<uint64_t>(queuedChunks.size() + visRequests.size());
+    }
+
+    // {busy workers, total workers}
+    auto workerStats() const -> std::pair<uint32_t, uint32_t>
+    {
+        return {busyWorkers.load(std::memory_order_relaxed), static_cast<uint32_t>(thrs.size())};
     }
     // Lightweight visibility request (no geometry; only fills data for occlusion culling)
     void requestVisibility(int i);
@@ -92,6 +99,7 @@ class OMVoxelCompilerPool
     std::unordered_map<int, std::vector<OMVoxelFluid>> fluidC, translucentFluidC;
 
     std::vector<std::thread *> thrs;
+    std::atomic<uint32_t> busyWorkers = 0;
     bool active = true;
 };
 
