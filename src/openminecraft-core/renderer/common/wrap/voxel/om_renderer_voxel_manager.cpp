@@ -142,7 +142,7 @@ OMVoxelManager::OMVoxelManager(
     cloudTargetMS = new OMRendererTempTarget(renderer, "voxel.cloud.ms");
     cloudTargetMS->additionalTexFormats.push_back(R32Sfloat);
     cloudTargetMS->setClearDepth(false);
-    cloudTargetMS->setStoreDepth(true);
+    cloudTargetMS->setStoreDepth(false);
     cloudTargetMS->construct(renderer->getExtent(), samples);
 
     cloudTarget = new OMRendererTempTarget(renderer, "voxel.cloud");
