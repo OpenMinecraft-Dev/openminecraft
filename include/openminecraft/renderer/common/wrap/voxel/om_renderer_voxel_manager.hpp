@@ -54,7 +54,7 @@ class OMVoxelManager
     OMRendererPipeline *lowerSkyDiscPipeline;
     OMRendererPipeline *lightmapPipeline;
     OMRendererPipeline *skyPipeline;
-    OMRendererBufferRef chunkOffsetBuffer, debugOffsetBuffer;
+    OMRendererBufferRef chunkMetadataBuffer, debugOffsetBuffer;
     // Shared index buffer for voxel quads (0,1,2, 2,3,0): 4 vertices per face
     OMRendererBufferRef voxelIndexBuffer;
     OMRendererBufferRef skydisc;

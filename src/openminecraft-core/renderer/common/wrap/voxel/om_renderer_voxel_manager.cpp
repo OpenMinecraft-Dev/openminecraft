@@ -596,9 +596,9 @@ OMVoxelManager::OMVoxelManager(
     voxelFluidLayer = new OMVoxelLayer<OMVoxelFluid>(renderer, "voxel.fluid");
     voxelTranslucentFluidLayer = new OMVoxelLayer<OMVoxelFluid>(renderer, "voxel.translucent.fluid");
 
-    chunkOffsetBuffer = OMRendererBufferRef(renderer, "voxel.chunkOffset");
-    renderer->registerBuffer(chunkOffsetBuffer.getTag(), UniformTexel, sizeof(glm::vec4));
-    chunkOffsetBuffer->format = basics::Vec4f;
+    chunkMetadataBuffer = OMRendererBufferRef(renderer, "voxel.chunkMetadata");
+    renderer->registerBuffer(chunkMetadataBuffer.getTag(), UniformTexel, sizeof(glm::vec4));
+    chunkMetadataBuffer->format = basics::Vec4f;
 
     voxelIndexBuffer = OMRendererBufferRef(renderer, "voxel.index");
     renderer->registerBuffer(voxelIndexBuffer.getTag(), VertexIndex, 6 * sizeof(uint32_t));
@@ -675,36 +675,36 @@ OMVoxelManager::OMVoxelManager(
     renderer->registerBuffer(starBaseData.getTag(), Uniform, sizeof(float) * 2);
 
     resources(pipeline)->bindInput(1, textureAtlas);
-    resources(pipeline)->bindInput(2, chunkOffsetBuffer);
+    resources(pipeline)->bindInput(2, chunkMetadataBuffer);
     resources(pipeline)->bindInput(3, fogdata);
     resources(pipeline)->bindInput(4, lightmap->colorTexture());
 
     resources(complexPipeline)->bindInput(1, textureAtlas);
     resources(complexPipeline)->bindInput(2, textureAtlasSecondary);
-    resources(complexPipeline)->bindInput(3, chunkOffsetBuffer);
+    resources(complexPipeline)->bindInput(3, chunkMetadataBuffer);
     resources(complexPipeline)->bindInput(4, fogdata);
     resources(complexPipeline)->bindInput(5, lightmap->colorTexture());
 
     resources(fluidPipeline)->bindInput(1, textureAtlas);
     resources(fluidPipeline)->bindInput(2, textureAtlasSecondary);
-    resources(fluidPipeline)->bindInput(3, chunkOffsetBuffer);
+    resources(fluidPipeline)->bindInput(3, chunkMetadataBuffer);
     resources(fluidPipeline)->bindInput(4, fogdata);
     resources(fluidPipeline)->bindInput(5, lightmap->colorTexture());
 
     resources(translucentPipeline)->bindInput(1, textureAtlas);
-    resources(translucentPipeline)->bindInput(2, chunkOffsetBuffer);
+    resources(translucentPipeline)->bindInput(2, chunkMetadataBuffer);
     resources(translucentPipeline)->bindInput(3, fogdata);
     resources(translucentPipeline)->bindInput(4, lightmap->colorTexture());
 
     resources(translucentComplexPipeline)->bindInput(1, textureAtlas);
     resources(translucentComplexPipeline)->bindInput(2, textureAtlasSecondary);
-    resources(translucentComplexPipeline)->bindInput(3, chunkOffsetBuffer);
+    resources(translucentComplexPipeline)->bindInput(3, chunkMetadataBuffer);
     resources(translucentComplexPipeline)->bindInput(4, fogdata);
     resources(translucentComplexPipeline)->bindInput(5, lightmap->colorTexture());
 
     resources(translucentFluidPipeline)->bindInput(1, textureAtlas);
     resources(translucentFluidPipeline)->bindInput(2, textureAtlasSecondary);
-    resources(translucentFluidPipeline)->bindInput(3, chunkOffsetBuffer);
+    resources(translucentFluidPipeline)->bindInput(3, chunkMetadataBuffer);
     resources(translucentFluidPipeline)->bindInput(4, fogdata);
     resources(translucentFluidPipeline)->bindInput(5, lightmap->colorTexture());
 
@@ -1677,42 +1677,42 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
             hidingChunks.resize(write);
         }
 
-        bool chunkOffsetBufferReallocated = false;
-        if (chunkOffsetCache.size() * sizeof(glm::vec4) > chunkOffsetBuffer->length)
+        bool chunkMetadataBufferReallocated = false;
+        if (chunkOffsetCache.size() * sizeof(glm::vec4) > chunkMetadataBuffer->length)
         {
-            renderer->unregisterBuffer(chunkOffsetBuffer.getTag());
+            renderer->unregisterBuffer(chunkMetadataBuffer.getTag());
             static uint64_t chunkOffsetGeneration = 1;
-            chunkOffsetBuffer =
-                OMRendererBufferRef(renderer, "voxel.chunkOffset.g" + std::to_string(chunkOffsetGeneration++));
-            renderer->registerBuffer(chunkOffsetBuffer.getTag(), UniformTexel,
+            chunkMetadataBuffer =
+                OMRendererBufferRef(renderer, "voxel.chunkMetadata.g" + std::to_string(chunkOffsetGeneration++));
+            renderer->registerBuffer(chunkMetadataBuffer.getTag(), UniformTexel,
                                      static_cast<uint64_t>(chunkManager->numChunks()) * sizeof(glm::vec4) * 2);
-            chunkOffsetBuffer->format = basics::Vec4f;
-            resources(pipeline)->bindInput(2, chunkOffsetBuffer);
-            resources(complexPipeline)->bindInput(3, chunkOffsetBuffer);
-            resources(fluidPipeline)->bindInput(3, chunkOffsetBuffer);
-            resources(translucentPipeline)->bindInput(2, chunkOffsetBuffer);
-            resources(translucentComplexPipeline)->bindInput(3, chunkOffsetBuffer);
-            resources(translucentFluidPipeline)->bindInput(3, chunkOffsetBuffer);
-            chunkOffsetBufferReallocated = true;
+            chunkMetadataBuffer->format = basics::Vec4f;
+            resources(pipeline)->bindInput(2, chunkMetadataBuffer);
+            resources(complexPipeline)->bindInput(3, chunkMetadataBuffer);
+            resources(fluidPipeline)->bindInput(3, chunkMetadataBuffer);
+            resources(translucentPipeline)->bindInput(2, chunkMetadataBuffer);
+            resources(translucentComplexPipeline)->bindInput(3, chunkMetadataBuffer);
+            resources(translucentFluidPipeline)->bindInput(3, chunkMetadataBuffer);
+            chunkMetadataBufferReallocated = true;
         }
 
-        chunkOffsetBuffer->synced = true;
+        chunkMetadataBuffer->synced = true;
 
-        const bool offsetsDirty = cameraMoved || chunkOffsetBufferReallocated || offsetCacheDirty ||
+        const bool offsetsDirty = cameraMoved || chunkMetadataBufferReallocated || offsetCacheDirty ||
                                   chunkOffsetCache.size() != lastOffsetCount;
 
         if (offsetsDirty)
         {
             const uint64_t usedBytes = chunkOffsetCache.size() * sizeof(glm::vec4);
-            chunkOffsetBuffer->updateDataPart(chunkOffsetCache.data(), 0,
-                                              std::min<uint64_t>(usedBytes, chunkOffsetBuffer->length));
+            chunkMetadataBuffer->updateDataPart(chunkOffsetCache.data(), 0,
+                                                std::min<uint64_t>(usedBytes, chunkMetadataBuffer->length));
 
             static std::vector<glm::vec4> offsetGuard(512, glm::vec4{INFINITY});
-            if (chunkOffsetBuffer->length > usedBytes)
+            if (chunkMetadataBuffer->length > usedBytes)
             {
                 const uint64_t guardBytes =
-                    std::min<uint64_t>(chunkOffsetBuffer->length - usedBytes, offsetGuard.size() * sizeof(glm::vec4));
-                chunkOffsetBuffer->updateDataPart(offsetGuard.data(), usedBytes, guardBytes);
+                    std::min<uint64_t>(chunkMetadataBuffer->length - usedBytes, offsetGuard.size() * sizeof(glm::vec4));
+                chunkMetadataBuffer->updateDataPart(offsetGuard.data(), usedBytes, guardBytes);
             }
 
             lastOffsetCount = chunkOffsetCache.size();
@@ -1813,14 +1813,14 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
         const bool capacityChanged = layerCapacities != lastLayerCapacities;
         lastLayerCapacities = layerCapacities;
 
-        if (layerStateChanged || capacityChanged || chunkOffsetBufferReallocated)
+        if (layerStateChanged || capacityChanged || chunkMetadataBufferReallocated)
         {
             recordPending = true;
         }
 
         if (recordPending)
         {
-            const bool forced = layerStateChanged || capacityChanged || chunkOffsetBufferReallocated;
+            const bool forced = layerStateChanged || capacityChanged || chunkMetadataBufferReallocated;
             const auto now = std::chrono::steady_clock::now();
             const bool elapsedEnough =
                 std::chrono::duration_cast<std::chrono::milliseconds>(now - lastRecordTime).count() >= 30;
