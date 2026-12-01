@@ -184,6 +184,17 @@ auto OMBlockStateResolver::fetchModel(OMIdentifier ident, OMBlockState state, in
     return m[variant % m.size()];
 }
 
+auto OMBlockStateResolver::fetchModelVariantCount(OMIdentifier ident, OMBlockState state) const -> size_t
+{
+    auto identIt = states.find(ident);
+    if (identIt == states.end())
+    {
+        return 0;
+    }
+    auto stateIt = identIt->second.find(state);
+    return stateIt == identIt->second.end() ? 0 : stateIt->second.size();
+}
+
 void OMBlockStateResolver::buildModel(OMIdentifier ident, OMBlockState state)
 {
     auto &blk = blockRegistry.getRegistry(ident);

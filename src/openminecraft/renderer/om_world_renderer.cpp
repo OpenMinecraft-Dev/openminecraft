@@ -453,10 +453,36 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
         },
         this->voxelHandler,
         [&](uint32_t v, uint64_t cx, uint64_t cy, uint64_t cz, int x, int y, int z) -> uint32_t {
-            const auto &reg = data::block::blockStateRegistry.idToRegistry[v];
+            // The compiler asks for the model of every non-air block. Most block
+            // states have a single model variant, so cache the registry lookup and
+            // model id per thread instead of resolving two unordered_maps per face.
+            struct CachedModel
+            {
+                data::OMIdentifier block;
+                data::block::OMBlockState state;
+                size_t variants = 0;
+                uint32_t model = 0;
+            };
+            thread_local std::unordered_map<uint32_t, CachedModel> modelCache;
+
+            auto cacheIt = modelCache.find(v);
+            if (cacheIt == modelCache.end())
+            {
+                const auto &reg = data::block::blockStateRegistry.idToRegistry[v];
+                CachedModel entry{reg.block, reg.state};
+                entry.variants = blockStateResolver->fetchModelVariantCount(reg.block, reg.state);
+                entry.model = static_cast<uint32_t>(blockStateResolver->fetchModel(reg.block, reg.state, 0));
+                cacheIt = modelCache.emplace(v, std::move(entry)).first;
+            }
+
+            if (cacheIt->second.variants <= 1)
+            {
+                return cacheIt->second.model;
+            }
+
             uint64_t h = (cx * 16 + x) * 341873128712L + (cy * 16 + y) * 132897987541L + cz * 16 + z + 1L;
             h ^= h >> 16;
-            return blockStateResolver->fetchModel(reg.block, reg.state, h);
+            return blockStateResolver->fetchModel(cacheIt->second.block, cacheIt->second.state, h);
         },
         colorManager, sunTex.getTag(), moonTex.getTag(), cloudTex.getTag(), stats,
         std::make_shared<OMWorldPaletteProvider>(grassColor, foliageColor, dryFoliageColor), renderDistance, airId);

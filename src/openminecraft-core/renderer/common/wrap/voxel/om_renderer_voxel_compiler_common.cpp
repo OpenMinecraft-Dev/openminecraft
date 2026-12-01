@@ -211,8 +211,17 @@ auto OMVoxelCompiler::compile(const world::OMChunk<16> &chunk,
                               std::function<void(OMVoxelComplex)> committerTranslucentComplex,
                               std::function<void(OMVoxelFluid)> committerTranslucentFluid) -> void
 {
+    const uint32_t air = airId.load(std::memory_order_relaxed);
     for (const auto &v : chunk)
     {
+        // Air has no geometry. Iterating all 4096 cells and resolving the air model
+        // through the block-state -> model map is a significant part of chunk build
+        // time, especially for the mostly-empty sections loaded around the player.
+        if (v.second == air)
+        {
+            continue;
+        }
+
         auto modelid =
             modelFetcher(v.second, chunk.chunkx, chunk.chunky, chunk.chunkz, v.first.x, v.first.y, v.first.z);
         auto trans = handler->queryTranslucent(modelid);

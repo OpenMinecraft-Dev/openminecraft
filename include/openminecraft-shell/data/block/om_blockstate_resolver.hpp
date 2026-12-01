@@ -25,6 +25,7 @@ class OMBlockStateResolver
     void resolve(OMIdentifier);
     void buildModel(OMIdentifier, OMBlockState state);
     auto fetchModel(OMIdentifier, OMBlockState state, int = 0) const -> int;
+    auto fetchModelVariantCount(OMIdentifier, OMBlockState state) const -> size_t;
 
   private:
     void resolveModel(OMIdentifier, std::shared_ptr<compiler::json::OMJsonNode>);
