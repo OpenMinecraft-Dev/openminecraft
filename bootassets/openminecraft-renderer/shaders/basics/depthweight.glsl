@@ -14,8 +14,7 @@ float depthweight_getDepth()
 
 float depthweight_weight()
 {
-    return 1.0;
-    // return clamp(pow(1.0 - depthweight_getDepth(), 3.0) * 1e3, 1e-2, 3e3);
+    return depthweight_getDepth() / 2 + 0.5;
 }
 
 #endif
