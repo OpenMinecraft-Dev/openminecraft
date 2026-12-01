@@ -1096,6 +1096,11 @@ auto OMVoxelManager::fetchCompilerWorkerStats() -> std::pair<uint32_t, uint32_t>
     return compilerPool ? compilerPool->workerStats() : std::pair<uint32_t, uint32_t>{0, 0};
 }
 
+auto OMVoxelManager::fetchCompiledChunkCount() -> uint64_t
+{
+    return compilerPool ? compilerPool->compiledChunkCount() : 0;
+}
+
 auto OMVoxelManager::fetchChunkState() -> std::pair<uint32_t, uint32_t>
 {
     uint32_t total = 0, nonfree = 0;

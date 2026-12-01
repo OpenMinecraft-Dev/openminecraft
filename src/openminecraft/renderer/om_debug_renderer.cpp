@@ -459,8 +459,22 @@ void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
             busy = stats.first;
             total = stats.second;
         }
-        compilerQueueNode->style("text",
-                                 fmt::format("Compiler queue: {} ({}/{} workers busy)", pending, busy, total));
+        if (compiledChunksFetch)
+        {
+            const uint64_t nowCount = compiledChunksFetch();
+            const auto now = std::chrono::steady_clock::now();
+            const auto elapsed = std::chrono::duration<double>(now - lastCompiledRateTime).count();
+            if (elapsed >= 1.0)
+            {
+                compiledChunksPerSecond =
+                    static_cast<uint64_t>(static_cast<double>(nowCount - lastCompiledChunks) / elapsed);
+                lastCompiledChunks = nowCount;
+                lastCompiledRateTime = now;
+            }
+        }
+        compilerQueueNode->style(
+            "text", fmt::format("Compiler queue: {} ({}/{} workers busy, {} chunks/s)", pending, busy, total,
+                                compiledChunksPerSecond));
     }
 
     if (overdrawFetch)

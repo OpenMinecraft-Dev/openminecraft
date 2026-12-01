@@ -39,16 +39,16 @@ OMVoxelCompiler::~OMVoxelCompiler()
 static constexpr auto packVoxelFluid(uint8_t x, uint8_t y, uint8_t z, OMVoxelFacing facing, uint16_t tex, int32_t chkid,
                                      uint8_t l1, uint8_t l2, uint8_t l3, uint8_t l4, uint8_t bl1, uint8_t bl2,
                                      uint8_t bl3, uint8_t bl4, uint8_t h1, uint8_t h2, uint8_t h3, uint8_t h4,
-                                     bool source, uint8_t colormapr, uint8_t colormapg, uint8_t colormapb)
-    -> std::array<int, 5>
+                                     bool source, uint8_t colormapr, uint8_t colormapg, uint8_t colormapb) -> OMVoxelFluid
 {
-    return {
-        x << 28 | y << 24 | z << 20 | 1 << 19 | (facing & 7) << 16 | (((chkid >> 16) & 7) << 1) | source,
-        ((tex & 0x3fff) << 16) | (chkid & 0xffff),
-        ((l1 & 0xf) << 28) | ((l2 & 0xf) << 24) | ((l3 & 0xf) << 20) | ((l4 & 0xf) << 16) | ((bl1 & 0xf) << 12) |
-            ((bl2 & 0xf) << 8) | ((bl3 & 0xf) << 4) | (bl4 & 0xf),
-        h1 << 24 | h2 << 16 | h3 << 8 | h4,
-        colormapr << 16 | colormapg << 8 | colormapb,
+    return OMVoxelFluid{
+        static_cast<int32_t>(x << 28 | y << 24 | z << 20 | 1 << 19 | (facing & 7) << 16 | (((chkid >> 16) & 7) << 1) |
+                             source),
+        static_cast<int32_t>(((tex & 0x3fff) << 16) | (chkid & 0xffff)),
+        static_cast<int32_t>(((l1 & 0xf) << 28) | ((l2 & 0xf) << 24) | ((l3 & 0xf) << 20) | ((l4 & 0xf) << 16) |
+                             ((bl1 & 0xf) << 12) | ((bl2 & 0xf) << 8) | ((bl3 & 0xf) << 4) | (bl4 & 0xf)),
+        static_cast<int32_t>(h1 << 24 | h2 << 16 | h3 << 8 | h4),
+        static_cast<int32_t>(colormapr << 16 | colormapg << 8 | colormapb),
     };
 }
 
@@ -89,20 +89,20 @@ static constexpr auto packVoxel(uint8_t x, uint8_t y, uint8_t z, OMVoxelFacing f
                                 uint8_t ao4, uint8_t u0, uint8_t v0, uint8_t u1, uint8_t v1, uint8_t rotationAxis,
                                 uint8_t rotationCx, uint8_t rotationCy, uint8_t rotationCz, bool rCxNeg, bool rCyNeg,
                                 bool rCzNeg, uint8_t rAngle, bool shade, uint8_t colormapr, uint8_t colormapg,
-                                uint8_t colormapb) -> std::array<int, 6>
+                                uint8_t colormapb) -> OMVoxel
 {
-    return {
-        x << 28 | y << 24 | z << 20 | 1 << 19 | (facing & 7) << 16 | dx << 12 | dy << 8 | dz << 4 |
-            (((chkid >> 16) & 7) << 1) | ((u0 >> 4) & 1),
-        (rotation << 30) | ((tex & 0x3fff) << 16) | (chkid & 0xffff),
-        ((l1 & 0xf) << 28) | ((l2 & 0xf) << 24) | ((l3 & 0xf) << 20) | ((l4 & 0xf) << 16) | ((bl1 & 0xf) << 12) |
-            ((bl2 & 0xf) << 8) | ((bl3 & 0xf) << 4) | (bl4 & 0xf),
-        ((scaleX & 0x1f) << 27) | ((scaleY & 0x1f) << 22) | ((scaleZ & 0x1f) << 17) | ao1 << 6 | ao2 << 4 | ao3 << 2 |
-            ao4 | ((v0 & 0x1f) << 12) | ((u0 & 0xf) << 8),
-        ((u1 & 0x1f) << 27) | ((v1 & 0x1f) << 22) | ((rotationAxis & 3) << 20) | (rCxNeg << 19) | (rCyNeg << 18) |
-            (rCzNeg << 17) | ((rotationCx & 0xf) << 13) | ((rotationCy & 0xf) << 9) | ((rotationCz & 0xf) << 5) |
-            (shade << 3) | (rAngle & 7),
-        colormapr << 16 | colormapg << 8 | colormapb,
+    return OMVoxel{
+        static_cast<int32_t>(x << 28 | y << 24 | z << 20 | 1 << 19 | (facing & 7) << 16 | dx << 12 | dy << 8 |
+                             dz << 4 | (((chkid >> 16) & 7) << 1) | ((u0 >> 4) & 1)),
+        static_cast<int32_t>((rotation << 30) | ((tex & 0x3fff) << 16) | (chkid & 0xffff)),
+        static_cast<int32_t>(((l1 & 0xf) << 28) | ((l2 & 0xf) << 24) | ((l3 & 0xf) << 20) | ((l4 & 0xf) << 16) |
+                             ((bl1 & 0xf) << 12) | ((bl2 & 0xf) << 8) | ((bl3 & 0xf) << 4) | (bl4 & 0xf)),
+        static_cast<int32_t>(((scaleX & 0x1f) << 27) | ((scaleY & 0x1f) << 22) | ((scaleZ & 0x1f) << 17) | ao1 << 6 |
+                             ao2 << 4 | ao3 << 2 | ao4 | ((v0 & 0x1f) << 12) | ((u0 & 0xf) << 8)),
+        static_cast<int32_t>(((u1 & 0x1f) << 27) | ((v1 & 0x1f) << 22) | ((rotationAxis & 3) << 20) | (rCxNeg << 19) |
+                             (rCyNeg << 18) | (rCzNeg << 17) | ((rotationCx & 0xf) << 13) |
+                             ((rotationCy & 0xf) << 9) | ((rotationCz & 0xf) << 5) | (shade << 3) | (rAngle & 7)),
+        static_cast<int32_t>(colormapr << 16 | colormapg << 8 | colormapb),
     };
 }
 // INFO: letter -> meanings
@@ -152,18 +152,25 @@ static constexpr auto packVoxelComplex(uint8_t x, uint8_t y, uint8_t z, OMVoxelF
                                        uint8_t ao3, uint8_t ao4, bool shade, glm::vec3 modelOffset, glm::vec2 uv0,
                                        glm::vec2 uv1, uint8_t rotationAxis, float rotationAngle,
                                        glm::vec3 rotationCenter, glm::vec3 modelSize, glm::vec3 angleExt,
-                                       uint8_t colormapr, uint8_t colormapg, uint8_t colormapb)
-    -> std::tuple<int32_t, int32_t, int32_t, glm::vec3, glm::vec2, glm::vec2, float, glm::vec3, glm::vec3, float, float,
-                  int32_t>
+                                       uint8_t colormapr, uint8_t colormapg, uint8_t colormapb) -> OMVoxelComplex
 {
-    return std::make_tuple(x << 28 | y << 24 | z << 20 | 1 << 19 | (facing & 7) << 16 | (((chkid >> 16) & 7) << 13) |
-                               (texSec << 12) | ((rotationAxis & 3) << 10) | (shade << 9) | (ao1 << 6) | (ao2 << 4) |
-                               (ao3 << 2) | ao4,
-                           (rotation << 30) | ((tex & 0x3fff) << 16) | (chkid & 0xffff),
-                           ((l1 & 0xf) << 28) | ((l2 & 0xf) << 24) | ((l3 & 0xf) << 20) | ((l4 & 0xf) << 16) |
-                               ((bl1 & 0xf) << 12) | ((bl2 & 0xf) << 8) | ((bl3 & 0xf) << 4) | (bl4 & 0xf),
-                           modelOffset, uv0, uv1, rotationAxis == 3 ? angleExt.x : rotationAngle, rotationCenter,
-                           modelSize, angleExt.y, angleExt.z, colormapr << 16 | colormapg << 8 | colormapb);
+    return OMVoxelComplex{
+        static_cast<int32_t>(x << 28 | y << 24 | z << 20 | 1 << 19 | (facing & 7) << 16 | (((chkid >> 16) & 7) << 13) |
+                             (texSec << 12) | ((rotationAxis & 3) << 10) | (shade << 9) | (ao1 << 6) | (ao2 << 4) |
+                             (ao3 << 2) | ao4),
+        static_cast<int32_t>((rotation << 30) | ((tex & 0x3fff) << 16) | (chkid & 0xffff)),
+        static_cast<int32_t>(((l1 & 0xf) << 28) | ((l2 & 0xf) << 24) | ((l3 & 0xf) << 20) | ((l4 & 0xf) << 16) |
+                             ((bl1 & 0xf) << 12) | ((bl2 & 0xf) << 8) | ((bl3 & 0xf) << 4) | (bl4 & 0xf)),
+        modelOffset,
+        uv0,
+        uv1,
+        rotationAxis == 3 ? angleExt.x : rotationAngle,
+        rotationCenter,
+        modelSize,
+        angleExt.y,
+        angleExt.z,
+        static_cast<int32_t>(colormapr << 16 | colormapg << 8 | colormapb),
+    };
 }
 
 auto OMVoxelCompiler::computeVisibility(const world::OMChunk<16> &chunk,
@@ -340,14 +347,8 @@ auto OMVoxelCompiler::compile(const world::OMChunk<16> &chunk,
                             x, y, z, f, useSec ? model.fluidTexSec : model.fluidTex, chunkid, 15, 15, 15, 15, 0, 0,
                             0, 0, heights[0], heights[1], heights[2], heights[3], useSec, fluidTint.r, fluidTint.g,
                             fluidTint.b);
-                        if (model.translucent || model.waterlogged)
-                        {
-                            out.translucentFluid.push_back(OMVoxelFluid{vox[0], vox[1], vox[2], vox[3], vox[4]});
-                        }
-                        else
-                        {
-                            out.fluid.push_back(OMVoxelFluid{vox[0], vox[1], vox[2], vox[3], vox[4]});
-                        }
+                        (model.translucent || model.waterlogged ? out.translucentFluid : out.fluid)
+                            .push_back(vox);
                     }
                 }
 
@@ -393,20 +394,7 @@ auto OMVoxelCompiler::compile(const world::OMChunk<16> &chunk,
                                 15, 0, 0, 0, 0, ao1, ao2, ao3, ao4, part.shade, aabb.offset, {uv.x, uv.y},
                                 {uv.z, uv.w}, part.rotationAxis, part.rotationAngleF, raxis, aabb.size,
                                 part.rotationAngleExt, tint.r, tint.g, tint.b);
-                            if (model.translucent)
-                            {
-                                out.translucentComplex.push_back(OMVoxelComplex{
-                                    std::get<0>(vox), std::get<1>(vox), std::get<2>(vox), std::get<3>(vox),
-                                    std::get<4>(vox), std::get<5>(vox), std::get<6>(vox), std::get<7>(vox),
-                                    std::get<8>(vox), std::get<9>(vox), std::get<10>(vox), std::get<11>(vox)});
-                            }
-                            else
-                            {
-                                out.cutoutComplex.push_back(OMVoxelComplex{
-                                    std::get<0>(vox), std::get<1>(vox), std::get<2>(vox), std::get<3>(vox),
-                                    std::get<4>(vox), std::get<5>(vox), std::get<6>(vox), std::get<7>(vox),
-                                    std::get<8>(vox), std::get<9>(vox), std::get<10>(vox), std::get<11>(vox)});
-                            }
+                            (model.translucent ? out.translucentComplex : out.cutoutComplex).push_back(vox);
                             continue;
                         }
 
@@ -420,11 +408,11 @@ auto OMVoxelCompiler::compile(const world::OMChunk<16> &chunk,
 
                         if (model.translucent)
                         {
-                            out.translucent.push_back(OMVoxel{vox[0], vox[1], vox[2], vox[3], vox[4], vox[5]});
+                            out.translucent.push_back(vox);
                         }
                         else
                         {
-                            out.cutout.push_back(OMVoxel{vox[0], vox[1], vox[2], vox[3], vox[4], vox[5]});
+                            out.cutout.push_back(vox);
                             out.blocking[y * 256 + z * 16 + x] = 1;
                         }
                     }

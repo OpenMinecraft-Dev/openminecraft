@@ -318,6 +318,7 @@ OMVoxelCompilerPool::OMVoxelCompilerPool(world::OMChunkManager<16> &manager, OMV
 
                     OMVoxelCompileOutput output;
                     compiler.compile(*cnk, externalAccessor, next, output);
+                    compiledChunks.fetch_add(1, std::memory_order_relaxed);
 
                     const uint64_t sectionVis = computeSectionVisibility(output.blocking);
                     bufferMutex.lock();

@@ -11,6 +11,7 @@
 #include "openminecraft/renderer/common/om_renderer_texture.hpp"
 #include <array>
 #include <cmath>
+#include <chrono>
 #include <functional>
 
 namespace openminecraft::shell::renderer
@@ -65,6 +66,9 @@ class OMDebugRenderer : public openminecraft::renderer::common::OMRendererHandle
     std::vector<std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode>> sectorNodes = {},
                                                                                             textNodes = {};
     std::vector<float> frameTimes = {};
+    uint64_t lastCompiledChunks = 0;
+    uint64_t compiledChunksPerSecond = 0;
+    std::chrono::steady_clock::time_point lastCompiledRateTime = std::chrono::steady_clock::now();
     openminecraft::renderer::OMRenderer *renderer;
     openminecraft::renderer::common::basics::OMCamera *camera;
 
@@ -73,6 +77,7 @@ class OMDebugRenderer : public openminecraft::renderer::common::OMRendererHandle
     std::function<std::pair<uint32_t, uint32_t>()> chunkFetch;
     std::function<uint64_t()> compilerQueueFetch;
     std::function<std::pair<uint32_t, uint32_t>()> compilerWorkerFetch;
+    std::function<uint64_t()> compiledChunksFetch;
     std::function<openminecraft::renderer::common::wrap::voxel::OMVoxelLayerStats()> overdrawFetch;
 
     auto getTex() -> openminecraft::renderer::common::OMRendererTexture *

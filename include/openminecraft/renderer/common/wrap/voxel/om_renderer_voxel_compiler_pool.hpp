@@ -33,6 +33,11 @@ class OMVoxelCompilerPool
         return static_cast<uint64_t>(queuedChunks.size() + visRequests.size());
     }
 
+    auto compiledChunkCount() const -> uint64_t
+    {
+        return compiledChunks.load(std::memory_order_relaxed);
+    }
+
     // {busy workers, total workers}
     auto workerStats() const -> std::pair<uint32_t, uint32_t>
     {
@@ -100,6 +105,7 @@ class OMVoxelCompilerPool
 
     std::vector<std::thread *> thrs;
     std::atomic<uint32_t> busyWorkers = 0;
+    std::atomic<uint64_t> compiledChunks = 0;
     bool active = true;
 };
 
