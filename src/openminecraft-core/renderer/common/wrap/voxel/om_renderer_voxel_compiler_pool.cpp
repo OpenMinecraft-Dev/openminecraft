@@ -316,44 +316,27 @@ OMVoxelCompilerPool::OMVoxelCompilerPool(world::OMChunkManager<16> &manager, OMV
                         continue;
                     }
 
-                    std::vector<OMVoxel> m = {}, tm = {};
-                    std::vector<OMVoxelComplex> cm = {}, tcm = {};
-                    std::vector<OMVoxelFluid> fm = {}, tfm = {};
+                    OMVoxelCompileOutput output;
+                    compiler.compile(*cnk, externalAccessor, next, output);
 
-                    std::array<uint8_t, 4096> blocking = {};
-
-                    compiler.compile(
-                        *cnk, externalAccessor, next,
-                        [&](OMVoxel v) -> void {
-                            m.emplace_back(v);
-                            const int vx = (v.voxelBasic >> 28) & 15;
-                            const int vy = (v.voxelBasic >> 24) & 15;
-                            const int vz = (v.voxelBasic >> 20) & 15;
-                            blocking[vy * 256 + vz * 16 + vx] = 1;
-                        },
-                        [&](OMVoxelComplex v) -> void { cm.emplace_back(v); },
-                        [&](OMVoxelFluid v) { fm.emplace_back(v); }, [&](OMVoxel v) -> void { tm.emplace_back(v); },
-                        [&](OMVoxelComplex v) -> void { tcm.emplace_back(v); },
-                        [&](OMVoxelFluid v) { tfm.emplace_back(v); });
-
-                    const uint64_t sectionVis = computeSectionVisibility(blocking);
+                    const uint64_t sectionVis = computeSectionVisibility(output.blocking);
                     bufferMutex.lock();
                     cached[next] = true;
                     cachedOrigin[next] = origin;
                     visC[next] = sectionVis;
                     visPending[next] = {origin, sectionVis};
-                    cutout[next].assign(m.begin(), m.end());
-                    cutoutComplex[next].assign(cm.begin(), cm.end());
-                    translucent[next].assign(tm.begin(), tm.end());
-                    translucentComplex[next].assign(tcm.begin(), tcm.end());
-                    fluid[next].assign(fm.begin(), fm.end());
-                    translucentFluid[next].assign(tfm.begin(), tfm.end());
-                    cutoutC[next].assign(m.begin(), m.end());
-                    cutoutComplexC[next].assign(cm.begin(), cm.end());
-                    translucentC[next].assign(tm.begin(), tm.end());
-                    translucentComplexC[next].assign(tcm.begin(), tcm.end());
-                    fluidC[next].assign(fm.begin(), fm.end());
-                    translucentFluidC[next].assign(tfm.begin(), tfm.end());
+                    cutout[next] = std::move(output.cutout);
+                    cutoutComplex[next] = std::move(output.cutoutComplex);
+                    translucent[next] = std::move(output.translucent);
+                    translucentComplex[next] = std::move(output.translucentComplex);
+                    fluid[next] = std::move(output.fluid);
+                    translucentFluid[next] = std::move(output.translucentFluid);
+                    cutoutC[next] = cutout[next];
+                    cutoutComplexC[next] = cutoutComplex[next];
+                    translucentC[next] = translucent[next];
+                    translucentComplexC[next] = translucentComplex[next];
+                    fluidC[next] = fluid[next];
+                    translucentFluidC[next] = translucentFluid[next];
                     bufferMutex.unlock();
                 }
             }

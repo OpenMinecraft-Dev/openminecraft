@@ -15,6 +15,33 @@ namespace openminecraft::renderer::common::wrap::voxel
 // Compute a 6x6 face visibility matrix from the 16x16x16 opaque occupancy grid (bit63 = known)
 auto computeSectionVisibility(const std::array<uint8_t, 4096> &blocking) -> uint64_t;
 
+struct OMVoxelNeighborCache
+{
+    std::array<uint32_t, 18 * 18 * 18> data{};
+
+    auto at(int x, int y, int z) const -> uint32_t
+    {
+        return data[static_cast<size_t>((y + 1) * 18 * 18 + (x + 1) * 18 + (z + 1))];
+    }
+    auto mutableAt(int x, int y, int z) -> uint32_t &
+    {
+        return data[static_cast<size_t>((y + 1) * 18 * 18 + (x + 1) * 18 + (z + 1))];
+    }
+};
+
+void setActiveNeighborCache(OMVoxelNeighborCache *cache);
+
+struct OMVoxelCompileOutput
+{
+    std::vector<OMVoxel> cutout;
+    std::vector<OMVoxelComplex> cutoutComplex;
+    std::vector<OMVoxelFluid> fluid;
+    std::vector<OMVoxel> translucent;
+    std::vector<OMVoxelComplex> translucentComplex;
+    std::vector<OMVoxelFluid> translucentFluid;
+    std::array<uint8_t, 4096> blocking{};
+};
+
 class OMVoxelCompiler
 {
   public:
@@ -33,9 +60,7 @@ class OMVoxelCompiler
     auto checkFluidState(const world::OMChunk<16> &, std::function<uint32_t(glm::ivec3, int64_t, int64_t, int64_t)>,
                          glm::ivec3, uint32_t id) -> std::tuple<std::array<uint8_t, 4>, std::vector<OMVoxelFacing>>;
     auto compile(const world::OMChunk<16> &, std::function<uint32_t(glm::ivec3, int64_t, int64_t, int64_t)>,
-                 int chunkid, std::function<void(OMVoxel)>, std::function<void(OMVoxelComplex)>,
-                 std::function<void(OMVoxelFluid)>, std::function<void(OMVoxel)>, std::function<void(OMVoxelComplex)>,
-                 std::function<void(OMVoxelFluid)>) -> void;
+                 int chunkid, OMVoxelCompileOutput &) -> void;
 
     // Visibility-only scan (no mesh generation): fill visibility data for all chunks used by occlusion-culling BFS
     auto computeVisibility(const world::OMChunk<16> &, std::function<uint32_t(glm::ivec3, int64_t, int64_t, int64_t)>)

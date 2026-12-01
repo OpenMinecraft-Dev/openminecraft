@@ -2,10 +2,25 @@
 
 namespace openminecraft::renderer::common::wrap::voxel
 {
+namespace
+{
+thread_local OMVoxelNeighborCache *activeNeighborCache = nullptr;
+}
+
+void setActiveNeighborCache(OMVoxelNeighborCache *cache)
+{
+    activeNeighborCache = cache;
+}
+
 auto OMVoxelCompiler::queryBlockState(const world::OMChunk<16> &chunk,
                                       std::function<uint32_t(glm::ivec3, int64_t, int64_t, int64_t)> externalAccessor,
                                       int x, int y, int z) -> uint32_t
 {
+    if (activeNeighborCache != nullptr && x >= -1 && y >= -1 && z >= -1 && x <= 16 && y <= 16 && z <= 16)
+    {
+        return activeNeighborCache->at(x, y, z);
+    }
+
     if (x < 0 || y < 0 || z < 0 || x > 15 || y > 15 || z > 15)
     {
         return externalAccessor(glm::ivec3(x, y, z), chunk.chunkx, chunk.chunky, chunk.chunkz);

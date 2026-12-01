@@ -202,112 +202,238 @@ auto OMVoxelCompiler::computeVisibility(const world::OMChunk<16> &chunk,
     return computeSectionVisibility(blocking);
 }
 
+namespace
+{
+struct CompilerPartCache
+{
+    std::array<bool, 8> enabled{};
+    std::array<OMVoxelFacing, 8> cull{};
+    std::array<int, 8> tex{};
+    std::array<bool, 8> secondary{};
+    std::array<glm::vec4, 8> uv{};
+    std::array<int, 8> rotation{};
+    std::array<int, 8> tint{};
+    OMVoxelAABB aabb{};
+    glm::vec3 rotationCenter{};
+    bool shade = false;
+    bool complex = false;
+    bool ambientOcclusion = false;
+    int rotationAxis = 0;
+    float rotationAngleF = 0.0f;
+    glm::vec3 rotationAngleExt{};
+};
+
+struct CompilerModelCache
+{
+    bool initialized = false;
+    bool fluid = false;
+    bool translucent = false;
+    bool waterlogged = false;
+    bool fluidFalling = false;
+    int fluidLevel = 0;
+    int fluidTex = 0;
+    int fluidTexSec = 0;
+    std::vector<CompilerPartCache> parts;
+};
+
+auto cachedModel(OMVoxelHandler *handler, int modelId) -> CompilerModelCache &
+{
+    thread_local std::unordered_map<int, CompilerModelCache> cache;
+    auto &entry = cache[modelId];
+    if (entry.initialized)
+    {
+        return entry;
+    }
+
+    entry.initialized = true;
+    entry.fluid = handler->queryFluid(modelId);
+    entry.translucent = handler->queryTranslucent(modelId);
+    entry.waterlogged = handler->queryWaterlogged(modelId);
+    entry.fluidFalling = handler->queryFluidFalling(modelId);
+    entry.fluidLevel = handler->queryFluidLevel(modelId) & 0b111;
+    entry.fluidTex = handler->queryFluidTex(modelId);
+    entry.fluidTexSec = handler->queryFluidTexSec(modelId);
+
+    const int partCount = handler->queryNumParts(modelId);
+    entry.parts.reserve(static_cast<size_t>(std::max(0, partCount)));
+    static constexpr std::array<OMVoxelFacing, 6> faces = {NegX, NegY, NegZ, PosX, PosY, PosZ};
+    for (int i = 0; i < partCount; ++i)
+    {
+        CompilerPartCache part;
+        part.shade = handler->queryPartShade(modelId, i);
+        part.complex = handler->queryPartComplex(modelId, i);
+        part.ambientOcclusion = handler->queryPartAmbientOcclusion(modelId, i);
+        part.rotationAxis = handler->queryPartRotationAxis(modelId, i);
+        part.rotationCenter = handler->queryPartRotationCenter(modelId, i);
+        part.rotationAngleF = handler->queryPartRotationAngleF(modelId, i);
+        part.rotationAngleExt = handler->queryPartRotationAngleExt(modelId, i);
+        part.aabb = handler->queryPartAABB(modelId, i);
+        for (auto f : faces)
+        {
+            const int fi = static_cast<int>(f);
+            part.enabled[fi] = handler->queryPartFaceEnabled(modelId, i, f);
+            part.cull[fi] = handler->queryPartFaceCull(modelId, i, f);
+            part.tex[fi] = handler->queryPartFaceTex(modelId, i, f);
+            part.secondary[fi] = handler->queryPartFaceSecondaryTexture(modelId, i, f);
+            part.uv[fi] = handler->queryPartFaceUV(modelId, i, f);
+            part.rotation[fi] = handler->queryPartFaceRotation(modelId, i, f);
+            part.tint[fi] = handler->queryPartFaceTint(modelId, i, f);
+        }
+        entry.parts.push_back(part);
+    }
+    return entry;
+}
+} // namespace
+
 auto OMVoxelCompiler::compile(const world::OMChunk<16> &chunk,
                               std::function<uint32_t(glm::ivec3, int64_t, int64_t, int64_t)> externalAccessor,
-                              int chunkid, std::function<void(OMVoxel)> committer,
-                              std::function<void(OMVoxelComplex)> committerComplex,
-                              std::function<void(OMVoxelFluid)> committerFluid,
-                              std::function<void(OMVoxel)> committerTranslucent,
-                              std::function<void(OMVoxelComplex)> committerTranslucentComplex,
-                              std::function<void(OMVoxelFluid)> committerTranslucentFluid) -> void
+                              int chunkid, OMVoxelCompileOutput &out) -> void
 {
     const uint32_t air = airId.load(std::memory_order_relaxed);
-    for (const auto &v : chunk)
+
+    OMVoxelNeighborCache neighborCache;
+    for (int y = -1; y <= 16; ++y)
     {
-        // Air has no geometry. Iterating all 4096 cells and resolving the air model
-        // through the block-state -> model map is a significant part of chunk build
-        // time, especially for the mostly-empty sections loaded around the player.
-        if (v.second == air)
+        for (int x = -1; x <= 16; ++x)
         {
-            continue;
-        }
-
-        auto modelid =
-            modelFetcher(v.second, chunk.chunkx, chunk.chunky, chunk.chunkz, v.first.x, v.first.y, v.first.z);
-        auto trans = handler->queryTranslucent(modelid);
-
-        if (handler->queryFluid(modelid))
-        {
-            const auto isFalling = handler->queryFluidFalling(modelid);
-            const auto fluidLevel = (handler->queryFluidLevel(modelid) & 0b111);
-
-            auto useSec = fluidLevel != 0 || isFalling;
-
-            const glm::u8vec3 fluidTint =
-                paletteProvider ? paletteProvider->fluidColor(chunk, v.first.x, v.first.y, v.first.z, v.second)
-                                : glm::u8vec3{255, 255, 255};
-
-            auto state = checkFluidState(chunk, externalAccessor, v.first, modelid);
-            auto heights = std::get<0>(state);
-            for (auto f : std::get<1>(state))
+            for (int z = -1; z <= 16; ++z)
             {
-                auto vox = packVoxelFluid(v.first.x, v.first.y, v.first.z, f,
-                                          useSec ? handler->queryFluidTexSec(modelid) : handler->queryFluidTex(modelid),
-                                          chunkid, 15, 15, 15, 15, 0, 0, 0, 0, heights[0], heights[1], heights[2],
-                                          heights[3], useSec, fluidTint.r, fluidTint.g, fluidTint.b);
-                (trans || handler->queryWaterlogged(modelid) ? committerTranslucentFluid : committerFluid)(
-                    OMVoxelFluid{vox[0], vox[1], vox[2], vox[3], vox[4]});
+                neighborCache.mutableAt(x, y, z) =
+                    (x >= 0 && y >= 0 && z >= 0 && x < 16 && y < 16 && z < 16)
+                        ? chunk.fetch(x, y, z)
+                        : externalAccessor(glm::ivec3(x, y, z), chunk.chunkx, chunk.chunky, chunk.chunkz);
             }
         }
+    }
+    setActiveNeighborCache(&neighborCache);
 
-        if (handler->queryNumParts(modelid) == 0)
-        {
-            continue;
-        }
+    static constexpr std::array<OMVoxelFacing, 6> faces = {NegX, NegY, NegZ, PosX, PosY, PosZ};
 
-        for (int i = 0; i < handler->queryNumParts(modelid); ++i)
+    // Fast flat iteration: no per-cell division/modulo and no iterator pair copies.
+    for (int y = 0; y < 16; ++y)
+    {
+        for (int z = 0; z < 16; ++z)
         {
-            for (auto f : {NegX, NegY, NegZ, PosX, PosY, PosZ})
+            for (int x = 0; x < 16; ++x)
             {
-                const auto cullFace = handler->queryPartFaceCull(modelid, i, f);
-                if (handler->queryPartFaceEnabled(modelid, i, f) &&
-                    !checkVoxelOcculusion(chunk, externalAccessor, v.first, f, cullFace, v.second, i) &&
-                    !checkSkipRendering(chunk, externalAccessor, v.first, cullFace, v.second))
+                const uint32_t state = chunk.fetch(x, y, z);
+                if (state == air)
                 {
-                    auto [ao1, ao2, ao3, ao4] =
-                        handler->queryPartAmbientOcclusion(modelid, i) && handler->queryPartShade(modelid, i)
-                            ? computeAO(chunk, externalAccessor, v.first.x, v.first.y, v.first.z, f, modelid, i)
-                            : std::make_tuple<uint8_t, uint8_t, uint8_t, uint8_t>(0, 0, 0, 0);
-                    auto aabb = handler->queryPartAABB(modelid, i);
-                    auto uv = handler->queryPartFaceUV(modelid, i, f);
-                    auto raxis = handler->queryPartRotationCenter(modelid, i);
+                    continue;
+                }
 
-                    const int tintIndex = handler->queryPartFaceTint(modelid, i, f);
-                    const glm::u8vec3 tint =
-                        (tintIndex >= 0 && paletteProvider)
-                            ? paletteProvider->color(chunk, v.first.x, v.first.y, v.first.z, v.second, tintIndex)
-                            : glm::u8vec3{255, 255, 255};
+                const auto modelid = modelFetcher(state, chunk.chunkx, chunk.chunky, chunk.chunkz, x, y, z);
+                auto &model = cachedModel(handler, static_cast<int>(modelid));
 
-                    if (handler->queryPartComplex(modelid, i))
+                if (model.fluid)
+                {
+                    const bool useSec = model.fluidLevel != 0 || model.fluidFalling;
+                    const glm::u8vec3 fluidTint =
+                        paletteProvider ? paletteProvider->fluidColor(chunk, x, y, z, state)
+                                        : glm::u8vec3{255, 255, 255};
+
+                    auto fluidState = checkFluidState(chunk, externalAccessor, glm::ivec3(x, y, z), modelid);
+                    auto heights = std::get<0>(fluidState);
+                    for (auto f : std::get<1>(fluidState))
                     {
-                        float rotationAngle = handler->queryPartRotationAngleF(modelid, i);
-                        bool texSec = handler->queryPartFaceSecondaryTexture(modelid, i, f);
-                        auto vox = packVoxelComplex(
-                            v.first.x, v.first.y, v.first.z, f, texSec, handler->queryPartFaceTex(modelid, i, f),
-                            chunkid, handler->queryPartFaceRotation(modelid, i, f), 15, 15, 15, 15, 0, 0, 0, 0, ao1,
-                            ao2, ao3, ao4, handler->queryPartShade(modelid, i), aabb.offset, {uv.x, uv.y}, {uv.z, uv.w},
-                            handler->queryPartRotationAxis(modelid, i), rotationAngle, raxis, aabb.size,
-                            handler->queryPartRotationAngleExt(modelid, i), tint.r, tint.g, tint.b);
-                        (trans ? committerTranslucentComplex : committerComplex)(
-                            OMVoxelComplex{std::get<0>(vox), std::get<1>(vox), std::get<2>(vox), std::get<3>(vox),
-                                           std::get<4>(vox), std::get<5>(vox), std::get<6>(vox), std::get<7>(vox),
-                                           std::get<8>(vox), std::get<9>(vox), std::get<10>(vox), std::get<11>(vox)});
-                        continue;
+                        auto vox = packVoxelFluid(
+                            x, y, z, f, useSec ? model.fluidTexSec : model.fluidTex, chunkid, 15, 15, 15, 15, 0, 0,
+                            0, 0, heights[0], heights[1], heights[2], heights[3], useSec, fluidTint.r, fluidTint.g,
+                            fluidTint.b);
+                        if (model.translucent || model.waterlogged)
+                        {
+                            out.translucentFluid.push_back(OMVoxelFluid{vox[0], vox[1], vox[2], vox[3], vox[4]});
+                        }
+                        else
+                        {
+                            out.fluid.push_back(OMVoxelFluid{vox[0], vox[1], vox[2], vox[3], vox[4]});
+                        }
                     }
+                }
 
-                    auto vox =
-                        packVoxel(v.first.x, v.first.y, v.first.z, f, std::abs(aabb.offset.x), std::abs(aabb.offset.y),
-                                  std::abs(aabb.offset.z), handler->queryPartFaceTex(modelid, i, f), chunkid,
-                                  handler->queryPartFaceRotation(modelid, i, f), 15, 15, 15, 15, 0, 0, 0, 0,
-                                  aabb.size.x, aabb.size.y, aabb.size.z, ao1, ao2, ao3, ao4, uv.x, uv.y, uv.z, uv.w,
-                                  handler->queryPartRotationAxis(modelid, i), std::abs(raxis.x), std::abs(raxis.y),
-                                  std::abs(raxis.z), raxis.x < 0, raxis.y < 0, raxis.z < 0,
-                                  handler->queryPartRotationAngle(modelid, i), handler->queryPartShade(modelid, i),
-                                  tint.r, tint.g, tint.b);
-                    (trans ? committerTranslucent : committer)(OMVoxel{vox[0], vox[1], vox[2], vox[3], vox[4], vox[5]});
+                for (int i = 0; i < static_cast<int>(model.parts.size()); ++i)
+                {
+                    const auto &part = model.parts[i];
+                    for (auto f : faces)
+                    {
+                        const int fi = static_cast<int>(f);
+                        if (!part.enabled[fi])
+                        {
+                            continue;
+                        }
+
+                        if (checkVoxelOcculusion(chunk, externalAccessor, glm::ivec3(x, y, z), f, part.cull[fi], state,
+                                                 i))
+                        {
+                            continue;
+                        }
+                        if (checkSkipRendering(chunk, externalAccessor, glm::ivec3(x, y, z), part.cull[fi], state))
+                        {
+                            continue;
+                        }
+
+                        auto [ao1, ao2, ao3, ao4] =
+                            part.ambientOcclusion && part.shade
+                                ? computeAO(chunk, externalAccessor, x, y, z, f, modelid, i)
+                                : std::make_tuple<uint8_t, uint8_t, uint8_t, uint8_t>(0, 0, 0, 0);
+
+                        const auto &aabb = part.aabb;
+                        const auto &uv = part.uv[fi];
+                        const auto &raxis = part.rotationCenter;
+                        const int tintIndex = part.tint[fi];
+                        const glm::u8vec3 tint =
+                            (tintIndex >= 0 && paletteProvider)
+                                ? paletteProvider->color(chunk, x, y, z, state, tintIndex)
+                                : glm::u8vec3{255, 255, 255};
+
+                        if (part.complex)
+                        {
+                            auto vox = packVoxelComplex(
+                                x, y, z, f, part.secondary[fi], part.tex[fi], chunkid, part.rotation[fi], 15, 15, 15,
+                                15, 0, 0, 0, 0, ao1, ao2, ao3, ao4, part.shade, aabb.offset, {uv.x, uv.y},
+                                {uv.z, uv.w}, part.rotationAxis, part.rotationAngleF, raxis, aabb.size,
+                                part.rotationAngleExt, tint.r, tint.g, tint.b);
+                            if (model.translucent)
+                            {
+                                out.translucentComplex.push_back(OMVoxelComplex{
+                                    std::get<0>(vox), std::get<1>(vox), std::get<2>(vox), std::get<3>(vox),
+                                    std::get<4>(vox), std::get<5>(vox), std::get<6>(vox), std::get<7>(vox),
+                                    std::get<8>(vox), std::get<9>(vox), std::get<10>(vox), std::get<11>(vox)});
+                            }
+                            else
+                            {
+                                out.cutoutComplex.push_back(OMVoxelComplex{
+                                    std::get<0>(vox), std::get<1>(vox), std::get<2>(vox), std::get<3>(vox),
+                                    std::get<4>(vox), std::get<5>(vox), std::get<6>(vox), std::get<7>(vox),
+                                    std::get<8>(vox), std::get<9>(vox), std::get<10>(vox), std::get<11>(vox)});
+                            }
+                            continue;
+                        }
+
+                        auto vox = packVoxel(
+                            x, y, z, f, std::abs(aabb.offset.x), std::abs(aabb.offset.y), std::abs(aabb.offset.z),
+                            part.tex[fi], chunkid, part.rotation[fi], 15, 15, 15, 15, 0, 0, 0, 0, aabb.size.x,
+                            aabb.size.y, aabb.size.z, ao1, ao2, ao3, ao4, uv.x, uv.y, uv.z, uv.w, part.rotationAxis,
+                            std::abs(raxis.x), std::abs(raxis.y), std::abs(raxis.z), raxis.x < 0, raxis.y < 0,
+                            raxis.z < 0, handler->queryPartRotationAngle(modelid, i), part.shade, tint.r, tint.g,
+                            tint.b);
+
+                        if (model.translucent)
+                        {
+                            out.translucent.push_back(OMVoxel{vox[0], vox[1], vox[2], vox[3], vox[4], vox[5]});
+                        }
+                        else
+                        {
+                            out.cutout.push_back(OMVoxel{vox[0], vox[1], vox[2], vox[3], vox[4], vox[5]});
+                            out.blocking[y * 256 + z * 16 + x] = 1;
+                        }
+                    }
                 }
             }
         }
     }
+
+    setActiveNeighborCache(nullptr);
 }
+
 } // namespace openminecraft::renderer::common::wrap::voxel
