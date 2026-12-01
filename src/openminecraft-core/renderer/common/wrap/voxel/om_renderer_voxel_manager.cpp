@@ -2,6 +2,7 @@
 #include "glm/ext/vector_float3.hpp"
 #include "glm/fwd.hpp"
 #include "glm/geometric.hpp"
+#include "openminecraft/renderer/common/om_renderer_object_ref.hpp"
 #include "openminecraft/renderer/common/om_renderer_texture.hpp"
 #include "openminecraft/renderer/common/wrap/om_renderer_segbuf.hpp"
 #include "openminecraft/renderer/common/wrap/om_renderer_segbuf.hpp"
@@ -16,6 +17,7 @@
 #include "openminecraft/renderer/common/om_renderer_pipeline.hpp"
 #include "openminecraft/renderer/common/om_renderer_rendertarget.hpp"
 #include "openminecraft/renderer/common/om_renderer_task.hpp"
+#include "openminecraft/renderer/common/wrap/voxel/om_renderer_voxel_objects.hpp"
 #include "openminecraft/renderer/om_renderer_layer.hpp"
 #include "openminecraft/world/om_world_chunk.hpp"
 #include "openminecraft/world/om_world_chunkmanager.hpp"
@@ -405,6 +407,25 @@ OMVoxelManager::OMVoxelManager(
                           ->depthOp(Greater)
                           ->buildN();
 
+    lowerSkyDiscPipeline = renderer->createPipeline()
+                               ->input(UniformBuffer)
+                               ->inputName("Camera")
+                               ->input(UniformBuffer)
+                               ->inputName("SkyDiscData")
+                               ->output(cutoutTargetMS->target())
+                               ->samples(samples)
+                               ->primitiveType(TriangleFan)
+                               ->shader(renderer->shaderManager.preprocess("core/voxel/skydisc.frag.glsl", Fragment,
+                                                                           GLSLSource, simpleFormat))
+                               ->shader(renderer->shaderManager.preprocess("core/voxel/skydisc.vert.glsl", Vertex,
+                                                                           GLSLSource, simpleFormat))
+                               ->format(simpleFormat)
+                               ->blendFunc({SrcAlpha, OneMinusSrcAlpha, SrcAlpha, OneMinusSrcAlpha})
+                               ->blend(true)
+                               ->depth(false, true)
+                               ->depthOp(Greater)
+                               ->buildN();
+
     sunPipeline =
         renderer->createPipeline()
             ->input(UniformBuffer)
@@ -589,6 +610,8 @@ OMVoxelManager::OMVoxelManager(
     renderer->registerBuffer(debugOffsetBuffer.getTag(), VertexData, 12 * 2 * 3 * sizeof(float));
     skydisc = OMRendererBufferRef(renderer, "voxel.skydisc");
     renderer->registerBuffer(skydisc.getTag(), Uniform, sizeof(OMVoxelSkyDisc));
+    lowSkydisc = OMRendererBufferRef(renderer, "voxel.skydisc.lower");
+    renderer->registerBuffer(lowSkydisc.getTag(), Uniform, sizeof(OMVoxelSkyDisc));
     fogdata = OMRendererBufferRef(renderer, "voxel.fog");
     renderer->registerBuffer(fogdata.getTag(), Uniform, sizeof(float) * 5);
     cloudFogdata = OMRendererBufferRef(renderer, "voxel.cloud.fog");
@@ -686,6 +709,7 @@ OMVoxelManager::OMVoxelManager(
     resources(translucentFluidPipeline)->bindInput(5, lightmap->colorTexture());
 
     resources(skyDiscPipeline)->bindInput(1, skydisc);
+    resources(lowerSkyDiscPipeline)->bindInput(1, lowSkydisc);
     resources(lightmapPipeline)->bindInput(0, lightmapData);
     resources(skyPipeline)->bindInput(0, skydisc);
     resources(sunrisePipeline)->bindInput(1, sunrise);
@@ -744,6 +768,7 @@ OMVoxelManager::~OMVoxelManager()
     delete translucentTarget;
     delete cloudTarget;
     delete skyDiscPipeline;
+    delete lowerSkyDiscPipeline;
     delete sunrisePipeline;
     delete sunPipeline;
     delete moonPipeline;
@@ -962,6 +987,11 @@ auto OMVoxelManager::updateColor() -> void
         OMVoxelSkyDisc disc = {srgbToLinear(colorManager->getSkyDiscColor()), colorManager->getSkyDiskRange(),
                                srgbToLinear(colorManager->getFogColor()), colorManager->getSkyDiskHeight()};
         skydisc->updateData(&disc);
+
+        OMVoxelSkyDisc disc2 = {srgbToLinear(colorManager->getFogColor()), colorManager->getSkyDiskRange(),
+                                srgbToLinear(colorManager->getFogColor()), -colorManager->getSkyDiskHeight()};
+        lowSkydisc->updateData(&disc2);
+
         OMVoxelSunrise ris = {srgbToLinear(colorManager->getSunriseColor()), colorManager->getSunAngle()};
         sunrise->updateData(&ris);
         auto fg = srgbToLinear(fluidFogActive ? fluidFogColor : skyFogColor);
@@ -1861,6 +1891,9 @@ auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveT
             ->pipeline(moonPipeline)
             ->resourceSet(resources(moonPipeline))
             ->drawN(6)
+            ->pipeline(lowerSkyDiscPipeline)
+            ->resourceSet(resources(lowerSkyDiscPipeline))
+            ->drawN(10)
             ->pipeline(sunrisePipeline)
             ->resourceSet(resources(sunrisePipeline))
             ->drawN(18)
@@ -1961,6 +1994,7 @@ void OMVoxelManager::bindCameraBuffer(OMRendererBuffer *cameraBuffer)
     resources(translucentComplexPipeline)->bindInput(0, cameraBuffer);
     resources(translucentFluidPipeline)->bindInput(0, cameraBuffer);
     resources(skyDiscPipeline)->bindInput(0, cameraBuffer);
+    resources(lowerSkyDiscPipeline)->bindInput(0, cameraBuffer);
     resources(sunrisePipeline)->bindInput(0, cameraBuffer);
     resources(sunPipeline)->bindInput(0, cameraBuffer);
     resources(moonPipeline)->bindInput(0, cameraBuffer);
