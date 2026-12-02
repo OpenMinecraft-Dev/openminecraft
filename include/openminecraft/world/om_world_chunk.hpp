@@ -41,7 +41,7 @@ template <int Cs> class OMChunk
     OMChunk(OMChunk &&other) noexcept
         : chunkx(other.chunkx), chunky(other.chunky), chunkz(other.chunkz), visible(other.visible.load()),
           blocks(std::move(other.blocks)), nonAirCount(other.nonAirCount.load()), airId(other.airId),
-          dirty(other.dirty.load())
+          dirty(other.dirty.load()), dirtyVersion(other.dirtyVersion.load())
     {
     }
 
@@ -103,9 +103,12 @@ template <int Cs> class OMChunk
         return blocks[y * Cs * Cs + x * Cs + z];
     }
 
-    void solveDirty()
+    void solveDirty(uint64_t stamp)
     {
-        dirty.store(false);
+        if (dirtyVersion.load(std::memory_order_relaxed) == stamp)
+        {
+            dirty.store(false, std::memory_order_relaxed);
+        }
     }
 
     auto isDirty() const -> bool
@@ -115,7 +118,15 @@ template <int Cs> class OMChunk
 
     void markDirty()
     {
-        dirty.store(true);
+        dirtyVersion.fetch_add(1, std::memory_order_relaxed);
+        dirty.store(true, std::memory_order_relaxed);
+    }
+
+    // Generation counter: a mesh request captures it, and only clears dirty if
+    // no neighbour load/unload marked this chunk dirty in the meantime.
+    auto dirtyStamp() const -> uint64_t
+    {
+        return dirtyVersion.load(std::memory_order_relaxed);
     }
 
     class const_iterator
@@ -196,6 +207,7 @@ template <int Cs> class OMChunk
   private:
     std::array<uint32_t, Cs * Cs * Cs> blocks = {};
     std::atomic<bool> dirty{true};
+    std::atomic<uint64_t> dirtyVersion{0};
 };
 } // namespace openminecraft::world
 

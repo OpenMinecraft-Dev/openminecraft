@@ -6,6 +6,7 @@
 #include "openminecraft/vfs/om_vfs_base.hpp"
 #include <memory>
 #include <unordered_map>
+#include <string>
 
 namespace openminecraft::shell::data::block
 {
@@ -13,9 +14,11 @@ OMWorldRegistry<OMIdentifier, std::shared_ptr<OMBlock>> &blockRegistry =
     *new OMWorldRegistry<OMIdentifier, std::shared_ptr<OMBlock>>();
 
 static std::unordered_map<OMIdentifier, std::unordered_map<std::string, std::vector<std::string>>> blkData;
+static std::unordered_map<std::string, bool> registeredBlockNames;
 
 static void registerBlock(OMIdentifier ident, std::shared_ptr<OMBlock> blk)
 {
+    registeredBlockNames[ident.path] = true;
     for (const auto &p : blkData[ident])
     {
         blk->prop(p.first, p.second);
@@ -147,9 +150,37 @@ void registerBlocks()
     registerBlock(OMIdentifier("minecraft:spruce_leaves"),
                   std::make_shared<OMBlock>()->isSolid(false)->setSolidRender(false)->setColorSource(BiomeFoliage));
     registerBlock(OMIdentifier("minecraft:spruce_log"), std::make_shared<OMBlock>()->isSolid(true));
+    registerBlock(OMIdentifier("minecraft:oak_log"), std::make_shared<OMBlock>()->isSolid(true));
+    registerBlock(OMIdentifier("minecraft:oak_leaves"),
+                  std::make_shared<OMBlock>()->isSolid(false)->setSolidRender(false)->setColorSource(BiomeFoliage));
     registerBlock(OMIdentifier("minecraft:sweet_berry_bush"), std::make_shared<OMBlock>()->isSolid(false));
     registerBlock(OMIdentifier("minecraft:tuff"), std::make_shared<OMBlock>()->isSolid(true));
     registerBlock(OMIdentifier("minecraft:vine"),
                   std::make_shared<OMBlock>()->isSolid(false)->setColorSource(BiomeFoliage));
+
+    registerBlock(OMIdentifier("minecraft:snow_block"), std::make_shared<OMBlock>()->isSolid(true));
+    registerBlock(OMIdentifier("minecraft:packed_ice"), std::make_shared<OMBlock>()->isSolid(true));
+    registerBlock(OMIdentifier("minecraft:blue_ice"),
+                  std::make_shared<OMTransparentBlock>()->isSolid(false)->isTranslucent(true));
+    registerBlock(OMIdentifier("minecraft:rooted_dirt"), std::make_shared<OMBlock>()->isSolid(true));
+    registerBlock(OMIdentifier("minecraft:dirt_path"), std::make_shared<OMBlock>()->isSolid(true));
+    registerBlock(OMIdentifier("minecraft:oak_planks"), std::make_shared<OMBlock>()->isSolid(true));
+    registerBlock(OMIdentifier("minecraft:dark_oak_planks"), std::make_shared<OMBlock>()->isSolid(true));
+    registerBlock(OMIdentifier("minecraft:birch_planks"), std::make_shared<OMBlock>()->isSolid(true));
+    registerBlock(OMIdentifier("minecraft:jungle_planks"), std::make_shared<OMBlock>()->isSolid(true));
+    registerBlock(OMIdentifier("minecraft:dark_oak_log"), std::make_shared<OMBlock>()->isSolid(true));
+    registerBlock(OMIdentifier("minecraft:azalea_leaves"),
+                  std::make_shared<OMBlock>()->isSolid(false)->setSolidRender(false)->setColorSource(BiomeFoliage));
+    registerBlock(OMIdentifier("minecraft:flowering_azalea_leaves"),
+                  std::make_shared<OMBlock>()->isSolid(false)->setSolidRender(false)->setColorSource(BiomeFoliage));
+    registerBlock(OMIdentifier("minecraft:powder_snow"), std::make_shared<OMBlock>()->isSolid(false));
+    registerBlock(OMIdentifier("minecraft:cobweb"), std::make_shared<OMBlock>()->isSolid(false));
+    registerBlock(OMIdentifier("minecraft:oak_fence"), std::make_shared<OMBlock>()->isSolid(false));
+    registerBlock(OMIdentifier("minecraft:oak_stairs"), std::make_shared<OMBlock>()->isSolid(false));
+    registerBlock(OMIdentifier("minecraft:netherrack"), std::make_shared<OMBlock>()->isSolid(true));
+    registerBlock(OMIdentifier("minecraft:tuff_bricks"), std::make_shared<OMBlock>()->isSolid(true));
+    registerBlock(OMIdentifier("minecraft:polished_tuff"), std::make_shared<OMBlock>()->isSolid(true));
+    registerBlock(OMIdentifier("minecraft:chiseled_tuff"), std::make_shared<OMBlock>()->isSolid(true));
+    registerBlock(OMIdentifier("minecraft:chiseled_tuff_bricks"), std::make_shared<OMBlock>()->isSolid(true));
 }
 } // namespace openminecraft::shell::data::block

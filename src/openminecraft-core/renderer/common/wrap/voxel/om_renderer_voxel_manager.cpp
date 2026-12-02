@@ -1616,6 +1616,7 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
                         hidingFlag[i] = 0;
                     }
                     setOffset(i, glm::vec4(chunkOffset, 1.0f));
+                    const uint64_t dirtyStamp = chk.dirtyStamp();
 
                     if (!chk.visible)
                     {
@@ -1632,7 +1633,7 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
                         compilerPool->compile(i, false, compileDistanceSq);
                     }
 
-                    chk.solveDirty();
+                    chk.solveDirty(dirtyStamp);
                     chk.visible = true;
                     if (static_cast<size_t>(i) < layerHasData.size())
                     {

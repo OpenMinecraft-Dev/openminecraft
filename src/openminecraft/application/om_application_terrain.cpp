@@ -237,13 +237,14 @@ static void preloadChunks(world::OMChunkManager<16> &manager, std::function<void
         return;
     }
 
+    const uint32_t airId = data::block::blockStateRegistry.id(data::block::makeBlockState("minecraft:air[]"));
     std::vector<uint32_t> lut;
 
     for (auto &p : tempToName)
     {
         if (static_cast<int>(lut.size()) <= p.first)
         {
-            lut.resize(p.first + 1, 0);
+            lut.resize(p.first + 1, airId);
         }
 
         try
@@ -252,11 +253,11 @@ static void preloadChunks(world::OMChunkManager<16> &manager, std::function<void
         }
         catch (std::exception &)
         {
-            lut[p.first] = data::block::blockStateRegistry.id(data::block::makeBlockState("minecraft:stone[]"));
+            // An unregistered block must not fall back to stone (id 0); replace it
+            // with air so a missing model never appears as a solid stone block.
+            lut[p.first] = airId;
         }
     }
-
-    const uint32_t airId = data::block::blockStateRegistry.id(data::block::makeBlockState("minecraft:air[]"));
 
     std::error_code ec;
     int loadedChunks = 0;
