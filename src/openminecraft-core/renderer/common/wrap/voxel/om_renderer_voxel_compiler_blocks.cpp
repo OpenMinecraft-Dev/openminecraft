@@ -31,11 +31,12 @@ auto OMVoxelCompiler::queryBlockState(const world::OMChunk<16> &chunk,
 
 auto OMVoxelCompiler::computeAO(const world::OMChunk<16> &chunk,
                                 std::function<uint32_t(glm::ivec3, int64_t, int64_t, int64_t)> externalAccessor, int x,
-                                int y, int z, OMVoxelFacing facing, int modelId, int pid)
+                                int y, int z, OMVoxelFacing facing, int modelId, int pid,
+                                const OMVoxelAABB *currentBox)
     -> std::tuple<uint8_t, uint8_t, uint8_t, uint8_t>
 {
     uint8_t ao1 = 0, ao2 = 0, ao3 = 0, ao4 = 0;
-    auto currentAabb = handler->queryPartAABB(modelId, pid);
+    const auto currentAabb = currentBox != nullptr ? *currentBox : handler->queryPartAABB(modelId, pid);
     auto countNeighborsPoint = [&](int dx, int dy, int dz, glm::ivec3 pos) -> int {
         auto tgbs = queryBlockState(chunk, externalAccessor, x + dx, y + dy, z + dz);
         if (tgbs == airId.load())
@@ -47,8 +48,15 @@ auto OMVoxelCompiler::computeAO(const world::OMChunk<16> &chunk,
             glm::mix(currentAabb.offset, currentAabb.offset + currentAabb.size, glm::vec3(pos.x, pos.y, pos.z)) -
             (glm::vec3(dx, dy, dz) * 16.0f);
 
-        auto occ = handler->queryOcclusionShape(modelFetcher(tgbs, chunk.chunkx, chunk.chunky, chunk.chunkz, x, y, z));
-        if (occ.contains(currentPos))
+        const int neighbourModel =
+            modelFetcher(tgbs, chunk.chunkx, chunk.chunky, chunk.chunkz, x, y, z);
+        thread_local std::unordered_map<int, OMVoxelShape> shapeCache;
+        auto shapeIt = shapeCache.find(neighbourModel);
+        if (shapeIt == shapeCache.end())
+        {
+            shapeIt = shapeCache.emplace(neighbourModel, handler->queryOcclusionShape(neighbourModel)).first;
+        }
+        if (shapeIt->second.contains(currentPos))
         {
             return 1;
         }
@@ -309,20 +317,25 @@ auto rectCovers(const std::vector<FaceRect> &rects, const FaceRect &target) -> b
 
 auto OMVoxelCompiler::checkVoxelOcculusion(
     const world::OMChunk<16> &chunk, std::function<uint32_t(glm::ivec3, int64_t, int64_t, int64_t)> externalAccessor,
-    glm::ivec3 v, OMVoxelFacing face, OMVoxelFacing cullFace, uint32_t id, int pid) -> bool
+    glm::ivec3 v, OMVoxelFacing face, OMVoxelFacing cullFace, uint32_t id, int pid, int currentModelId,
+    const OMVoxelAABB *currentBox, int currentNumParts) -> bool
 {
     if (face == None || cullFace == None || pid < 0)
     {
         return false;
     }
 
-    const auto currentModel = modelFetcher(id, chunk.chunkx, chunk.chunky, chunk.chunkz, v.x, v.y, v.z);
-    if (handler->queryNumParts(currentModel) <= pid)
+    const int currentModel =
+        currentModelId >= 0
+            ? currentModelId
+            : modelFetcher(id, chunk.chunkx, chunk.chunky, chunk.chunkz, v.x, v.y, v.z);
+    const int numParts = currentNumParts >= 0 ? currentNumParts : handler->queryNumParts(currentModel);
+    if (numParts <= pid)
     {
         return false;
     }
 
-    const auto box = handler->queryPartAABB(currentModel, pid);
+    const auto box = currentBox != nullptr ? *currentBox : handler->queryPartAABB(currentModel, pid);
     const auto planeInfo = facePlane(box, face);
     const FaceRect faceRect{planeInfo.uMin, planeInfo.uMax, planeInfo.vMin, planeInfo.vMax};
     if (faceRect.uMax - faceRect.uMin <= faceEpsilon || faceRect.vMax - faceRect.vMin <= faceEpsilon)

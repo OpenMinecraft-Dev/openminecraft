@@ -51,12 +51,16 @@ class OMVoxelCompiler
     auto queryBlockState(const world::OMChunk<16> &, std::function<uint32_t(glm::ivec3, int64_t, int64_t, int64_t)>,
                          int x, int y, int z) -> uint32_t;
     auto computeAO(const world::OMChunk<16> &, std::function<uint32_t(glm::ivec3, int64_t, int64_t, int64_t)>, int x,
-                   int y, int z, OMVoxelFacing, int bsid, int pid) -> std::tuple<uint8_t, uint8_t, uint8_t, uint8_t>;
+                   int y, int z, OMVoxelFacing, int bsid, int pid,
+                   const OMVoxelAABB *currentBox = nullptr)
+        -> std::tuple<uint8_t, uint8_t, uint8_t, uint8_t>;
     auto checkSkipRendering(const world::OMChunk<16> &, std::function<uint32_t(glm::ivec3, int64_t, int64_t, int64_t)>,
                             glm::ivec3, OMVoxelFacing, uint32_t) -> bool;
     auto checkVoxelOcculusion(const world::OMChunk<16> &,
                               std::function<uint32_t(glm::ivec3, int64_t, int64_t, int64_t)>, glm::ivec3,
-                              OMVoxelFacing face, OMVoxelFacing cullFace, uint32_t id, int pid) -> bool;
+                              OMVoxelFacing face, OMVoxelFacing cullFace, uint32_t id, int pid,
+                              int currentModelId = -1, const OMVoxelAABB *currentBox = nullptr,
+                              int currentNumParts = -1) -> bool;
     auto checkFluidState(const world::OMChunk<16> &, std::function<uint32_t(glm::ivec3, int64_t, int64_t, int64_t)>,
                          glm::ivec3, uint32_t id) -> std::tuple<std::array<uint8_t, 4>, std::vector<OMVoxelFacing>>;
     auto compile(const world::OMChunk<16> &, std::function<uint32_t(glm::ivec3, int64_t, int64_t, int64_t)>,

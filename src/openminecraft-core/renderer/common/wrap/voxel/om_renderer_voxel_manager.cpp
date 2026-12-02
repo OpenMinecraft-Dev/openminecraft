@@ -1536,9 +1536,29 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
                         // Horizontal distance to the chunk column centre: a complete chunk is in range as a whole.
                         const float columnDx = chunkOffset.x + 8.0f;
                         const float columnDz = chunkOffset.z + 8.0f;
-                        compileDistanceSq = columnDx * columnDx + columnDz * columnDz;
+                        const float horizontalDistanceSq = columnDx * columnDx + columnDz * columnDz;
 
-                        beyondDistance = cullRadiusSq > 0.0f && compileDistanceSq > cullRadiusSq;
+                        // Compile priority uses the true 3D distance from the camera to the
+                        // section's AABB, not just its horizontal column distance. Sections
+                        // near the camera's Y (the surface, when standing on terrain) are
+                        // compiled before deep underground sections at the same X/Z.
+                        auto axisDistance = [](float min, float max) -> float {
+                            if (min > 0.0f)
+                            {
+                                return min;
+                            }
+                            if (max < 0.0f)
+                            {
+                                return -max;
+                            }
+                            return 0.0f;
+                        };
+                        const float dx = axisDistance(chunkOffset.x, chunkOffset.x + 16.0f);
+                        const float dy = axisDistance(chunkOffset.y, chunkOffset.y + 16.0f);
+                        const float dz = axisDistance(chunkOffset.z, chunkOffset.z + 16.0f);
+                        compileDistanceSq = dx * dx + dy * dy + dz * dz;
+
+                        beyondDistance = cullRadiusSq > 0.0f && horizontalDistanceSq > cullRadiusSq;
                         if (beyondDistance)
                         {
                             visible = false;
