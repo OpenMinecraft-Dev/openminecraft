@@ -35,11 +35,15 @@ class OMRendererBufferVk : public common::OMRendererBuffer
     void release() const;
     void ensureSecondary();
     void releaseSecondary();
+    void prepareSecondarySlot(uint32_t slot);
+    void invalidateOtherSecondarySlots(uint32_t slot);
 
     std::vector<::vk::Buffer> secondaryBuffers;
     std::vector<::vk::DeviceMemory> secondaryMemories;
     std::vector<void *> secondaryData;
     std::vector<bool> secondaryPending;
+    std::vector<bool> secondaryValid;
+    std::vector<uint8_t> cpuShadow;
 };
 } // namespace openminecraft::renderer::vk
 

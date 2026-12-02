@@ -134,6 +134,21 @@ void OMRendererBufferVk::ensureSecondary()
     secondaryMemories.resize(slots);
     secondaryData.resize(slots, nullptr);
     secondaryPending.resize(slots, false);
+    secondaryValid.resize(slots, false);
+    cpuShadow.resize(this->length);
+    if (alwaysMapped && data != nullptr)
+    {
+        std::memcpy(cpuShadow.data(), data, this->length);
+    }
+    else
+    {
+        auto mapped = renderer->logicalDevice.mapMemory(this->bufferMemory, 0, this->length);
+        if (mapped != nullptr)
+        {
+            std::memcpy(cpuShadow.data(), mapped, this->length);
+        }
+        renderer->logicalDevice.unmapMemory(this->bufferMemory);
+    }
 
     for (uint32_t i = 0; i < slots; ++i)
     {
@@ -164,6 +179,29 @@ void OMRendererBufferVk::releaseSecondary()
     secondaryMemories.clear();
     secondaryData.clear();
     secondaryPending.clear();
+    secondaryValid.clear();
+    cpuShadow.clear();
+}
+
+void OMRendererBufferVk::prepareSecondarySlot(uint32_t slot)
+{
+    if (slot >= secondaryData.size() || secondaryValid[slot])
+    {
+        return;
+    }
+    std::memcpy(secondaryData[slot], cpuShadow.data(), this->length);
+    secondaryValid[slot] = true;
+}
+
+void OMRendererBufferVk::invalidateOtherSecondarySlots(uint32_t slot)
+{
+    for (size_t i = 0; i < secondaryValid.size(); ++i)
+    {
+        if (i != slot)
+        {
+            secondaryValid[i] = false;
+        }
+    }
 }
 
 auto OMRendererBufferVk::hasPendingSync(uint32_t slot) const -> bool
@@ -192,8 +230,11 @@ void OMRendererBufferVk::updateData(void *src)
         {
             ensureSecondary();
             const uint32_t slot = static_cast<uint32_t>((renderer->thisFrame + 1) % secondaryBuffers.size());
+            std::memcpy(cpuShadow.data(), src, this->length);
             std::memcpy(secondaryData[slot], src, this->length);
             secondaryPending[slot] = true;
+            secondaryValid[slot] = true;
+            invalidateOtherSecondarySlots(slot);
             renderer->requestBufferSync(this);
             return;
         }
@@ -204,10 +245,6 @@ void OMRendererBufferVk::updateData(void *src)
             {
                 return;
             }
-            if (synced)
-            {
-                renderer->queues.first.waitIdle();
-            }
             std::memcpy(data, src, this->length);
         }
         else
@@ -215,10 +252,6 @@ void OMRendererBufferVk::updateData(void *src)
             auto vtx = renderer->logicalDevice.mapMemory(this->bufferMemory, 0, this->length);
             if (vtx)
             {
-                if (synced)
-                {
-                    renderer->queues.first.waitIdle();
-                }
                 std::memcpy(vtx, src, this->length);
             }
             renderer->logicalDevice.unmapMemory(this->bufferMemory);
@@ -236,23 +269,34 @@ void OMRendererBufferVk::moveDataPart(uint64_t target, uint64_t original, uint64
     {
         auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
 
+        if (synced)
+        {
+            if (length == 0 || target == original)
+            {
+                return;
+            }
+
+            ensureSecondary();
+            const uint32_t slot = static_cast<uint32_t>((renderer->thisFrame + 1) % secondaryBuffers.size());
+            prepareSecondarySlot(slot);
+
+            std::memmove(cpuShadow.data() + target, cpuShadow.data() + original, length);
+            std::memmove(reinterpret_cast<uint8_t *>(secondaryData[slot]) + target,
+                         reinterpret_cast<uint8_t *>(secondaryData[slot]) + original, length);
+            secondaryPending[slot] = true;
+            invalidateOtherSecondarySlots(slot);
+            renderer->requestBufferSync(this);
+            return;
+        }
+
         if (alwaysMapped)
         {
-            if (synced)
-            {
-                renderer->queues.first.waitIdle();
-            }
             std::memmove(reinterpret_cast<uint8_t *>(data) + target, reinterpret_cast<uint8_t *>(data) + original,
                          length);
         }
         else
         {
             auto vtx = renderer->logicalDevice.mapMemory(this->bufferMemory, 0, this->length);
-
-            if (synced)
-            {
-                renderer->queues.first.waitIdle();
-            }
             std::memmove(reinterpret_cast<uint8_t *>(vtx) + target, reinterpret_cast<uint8_t *>(vtx) + original,
                          length);
             renderer->logicalDevice.unmapMemory(this->bufferMemory);
@@ -274,8 +318,11 @@ void OMRendererBufferVk::updateDataPart(void *src, uint64_t offset, uint64_t len
         {
             ensureSecondary();
             const uint32_t slot = static_cast<uint32_t>((renderer->thisFrame + 1) % secondaryBuffers.size());
+            prepareSecondarySlot(slot);
+            std::memcpy(cpuShadow.data() + offset, src, length);
             std::memcpy(reinterpret_cast<uint8_t *>(secondaryData[slot]) + offset, src, length);
             secondaryPending[slot] = true;
+            invalidateOtherSecondarySlots(slot);
             renderer->requestBufferSync(this);
             return;
         }
@@ -286,20 +333,12 @@ void OMRendererBufferVk::updateDataPart(void *src, uint64_t offset, uint64_t len
             {
                 return;
             }
-            if (synced)
-            {
-                renderer->queues.first.waitIdle();
-            }
             std::memcpy(reinterpret_cast<void *>(reinterpret_cast<uintptr_t>(data) + offset), src, length);
         }
         else
         {
             auto vtx = renderer->logicalDevice.mapMemory(this->bufferMemory, 0, this->length);
 
-            if (synced)
-            {
-                renderer->queues.first.waitIdle();
-            }
             std::memcpy(reinterpret_cast<void *>(reinterpret_cast<uintptr_t>(vtx) + offset), src, length);
             renderer->logicalDevice.unmapMemory(this->bufferMemory);
         }
