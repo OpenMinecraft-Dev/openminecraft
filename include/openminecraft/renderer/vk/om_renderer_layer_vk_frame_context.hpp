@@ -9,6 +9,11 @@
 #include "vulkan/vulkan.hpp"
 #include <vector>
 
+namespace openminecraft::util
+{
+class OMTicker;
+}
+
 namespace openminecraft::renderer::vk
 {
 class OMRendererVk;
@@ -31,9 +36,13 @@ class OMRendererFrameContextVk : public common::OMRendererFrameContext
 
     // Performs the frame-slot synchronization and acquires the next swapchain
     // image. Returns false when the swapchain must be rebuilt.
-    auto beginFrame() -> bool;
-    auto submit(const std::vector<::vk::CommandBuffer> &commands, uint32_t layer, bool lastLayer) -> void;
-    auto present() -> bool;
+    // The ticker is optional so the frame context can also be driven by the
+    // generic OMRendererFrameContext::begin() path; when present, each blocking
+    // step gets its own scope for the in-app ticker debugger.
+    auto beginFrame(util::OMTicker *ticker = nullptr) -> bool;
+    auto submit(const std::vector<::vk::CommandBuffer> &commands, uint32_t layer, bool lastLayer,
+                util::OMTicker *ticker = nullptr) -> void;
+    auto present(util::OMTicker *ticker = nullptr) -> bool;
 
     auto imageIndex() const -> uint32_t
     {

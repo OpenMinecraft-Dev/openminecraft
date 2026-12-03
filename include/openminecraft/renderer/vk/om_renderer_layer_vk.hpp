@@ -45,7 +45,8 @@ void vkInternalFree(void *, size_t size, VkInternalAllocationType t, VkSystemAll
 class OMRendererVk : public OMRenderer
 {
   public:
-    OMRendererVk(AppInfo info, std::function<int(std::vector<std::string>)> dev, void *window, std::string shaderPath);
+    OMRendererVk(AppInfo info, std::function<int(std::vector<std::string>)> dev, void *window, std::string shaderPath,
+                 bool vsync = false);
     ~OMRendererVk() override;
 
     auto fetchRequiredExtensions() -> util::OMResult<std::vector<const char *>, std::string>;
@@ -115,7 +116,6 @@ class OMRendererVk : public OMRenderer
     ::vk::CommandPool tempCommandPool, tempCommandPoolTransfer;
 
     std::vector<std::unique_ptr<OMRendererFrameContextVk>> frameContexts;
-    std::map<uint32_t, common::OMRendererGpuCpuBridge *> inflightImageFences;
     // One render-finished semaphore per swapchain image: re-signaling is only safe once the same image has been
     // re-acquired, i.e. its previous present completed.
     std::vector<common::OMRendererGpuEvent *> imageRenderFinished;

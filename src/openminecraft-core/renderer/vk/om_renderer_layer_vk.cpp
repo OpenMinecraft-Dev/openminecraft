@@ -95,7 +95,7 @@ namespace openminecraft::renderer::vk
 detail::DynamicLoader loader;
 #endif
 OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::string>)> dev, void *window,
-                           std::string shaderPath)
+                           std::string shaderPath, bool vsync)
     : OMRenderer(info, window, shaderPath)
 {
     logger = std::make_shared<log::OMLogger>("OMRendererVk", this);
@@ -190,7 +190,7 @@ OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::stri
     {
         swapchainManager = std::make_shared<swapchain::OMSwapchainManager>(
             surface, [&]() -> swapchain::OMSwapchainCap { return getSwapchainCap(); }, queueFamilyIndex, logicalDevice,
-            allocator, window);
+            allocator, window, vsync, static_cast<uint32_t>(framesInFlight + 1));
     }
     catch (SystemError &e)
     {
@@ -330,7 +330,6 @@ void OMRendererVk::resetFrameSynchronization()
         lifeCycle->clear();
         lifeCycle->setFrameTag(0, 0);
         frameContexts.clear();
-        inflightImageFences.clear();
         resetImageRenderSemaphores();
 
         for (int i = 0; i < framesInFlight; i++)
@@ -544,7 +543,7 @@ void OMRendererVk::render(OMTicker &t)
         t.pop();
 
         t.push("vk_frame_begin");
-        if (!frame->beginFrame())
+        if (!frame->beginFrame(&t))
         {
             lastError = Result::eErrorOutOfDateKHR;
             t.pop();
@@ -587,12 +586,12 @@ void OMRendererVk::render(OMTicker &t)
                 }
             }
 
-            frame->submit(cmdBuffers, static_cast<uint32_t>(i), i == layeredTasks.size() - 1);
+            frame->submit(cmdBuffers, static_cast<uint32_t>(i), i == layeredTasks.size() - 1, &t);
             t.pop();
         }
 
         t.push("vk_present");
-        if (!frame->present())
+        if (!frame->present(&t))
         {
             lastError = Result::eErrorOutOfDateKHR;
             t.pop();
@@ -1125,7 +1124,6 @@ OMRendererVk::~OMRendererVk()
         delete scheThr;
 
         frameContexts.clear();
-        inflightImageFences.clear();
         for (auto *sem : imageRenderFinished)
         {
             delete sem;

@@ -12,6 +12,7 @@
 
 #include <SDL3/SDL_video.h>
 
+#include <algorithm>
 #include <utility>
 
 using namespace ::vk;
@@ -21,9 +22,10 @@ namespace openminecraft::renderer::vk::swapchain
 {
 OMSwapchainManager::OMSwapchainManager(SurfaceKHR surface, std::function<OMSwapchainCap()> fetch,
                                        std::pair<uint32_t, uint32_t> families, Device dev,
-                                       AllocationCallbacks callbacks, void *window)
+                                       AllocationCallbacks callbacks, void *window, bool vsync,
+                                       uint32_t minImageCount)
     : surface(surface), families(std::move(families)), fetch(std::move(fetch)), device(dev), callbacks(callbacks),
-      window(window), logger("OMSwapchainManager", this)
+      window(window), vsync(vsync), minImageCount(minImageCount), logger("OMSwapchainManager", this)
 {
     OMSwapchainManager::reinit();
 }
@@ -58,17 +60,58 @@ auto OMSwapchainManager::chooseExtent(OMSwapchainCap &cap) -> Extent2D
                                std::max(static_cast<uint32_t>(h), cap.capabilities.minImageExtent.height))};
 }
 
-auto OMSwapchainManager::choosePresentMode(const OMSwapchainCap &cap) -> PresentModeKHR
+auto OMSwapchainManager::choosePresentMode(const OMSwapchainCap &cap, bool vsync) -> PresentModeKHR
 {
-    for (auto pm : cap.presentModes)
+    auto has = [&](PresentModeKHR pm) {
+        return std::find(cap.presentModes.begin(), cap.presentModes.end(), pm) != cap.presentModes.end();
+    };
+
+    // Unlocked presentation is the default here (the application config sets
+    // vsync=false). Mailbox is the closest Vulkan equivalent of an unthrottled
+    // OpenGL swapchain: the presentation engine keeps only the newest pending
+    // image, so acquireNextImage does not starve every display refresh.
+    if (!vsync)
     {
-        if (pm == PresentModeKHR::eImmediate)
+        if (has(PresentModeKHR::eMailbox))
         {
-            return pm;
+            return PresentModeKHR::eMailbox;
+        }
+        if (has(PresentModeKHR::eImmediate))
+        {
+            return PresentModeKHR::eImmediate;
+        }
+    }
+    else
+    {
+        if (has(PresentModeKHR::eFifo))
+        {
+            return PresentModeKHR::eFifo;
+        }
+        if (has(PresentModeKHR::eFifoRelaxed))
+        {
+            return PresentModeKHR::eFifoRelaxed;
         }
     }
 
-    return PresentModeKHR::eImmediate;
+    // Never request a mode the surface did not advertise.
+    if (has(PresentModeKHR::eFifo))
+    {
+        return PresentModeKHR::eFifo;
+    }
+    if (has(PresentModeKHR::eFifoRelaxed))
+    {
+        return PresentModeKHR::eFifoRelaxed;
+    }
+    if (has(PresentModeKHR::eImmediate))
+    {
+        return PresentModeKHR::eImmediate;
+    }
+    if (has(PresentModeKHR::eMailbox))
+    {
+        return PresentModeKHR::eMailbox;
+    }
+
+    return cap.presentModes.empty() ? PresentModeKHR::eFifo : cap.presentModes.front();
 }
 
 void OMSwapchainManager::reinit()
@@ -87,7 +130,11 @@ void OMSwapchainManager::reinit()
         logger.info("  {}", ::vk::to_string(pm));
     }
 
-    auto imageCount = supp.capabilities.minImageCount + 1;
+    // Keep at least one spare image beyond the number of frames the CPU can
+    // have in flight. With imageCount == framesInFlight every acquire must wait
+    // for the presentation engine to release an image, which shows up as
+    // 60Hz-sized stalls in beginFrame (vkAcquireNextImageKHR).
+    auto imageCount = std::max(minImageCount, supp.capabilities.minImageCount + 1);
     if (supp.capabilities.maxImageCount > 0 && imageCount > supp.capabilities.maxImageCount)
     {
         imageCount = supp.capabilities.maxImageCount;
@@ -108,7 +155,7 @@ void OMSwapchainManager::reinit()
     SwapchainCreateInfoKHR createInfo({}, surface, imageCount, form.format, form.colorSpace, extent, 1,
                                       ImageUsageFlagBits::eColorAttachment, {}, {}, {},
                                       supp.capabilities.currentTransform, CompositeAlphaFlagBitsKHR::eOpaque,
-                                      choosePresentMode(supp), false, nullptr);
+                                      choosePresentMode(supp, vsync), false, nullptr);
 
     std::vector<uint32_t> fams = {families.first, families.second};
     if (families.first != families.second)

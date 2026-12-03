@@ -3,7 +3,11 @@
 #include "openminecraft/renderer/vk/om_renderer_layer_vk_sync_point.hpp"
 #include "openminecraft/renderer/om_renderer_exception.hpp"
 #include "openminecraft/i18n/om_i18n_res.hpp"
+#include "openminecraft/util/om_util_ticker.hpp"
 #include <limits>
+#include <optional>
+#include <string>
+#include <tuple>
 
 using namespace vk;
 using namespace openminecraft::i18n::res;
@@ -42,15 +46,31 @@ void OMRendererFrameContextVk::end()
 {
 }
 
-auto OMRendererFrameContextVk::beginFrame() -> bool
+auto OMRendererFrameContextVk::beginFrame(util::OMTicker *ticker) -> bool
 {
     try
     {
-        syncFence->waitCpu();
+        {
+            std::optional<util::OMTickerScope> scope;
+            if (ticker)
+            {
+                scope.emplace(*ticker, "wait_fence");
+            }
+            syncFence->waitCpu();
+        }
 
         auto event = reinterpret_cast<OMRendererGpuEventVk *>(imageAvailable());
-        auto [result, image] = renderer->logicalDevice.acquireNextImageKHR(
-            renderer->swapchainManager->swapchain, std::numeric_limits<uint64_t>::max(), event->semaphore(), {});
+        Result result;
+        uint32_t image = 0;
+        {
+            std::optional<util::OMTickerScope> scope;
+            if (ticker)
+            {
+                scope.emplace(*ticker, "acquire_image");
+            }
+            std::tie(result, image) = renderer->logicalDevice.acquireNextImageKHR(
+                renderer->swapchainManager->swapchain, std::numeric_limits<uint64_t>::max(), event->semaphore(), {});
+        }
 
         if (result == Result::eErrorOutOfDateKHR || result == Result::eErrorSurfaceLostKHR)
         {
@@ -63,14 +83,20 @@ auto OMRendererFrameContextVk::beginFrame() -> bool
 
         currentImage = image;
 
-        auto inflight = renderer->inflightImageFences.find(image);
-        if (inflight != renderer->inflightImageFences.end())
+        // No CPU-side per-image fence wait is needed here. Re-acquiring an
+        // image means its previous present completed, and present waits on the
+        // render-finished semaphore of the last submit, so the GPU is already
+        // done writing it. Waiting for a frame fence at this point only
+        // serialises the CPU with a still-running frame slot and was one of the
+        // stalls visible inside beginFrame.
         {
-            inflight->second->waitCpu();
+            std::optional<util::OMTickerScope> scope;
+            if (ticker)
+            {
+                scope.emplace(*ticker, "reset_fence");
+            }
+            reinterpret_cast<OMRendererGpuCpuBridgeVk *>(syncFence)->reset();
         }
-
-        renderer->inflightImageFences[image] = syncFence;
-        reinterpret_cast<OMRendererGpuCpuBridgeVk *>(syncFence)->reset();
         ++frameSerial;
         return true;
     }
@@ -97,7 +123,8 @@ auto OMRendererFrameContextVk::isFrameComplete(uint64_t serial) -> bool
     return syncFence != nullptr && syncFence->isSignaled();
 }
 
-void OMRendererFrameContextVk::submit(const std::vector<CommandBuffer> &commands, uint32_t layer, bool lastLayer)
+void OMRendererFrameContextVk::submit(const std::vector<CommandBuffer> &commands, uint32_t layer, bool lastLayer,
+                                      util::OMTicker *ticker)
 {
     if (layer >= pipelineSemaphores.size())
     {
@@ -112,15 +139,28 @@ void OMRendererFrameContextVk::submit(const std::vector<CommandBuffer> &commands
 
     SubmitInfo info(1, &waitSemaphore, &stages, static_cast<uint32_t>(commands.size()), commands.data(), 1,
                     &signalSemaphore);
+    std::optional<util::OMTickerScope> scope;
+    if (ticker)
+    {
+        scope.emplace(*ticker, "vk_queue_submit_l" + std::to_string(layer));
+    }
     renderer->queues.first.submit(info, lastLayer ? reinterpret_cast<OMRendererGpuCpuBridgeVk *>(syncFence)->fence()
                                                   : nullptr);
 }
 
-auto OMRendererFrameContextVk::present() -> bool
+auto OMRendererFrameContextVk::present(util::OMTicker *ticker) -> bool
 {
     auto semaphore = reinterpret_cast<OMRendererGpuEventVk *>(renderer->imageRenderFinished[currentImage])->semaphore();
     PresentInfoKHR info(1, &semaphore, 1, &renderer->swapchainManager->swapchain, &currentImage);
-    auto result = renderer->queues.second.presentKHR(info);
+    Result result;
+    {
+        std::optional<util::OMTickerScope> scope;
+        if (ticker)
+        {
+            scope.emplace(*ticker, "vk_frame_present/queue_present");
+        }
+        result = renderer->queues.second.presentKHR(info);
+    }
 
     if (result == Result::eSuboptimalKHR || result == Result::eErrorOutOfDateKHR ||
         result == Result::eErrorSurfaceLostKHR)

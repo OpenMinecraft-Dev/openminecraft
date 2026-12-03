@@ -35,7 +35,7 @@ OMWindow::OMWindow(OMVersionRequirement requirement, OMWindowConfig config, std:
     {
     case Vulkan: {
         renderer = new vk::OMRendererVk(
-            a, [](std::vector<std::string> dev) -> int { return dev.size() - 1; }, window, shaderPath);
+            a, [](std::vector<std::string> dev) -> int { return dev.size() - 1; }, window, shaderPath, config.vsync);
         renderer->compiler.install(std::make_shared<renderer::common::OMRendererShaderCompilerBackendShaderc>());
         break;
     }
