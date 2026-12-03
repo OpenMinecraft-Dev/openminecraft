@@ -1374,13 +1374,13 @@ void OMRendererVk::nameTexture(const std::string &tag)
         }
 
         {
-            auto mname = "image view for " + tag;
+            auto vname = "image view for " + tag;
             VkDebugUtilsObjectNameInfoEXT nameInfo{};
             nameInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT;
-            nameInfo.objectType = VK_OBJECT_TYPE_DEVICE_MEMORY;
+            nameInfo.objectType = VK_OBJECT_TYPE_IMAGE_VIEW;
             nameInfo.objectHandle =
                 (uint64_t)(VkImageView) reinterpret_cast<OMRendererTextureVk *>(textureRegistry[tag])->imageView;
-            nameInfo.pObjectName = mname.c_str();
+            nameInfo.pObjectName = vname.c_str();
 
             func(logicalDevice, &nameInfo);
         }
