@@ -138,6 +138,8 @@ class OMCamera
 
         return yawVisible && pitchVisible;
     }
+    void setChunkPosition(int64_t chunkX, int64_t chunkY, int64_t chunkZ, float localX, float localY, float localZ);
+    void setAngles(float newYaw, float newPitch);
     void modYaw(float delta);
     void modPitch(float delta);
 

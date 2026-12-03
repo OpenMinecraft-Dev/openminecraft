@@ -58,6 +58,18 @@ void OMCamera::modPitch(float d)
         pitch = -89.0f;
 }
 
+void OMCamera::setChunkPosition(int64_t chunkX, int64_t chunkY, int64_t chunkZ, float localX, float localY,
+                                float localZ)
+{
+    position = OMPosition<16, int64_t, float>(chunkX, chunkY, chunkZ, localX, localY, localZ);
+}
+
+void OMCamera::setAngles(float newYaw, float newPitch)
+{
+    yaw = newYaw;
+    pitch = newPitch;
+}
+
 void OMCamera::moveCamera(OMCameraMovement mv, float d)
 {
 

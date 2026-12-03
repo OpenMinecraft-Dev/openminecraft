@@ -15,6 +15,7 @@
 #include <iostream>
 #include <memory>
 #include <random>
+#include <thread>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -371,25 +372,19 @@ auto startupCamera() -> OMStartupCamera
 
     if (preloadFromDisk)
     {
-        const auto bounds = preloadChunkBounds();
-        const int64_t centerChunkX = (bounds.minChunkX + bounds.maxChunkX + 1) / 2;
-        const int64_t centerChunkZ = (bounds.minChunkZ + bounds.maxChunkZ + 1) / 2;
-
-        const int64_t cameraY = bounds.maxBlockY + 12;
-        const int64_t cameraChunkY = cameraY / 16;
-
-        cam.chunkX = centerChunkX;
-        cam.chunkY = cameraChunkY;
-        cam.chunkZ = centerChunkZ;
+        // Temporary high camera; schedulePreloadCamera scans the actual bounds
+        // on a worker and teleports once the result is ready.
+        cam.chunkX = 0;
+        cam.chunkY = 12;
+        cam.chunkZ = 0;
         cam.localX = 8.0f;
-        cam.localY = static_cast<float>(cameraY - cameraChunkY * 16);
+        cam.localY = 0.0f;
         cam.localZ = 8.0f;
         cam.yaw = 45.0f;
         cam.pitch = -50.0f;
 
         if (envEnabled("OM_CAMERA_BELOW_BEDROCK"))
         {
-            // Stand just below the y=-64 bedrock floor and look up.
             cam.chunkY = -5;
             cam.localY = 14.0f;
             cam.pitch = 85.0f;
@@ -406,6 +401,33 @@ auto startupCamera() -> OMStartupCamera
     }
 
     return cam;
+}
+
+void schedulePreloadCamera(const std::shared_ptr<::openminecraft::renderer::common::basics::OMCamera> &camera)
+{
+    if (!envEnabled("OM_CHUNK_PRELOAD"))
+    {
+        return;
+    }
+
+    std::thread([camera]() {
+        const auto bounds = preloadChunkBounds();
+        const int64_t centerChunkX = (bounds.minChunkX + bounds.maxChunkX + 1) / 2;
+        const int64_t centerChunkZ = (bounds.minChunkZ + bounds.maxChunkZ + 1) / 2;
+        const int64_t cameraY = bounds.maxBlockY + 12;
+        const int64_t cameraChunkY = cameraY / 16;
+
+        camera->setChunkPosition(centerChunkX, cameraChunkY, centerChunkZ, 8.0f,
+                                 static_cast<float>(cameraY - cameraChunkY * 16), 8.0f);
+        camera->setAngles(45.0f, -50.0f);
+
+        if (envEnabled("OM_CAMERA_BELOW_BEDROCK"))
+        {
+            camera->setChunkPosition(camera->getPosRaw().getChunkX(), -5, camera->getPosRaw().getChunkZ(), 8.0f,
+                                     14.0f, 8.0f);
+            camera->setAngles(45.0f, 85.0f);
+        }
+    }).detach();
 }
 
 static void runChunkTestGeneration(world::OMChunkManager<16> &manager, std::function<void(double)> statusReport)
@@ -452,8 +474,7 @@ static void runChunkTestGeneration(world::OMChunkManager<16> &manager, std::func
 
         auto cluster = [&](const char *facing, int x, int y, int z) {
             chunk.setBlock(x, y, z,
-                           stateId(std::string("minecraft:amethyst_cluster[facing=") + facing +
-                                   ",waterlogged=false]"));
+                           stateId(std::string("minecraft:amethyst_cluster[facing=") + facing + ",waterlogged=false]"));
         };
 
         cluster("up", 4, 1, 4);
@@ -733,9 +754,8 @@ static void runChunkTestGeneration(world::OMChunkManager<16> &manager, std::func
             ++index;
         }
 
-        for (const char *shape : {"north_south", "east_west", "ascending_east", "ascending_west",
-                                  "ascending_north", "ascending_south", "south_east", "south_west",
-                                  "north_west", "north_east"})
+        for (const char *shape : {"north_south", "east_west", "ascending_east", "ascending_west", "ascending_north",
+                                  "ascending_south", "south_east", "south_west", "north_west", "north_east"})
         {
             for (const char *wet : {"false", "true"})
             {

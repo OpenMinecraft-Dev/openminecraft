@@ -103,6 +103,8 @@ void OMApplication::mainLoop(OMBackend backend)
                                                          startupCam.localX, startupCam.localY, startupCam.localZ,
                                                          startupCam.yaw, startupCam.pitch);
 
+        application::schedulePreloadCamera(camera);
+
         auto chunkManager = std::make_shared<world::OMChunkManager<16>>();
 
         producer = std::thread([chunkManager, &stopProducing, &buswrap]() {
