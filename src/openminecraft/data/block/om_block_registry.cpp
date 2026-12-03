@@ -120,8 +120,6 @@ void registerBlocks()
     registerBlock(OMIdentifier("minecraft:gold_ore"), std::make_shared<OMBlock>()->isSolid(true));
     registerBlock(OMIdentifier("minecraft:granite"), std::make_shared<OMBlock>()->isSolid(true));
     registerBlock(OMIdentifier("minecraft:gravel"), std::make_shared<OMBlock>()->isSolid(true));
-    // Ice is translucent (texture alpha ~190); it must not be culled as "solid":
-    // otherwise the water top below ice gets culled, exposing a hole through the ice.
     registerBlock(OMIdentifier("minecraft:ice"),
                   std::make_shared<OMTransparentBlock>()->isSolid(false)->isTranslucent(true));
     registerBlock(OMIdentifier("minecraft:lapis_ore"), std::make_shared<OMBlock>()->isSolid(true));
@@ -159,9 +157,8 @@ void registerBlocks()
                   std::make_shared<OMBlock>()->isSolid(false)->setColorSource(BiomeFoliage));
 
     registerBlock(OMIdentifier("minecraft:snow_block"), std::make_shared<OMBlock>()->isSolid(true));
-    registerBlock(OMIdentifier("minecraft:packed_ice"), std::make_shared<OMBlock>()->isSolid(true));
-    registerBlock(OMIdentifier("minecraft:blue_ice"),
-                  std::make_shared<OMTransparentBlock>()->isSolid(false)->isTranslucent(true));
+    registerBlock(OMIdentifier("minecraft:packed_ice"), std::make_shared<OMBlock>()->isSolid(false));
+    registerBlock(OMIdentifier("minecraft:blue_ice"), std::make_shared<OMBlock>()->isSolid(false));
     registerBlock(OMIdentifier("minecraft:rooted_dirt"), std::make_shared<OMBlock>()->isSolid(true));
     registerBlock(OMIdentifier("minecraft:dirt_path"), std::make_shared<OMBlock>()->isSolid(true));
     registerBlock(OMIdentifier("minecraft:oak_planks"), std::make_shared<OMBlock>()->isSolid(true));

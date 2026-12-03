@@ -1981,6 +1981,12 @@ auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveT
         ->pipeline(cloudComposePipeline)
         ->resourceSet(resources(cloudComposePipeline))
         ->drawN(6)
+        ->pipeline(translucentFluidPipeline)
+        ->resourceSet(resources(translucentFluidPipeline))
+        ->vertexBuffer({voxelTranslucentFluidLayer->buf()->buffer()})
+        ->indexBuffer(voxelIndexBuffer)
+        ->drawIndexedInstanceN(
+            6, roundedInstanceCount(voxelTranslucentFluidLayer->buf()->usedSize(), sizeof(OMVoxelFluid)))
         ->pipeline(translucentPipeline)
         ->resourceSet(resources(translucentPipeline))
         ->vertexBuffer({voxelTranslucentLayer->buf()->buffer()})
@@ -1992,12 +1998,6 @@ auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveT
         ->indexBuffer(voxelIndexBuffer)
         ->drawIndexedInstanceN(
             6, roundedInstanceCount(voxelTranslucentComplexLayer->buf()->usedSize(), sizeof(OMVoxelComplex)))
-        ->pipeline(translucentFluidPipeline)
-        ->resourceSet(resources(translucentFluidPipeline))
-        ->vertexBuffer({voxelTranslucentFluidLayer->buf()->buffer()})
-        ->indexBuffer(voxelIndexBuffer)
-        ->drawIndexedInstanceN(
-            6, roundedInstanceCount(voxelTranslucentFluidLayer->buf()->usedSize(), sizeof(OMVoxelFluid)))
         ->endDebugTag();
 
     if (samples != 1)
