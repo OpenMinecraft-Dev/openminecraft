@@ -123,13 +123,6 @@ class OMRendererVk : public OMRenderer
     int framesInFlight = 3;
     int thisFrame = 0;
 
-    // Timestamp query support of the selected graphics queue family.
-    bool timestampSupported = false;
-    float timestampPeriodNs = 0.0f;
-
-    // Wait for all submitted work, then let every task read its timestamp query.
-    void prepareGpuTaskTimings() override;
-
     bool needRebuild = false;
 
     std::vector<OMRendererBufferVk *> syncBuffers;

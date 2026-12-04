@@ -27,16 +27,6 @@ OMRendererTaskVk::OMRendererTaskVk(OMRendererVk *renderer)
     {
         commandBuffer = renderer->logicalDevice.allocateCommandBuffers(
             {renderer->tempCommandPool, CommandBufferLevel::eSecondary, 1})[0];
-
-        if (renderer->timestampSupported)
-        {
-            timestampPool = renderer->logicalDevice.createQueryPool(
-                QueryPoolCreateInfo({}, QueryType::eTimestamp, 2), renderer->allocator);
-            // Put both queries in the reset/available state before the first
-            // submission so tasks that are never submitted read back as 0
-            // instead of leaving the queries undefined.
-            renderer->logicalDevice.resetQueryPool(timestampPool, 0, 2);
-        }
     }
     catch (SystemError &e)
     {
@@ -47,45 +37,10 @@ OMRendererTaskVk::~OMRendererTaskVk()
 {
     try
     {
-        if (timestampPool)
-        {
-            renderer->logicalDevice.destroyQueryPool(timestampPool, renderer->allocator);
-        }
         renderer->logicalDevice.freeCommandBuffers(renderer->tempCommandPool, commandBuffer);
     }
     catch (SystemError &e)
     {
-    }
-}
-
-void OMRendererTaskVk::writeGpuTimestamp(uint32_t index)
-{
-    if (!timestampPool)
-    {
-        return;
-    }
-
-    commandBuffer.writeTimestamp(index == 0 ? PipelineStageFlagBits::eTopOfPipe : PipelineStageFlagBits::eBottomOfPipe,
-                                  timestampPool, index);
-}
-
-void OMRendererTaskVk::collectGpuTiming()
-{
-    if (!timestampPool)
-    {
-        return;
-    }
-
-    uint64_t data[2] = {0, 0};
-    // Stride is the distance between consecutive query results (8 bytes for
-    // 64-bit timestamps), not the total data size. Using sizeof(data) here
-    // made the second result land outside the buffer.
-    auto result = renderer->logicalDevice.getQueryPoolResults(timestampPool, 0, 2, sizeof(data), data,
-                                                              sizeof(uint64_t), QueryResultFlagBits::e64);
-    if (result == Result::eSuccess && data[1] >= data[0])
-    {
-        const double ns = static_cast<double>(data[1] - data[0]) * renderer->timestampPeriodNs;
-        setGpuTimeNs(static_cast<uint64_t>(ns));
     }
 }
 
@@ -232,7 +187,6 @@ void OMRendererTaskVk::bindTarget(common::OMRendererRenderTarget *target)
                     {CommandBufferUsageFlagBits::eSimultaneousUse | CommandBufferUsageFlagBits::eRenderPassContinue,
                      &inheritanceInfo});
                 begin = true;
-                writeGpuTimestamp(0);
             }
         }
         else
@@ -265,7 +219,6 @@ void OMRendererTaskVk::bindTarget(common::OMRendererRenderTarget *target)
             {
                 commandBuffer.begin({CommandBufferUsageFlagBits::eSimultaneousUse});
                 begin = true;
-                writeGpuTimestamp(0);
             }
             else
             {
@@ -363,11 +316,6 @@ void OMRendererTaskVk::finish()
 {
     try
     {
-        if (timestampPool && begin)
-        {
-            writeGpuTimestamp(1);
-        }
-
         if (!isDefault && !isResolved)
         {
             commandBuffer.endRenderPass();

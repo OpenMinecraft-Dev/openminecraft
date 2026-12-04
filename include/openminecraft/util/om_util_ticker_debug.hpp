@@ -47,14 +47,6 @@ class OMTickerDebugger
     {
         const bool requested = dumpRequested();
         dumpRequested() = false;
-
-        // Let the application attach side diagnostics (e.g. GPU task timings)
-        // to the same Dump Ticker action.
-        if (requested && dumpHandler())
-        {
-            dumpHandler()();
-        }
-
         return requested;
     }
 

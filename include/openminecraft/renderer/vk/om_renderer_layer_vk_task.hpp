@@ -44,15 +44,10 @@ class OMRendererTaskVk : public common::OMRendererTask
 
     auto isOnDefault() -> bool;
 
-    void collectGpuTiming() override;
-
     ::vk::CommandBuffer commandBuffer;
     common::OMRendererBuffer *indirectBuffer;
 
   private:
-    void writeGpuTimestamp(uint32_t index);
-
-    ::vk::QueryPool timestampPool;
     common::OMRendererRenderTarget *target;
     OMRendererVk *renderer;
     bool isDefault = false;

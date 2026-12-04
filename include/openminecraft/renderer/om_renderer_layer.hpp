@@ -291,21 +291,6 @@ class OMRenderer
 
     virtual auto fetchFrameTime() -> float = 0;
 
-    // Debug helpers: collectGPU timers for every registered task and print the
-    // last frame's per-task GPU durations. Collection happens only on demand.
-    void collectGpuTaskTimings()
-    {
-        prepareGpuTaskTimings();
-        for (auto &p : tasks)
-        {
-            if (p.second)
-            {
-                p.second->collectGpuTiming();
-            }
-        }
-    }
-    void dumpTaskGpuTimes();
-
     virtual auto getExtent() const -> glm::vec2 = 0;
     virtual auto getLogicalExtent() const -> glm::vec2 = 0;
 
@@ -321,12 +306,6 @@ class OMRenderer
 
     virtual void render(util::OMTicker &) = 0;
     virtual void requestResize() = 0;
-
-    // Backend hook: Vulkan must wait for submitted frames before reading query
-    // pools; OpenGL can read timer queries directly (they block only on dump).
-    virtual void prepareGpuTaskTimings()
-    {
-    }
 
     common::OMRendererShaderCompiler compiler;
 

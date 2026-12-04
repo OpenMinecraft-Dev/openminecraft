@@ -13,7 +13,6 @@
 #include "openminecraft/renderer/opengl/om_renderer_layer_opengl_pipeline.hpp"
 #include "openminecraft/renderer/opengl/om_renderer_layer_opengl_rendertarget.hpp"
 #include "openminecraft/renderer/opengl/om_renderer_layer_opengl_texture.hpp"
-#include <chrono>
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
@@ -31,22 +30,6 @@ OMRendererTaskOpenGL::OMRendererTaskOpenGL(OMRendererOpenGL *renderer) : common:
     gl->glGetIntegerv(GL_MINOR_VERSION, &minor);
 
     supportIndirect = (major > 4 || (major == 4 && minor >= 3)) && gl->glMultiDrawElementsIndirect != nullptr;
-
-    if (gl->glGenQueries && gl->glBeginQuery && gl->glEndQuery && gl->glGetQueryObjectui64v)
-    {
-        GLint counterBits = 0;
-        if (gl->glGetQueryiv)
-        {
-            gl->glGetQueryiv(GL_TIME_ELAPSED, GL_QUERY_COUNTER_BITS, &counterBits);
-        }
-
-        // Some drivers (notably Apple's) expose timer queries but report zero
-        // counter bits; do not create unusable queries in that case.
-        if (!gl->glGetQueryiv || counterBits > 0)
-        {
-            gl->glGenQueries(static_cast<GLsizei>(gpuTimerSlots), gpuTimerQueries);
-        }
-    }
 }
 
 auto OMRendererTaskOpenGL::isSupportIndirect() const -> bool
@@ -55,10 +38,6 @@ auto OMRendererTaskOpenGL::isSupportIndirect() const -> bool
 }
 OMRendererTaskOpenGL::~OMRendererTaskOpenGL()
 {
-    if (gpuTimerQueries[0] && gl->glDeleteQueries)
-    {
-        gl->glDeleteQueries(static_cast<GLsizei>(gpuTimerSlots), gpuTimerQueries);
-    }
     gl->glDeleteVertexArrays(vaos.size(), vaos.data());
 }
 static auto convert(common::OMRendererPipelineBlendOp o) -> GLenum
@@ -705,36 +684,6 @@ void OMRendererTaskOpenGL::popDebugTag()
 
 void OMRendererTaskOpenGL::execute()
 {
-    // GL_TIME_ELAPSED around the replayed command stream. Pick a query whose
-    // previous result has already been consumed; never overwrite an in-flight
-    // timer query. If every slot is still pending, skip timing this execution.
-    GLuint timerQuery = 0;
-    size_t timerSlot = 0;
-    if (gpuTimerQueries[0] && gl->glGetQueryObjectuiv)
-    {
-        for (size_t i = 0; i < gpuTimerSlots; ++i)
-        {
-            GLuint available = 0;
-            gl->glGetQueryObjectuiv(gpuTimerQueries[i], GL_QUERY_RESULT_AVAILABLE, &available);
-            if (available)
-            {
-                timerQuery = gpuTimerQueries[i];
-                timerSlot = i;
-                break;
-            }
-        }
-    }
-
-    // Apple/macOS OpenGL often exposes GL_TIME_ELAPSED as zero counter bits;
-    // the constructor then deliberately creates no queries. Fall back to CPU
-    // wall time so the task timing HUD is not permanently zero.
-    const auto cpuStart = std::chrono::steady_clock::now();
-
-    if (timerQuery)
-    {
-        gl->glBeginQuery(GL_TIME_ELAPSED, timerQuery);
-    }
-
     for (auto &op : ops)
     {
         switch (op.type)
@@ -872,53 +821,6 @@ void OMRendererTaskOpenGL::execute()
             gl->glDrawElementsIndirect(op.args[0], op.args[1], op.ptrArgs[0]);
             break;
         }
-    }
-
-    if (timerQuery)
-    {
-        gl->glEndQuery(GL_TIME_ELAPSED);
-        gpuTimerSerial[timerSlot] = gpuTimerNextSerial++;
-    }
-    else
-    {
-        const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(
-                                 std::chrono::steady_clock::now() - cpuStart)
-                                 .count();
-        setGpuTimeNs(static_cast<uint64_t>(std::max<int64_t>(0, elapsed)));
-    }
-}
-
-void OMRendererTaskOpenGL::collectGpuTiming()
-{
-    if (!gpuTimerQueries[0] || !gl->glGetQueryObjectui64v || !gl->glGetQueryObjectuiv)
-    {
-        return;
-    }
-
-    uint64_t bestSerial = 0;
-    uint64_t bestNs = 0;
-    for (size_t i = 0; i < gpuTimerSlots; ++i)
-    {
-        GLuint available = 0;
-        gl->glGetQueryObjectuiv(gpuTimerQueries[i], GL_QUERY_RESULT_AVAILABLE, &available);
-        if (!available)
-        {
-            continue;
-        }
-
-        GLuint64 ns = 0;
-        gl->glGetQueryObjectui64v(gpuTimerQueries[i], GL_QUERY_RESULT, &ns);
-        if (gpuTimerSerial[i] >= bestSerial)
-        {
-            bestSerial = gpuTimerSerial[i];
-            bestNs = static_cast<uint64_t>(ns);
-        }
-    }
-
-    // Keep the previous value if no completed query is available yet.
-    if (bestSerial != 0 && bestNs <= 1'000'000'000ull)
-    {
-        setGpuTimeNs(bestNs);
     }
 }
 } // namespace openminecraft::renderer::opengl

@@ -92,7 +92,6 @@ void OMApplication::mainLoop(OMBackend backend)
         // INFO: requires at least OpenGL 4.0 Core Profile or Vulkan 1.2
         OMWindow win({util::OMVersion(4, 0, 0, 0), util::OMVersion(1, 2, 0, 0)}, conf,
                      "/bootassets/openminecraft-renderer/shaders");
-        util::OMTickerDebugger::setDumpHandler([&]() { win()->dumpTaskGpuTimes(); });
 
         using OMEventBusSDL = event::OMEventBus<SDL_EventType, SDL_Event>;
         OMEventBusSDL bus;
