@@ -115,7 +115,14 @@ class OMRendererTaskOpenGL : public common::OMRendererTask
     void collectGpuTiming() override;
 
     OMRendererResourceSetOpenGL *resourceSet = nullptr;
-    GLuint gpuTimerQuery = 0;
+
+    // A small ring avoids reusing a GL_TIME_ELAPSED query before its result has
+    // been consumed. macOS in particular is sensitive to reuse-before-read and
+    // to blocking GL_QUERY_RESULT calls.
+    static constexpr size_t gpuTimerSlots = 4;
+    GLuint gpuTimerQueries[gpuTimerSlots] = {};
+    uint64_t gpuTimerSerial[gpuTimerSlots] = {};
+    uint64_t gpuTimerNextSerial = 1;
 
   private:
     auto primitiveType() -> GLenum;

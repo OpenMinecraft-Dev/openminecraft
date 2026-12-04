@@ -33,7 +33,18 @@ OMRendererTaskOpenGL::OMRendererTaskOpenGL(OMRendererOpenGL *renderer) : common:
 
     if (gl->glGenQueries && gl->glBeginQuery && gl->glEndQuery && gl->glGetQueryObjectui64v)
     {
-        gl->glGenQueries(1, &gpuTimerQuery);
+        GLint counterBits = 0;
+        if (gl->glGetQueryiv)
+        {
+            gl->glGetQueryiv(GL_TIME_ELAPSED, GL_QUERY_COUNTER_BITS, &counterBits);
+        }
+
+        // Some drivers (notably Apple's) expose timer queries but report zero
+        // counter bits; do not create unusable queries in that case.
+        if (!gl->glGetQueryiv || counterBits > 0)
+        {
+            gl->glGenQueries(static_cast<GLsizei>(gpuTimerSlots), gpuTimerQueries);
+        }
     }
 }
 
@@ -43,9 +54,9 @@ auto OMRendererTaskOpenGL::isSupportIndirect() const -> bool
 }
 OMRendererTaskOpenGL::~OMRendererTaskOpenGL()
 {
-    if (gpuTimerQuery && gl->glDeleteQueries)
+    if (gpuTimerQueries[0] && gl->glDeleteQueries)
     {
-        gl->glDeleteQueries(1, &gpuTimerQuery);
+        gl->glDeleteQueries(static_cast<GLsizei>(gpuTimerSlots), gpuTimerQueries);
     }
     gl->glDeleteVertexArrays(vaos.size(), vaos.data());
 }
@@ -693,12 +704,29 @@ void OMRendererTaskOpenGL::popDebugTag()
 
 void OMRendererTaskOpenGL::execute()
 {
-    // GL_TIME_ELAPSED around the replayed command stream. Results are read only
-    // on explicit collection, so the render thread never stalls here.
-    const bool timing = gpuTimerQuery != 0;
-    if (timing)
+    // GL_TIME_ELAPSED around the replayed command stream. Pick a query whose
+    // previous result has already been consumed; never overwrite an in-flight
+    // timer query. If every slot is still pending, skip timing this execution.
+    GLuint timerQuery = 0;
+    size_t timerSlot = 0;
+    if (gpuTimerQueries[0] && gl->glGetQueryObjectuiv)
     {
-        gl->glBeginQuery(GL_TIME_ELAPSED, gpuTimerQuery);
+        for (size_t i = 0; i < gpuTimerSlots; ++i)
+        {
+            GLuint available = 0;
+            gl->glGetQueryObjectuiv(gpuTimerQueries[i], GL_QUERY_RESULT_AVAILABLE, &available);
+            if (available)
+            {
+                timerQuery = gpuTimerQueries[i];
+                timerSlot = i;
+                break;
+            }
+        }
+    }
+
+    if (timerQuery)
+    {
+        gl->glBeginQuery(GL_TIME_ELAPSED, timerQuery);
     }
 
     for (auto &op : ops)
@@ -840,19 +868,44 @@ void OMRendererTaskOpenGL::execute()
         }
     }
 
-    if (timing)
+    if (timerQuery)
     {
         gl->glEndQuery(GL_TIME_ELAPSED);
+        gpuTimerSerial[timerSlot] = gpuTimerNextSerial++;
     }
 }
 
 void OMRendererTaskOpenGL::collectGpuTiming()
 {
-    if (gpuTimerQuery && gl->glGetQueryObjectui64v)
+    if (!gpuTimerQueries[0] || !gl->glGetQueryObjectui64v || !gl->glGetQueryObjectuiv)
     {
+        return;
+    }
+
+    uint64_t bestSerial = 0;
+    uint64_t bestNs = 0;
+    for (size_t i = 0; i < gpuTimerSlots; ++i)
+    {
+        GLuint available = 0;
+        gl->glGetQueryObjectuiv(gpuTimerQueries[i], GL_QUERY_RESULT_AVAILABLE, &available);
+        if (!available)
+        {
+            continue;
+        }
+
         GLuint64 ns = 0;
-        gl->glGetQueryObjectui64v(gpuTimerQuery, GL_QUERY_RESULT, &ns);
-        setGpuTimeNs(static_cast<uint64_t>(ns));
+        gl->glGetQueryObjectui64v(gpuTimerQueries[i], GL_QUERY_RESULT, &ns);
+        if (gpuTimerSerial[i] >= bestSerial)
+        {
+            bestSerial = gpuTimerSerial[i];
+            bestNs = static_cast<uint64_t>(ns);
+        }
+    }
+
+    // Keep the previous value if no completed query is available yet.
+    if (bestSerial != 0 && bestNs <= 1'000'000'000ull)
+    {
+        setGpuTimeNs(bestNs);
     }
 }
 } // namespace openminecraft::renderer::opengl
