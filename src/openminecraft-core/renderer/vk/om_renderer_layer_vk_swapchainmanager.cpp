@@ -137,9 +137,9 @@ void OMSwapchainManager::reinit()
     if (supp.capabilities.maxImageCount > 0)
     {
         imageCount = supp.capabilities.maxImageCount;
-        if (imageCount > 3)
+        if (imageCount > 5)
         {
-            imageCount = 3;
+            imageCount = 5;
         }
     }
 
