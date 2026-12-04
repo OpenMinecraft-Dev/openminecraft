@@ -13,6 +13,7 @@
 #include "openminecraft/renderer/opengl/om_renderer_layer_opengl_pipeline.hpp"
 #include "openminecraft/renderer/opengl/om_renderer_layer_opengl_rendertarget.hpp"
 #include "openminecraft/renderer/opengl/om_renderer_layer_opengl_texture.hpp"
+#include <chrono>
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
@@ -724,6 +725,11 @@ void OMRendererTaskOpenGL::execute()
         }
     }
 
+    // Apple/macOS OpenGL often exposes GL_TIME_ELAPSED as zero counter bits;
+    // the constructor then deliberately creates no queries. Fall back to CPU
+    // wall time so the task timing HUD is not permanently zero.
+    const auto cpuStart = std::chrono::steady_clock::now();
+
     if (timerQuery)
     {
         gl->glBeginQuery(GL_TIME_ELAPSED, timerQuery);
@@ -872,6 +878,13 @@ void OMRendererTaskOpenGL::execute()
     {
         gl->glEndQuery(GL_TIME_ELAPSED);
         gpuTimerSerial[timerSlot] = gpuTimerNextSerial++;
+    }
+    else
+    {
+        const auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                 std::chrono::steady_clock::now() - cpuStart)
+                                 .count();
+        setGpuTimeNs(static_cast<uint64_t>(std::max<int64_t>(0, elapsed)));
     }
 }
 
