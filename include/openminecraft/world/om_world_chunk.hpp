@@ -21,7 +21,8 @@ template <int Cs> class OMChunk
     // std::atomic members delete implicit copy/move constructors, so implement them explicitly
     OMChunk(const OMChunk &other)
         : chunkx(other.chunkx), chunky(other.chunky), chunkz(other.chunkz), visible(other.visible.load()),
-          blocks(other.blocks), nonAirCount(other.nonAirCount.load()), airId(other.airId), dirty(other.dirty.load())
+          blocks(other.blocks), nonAirCount(other.nonAirCount.load()), airId(other.airId),
+          dirtyVersion(other.dirtyVersion.load()), solvedVersion(other.solvedVersion.load())
     {
     }
 
@@ -34,14 +35,15 @@ template <int Cs> class OMChunk
         visible.store(other.visible.load());
         nonAirCount.store(other.nonAirCount.load());
         airId = other.airId;
-        dirty.store(other.dirty.load());
+        dirtyVersion.store(other.dirtyVersion.load());
+        solvedVersion.store(other.solvedVersion.load());
         return *this;
     }
 
     OMChunk(OMChunk &&other) noexcept
         : chunkx(other.chunkx), chunky(other.chunky), chunkz(other.chunkz), visible(other.visible.load()),
           blocks(std::move(other.blocks)), nonAirCount(other.nonAirCount.load()), airId(other.airId),
-          dirty(other.dirty.load()), dirtyVersion(other.dirtyVersion.load())
+          dirtyVersion(other.dirtyVersion.load()), solvedVersion(other.solvedVersion.load())
     {
     }
 
@@ -54,7 +56,8 @@ template <int Cs> class OMChunk
         visible.store(other.visible.load());
         nonAirCount.store(other.nonAirCount.load());
         airId = other.airId;
-        dirty.store(other.dirty.load());
+        dirtyVersion.store(other.dirtyVersion.load());
+        solvedVersion.store(other.solvedVersion.load());
         return *this;
     }
     ~OMChunk()
@@ -73,7 +76,7 @@ template <int Cs> class OMChunk
         blocks.fill(blockState);
         // Mark all-air chunks as empty: compiler/renderer can skip them entirely, using no buffer space
         nonAirCount.store(blockState == airId ? 0 : static_cast<uint32_t>(Cs * Cs * Cs));
-        dirty = true;
+        markDirty();
     }
 
     void setBlock(int x, int y, int z, uint32_t blockState)
@@ -90,7 +93,7 @@ template <int Cs> class OMChunk
         }
 
         slot = blockState;
-        dirty = true;
+        markDirty();
     }
 
     // No non-air blocks in this chunk (the loader can tag it as empty directly)
@@ -103,30 +106,38 @@ template <int Cs> class OMChunk
         return blocks[y * Cs * Cs + x * Cs + z];
     }
 
+    // Dirty state is derived from two counters instead of a separate bool.
+    // Clearing dirty stores the stamp that was compiled; any markDirty() after
+    // that (a neighbour load/unload, or a block edit) advances dirtyVersion and
+    // the chunk is dirty again. This removes the previous check-then-store race
+    // where markDirty() could set dirty=true between the version check and the
+    // dirty=false store, losing the update and leaving stale neighbour-edge
+    // geometry visible until something else touched the chunk.
     void solveDirty(uint64_t stamp)
     {
-        if (dirtyVersion.load(std::memory_order_relaxed) == stamp)
+        auto solved = solvedVersion.load(std::memory_order_relaxed);
+        while (stamp > solved &&
+               !solvedVersion.compare_exchange_weak(solved, stamp, std::memory_order_release,
+                                                    std::memory_order_relaxed))
         {
-            dirty.store(false, std::memory_order_relaxed);
         }
     }
 
     auto isDirty() const -> bool
     {
-        return dirty.load();
+        return dirtyVersion.load(std::memory_order_acquire) != solvedVersion.load(std::memory_order_acquire);
     }
 
     void markDirty()
     {
-        dirtyVersion.fetch_add(1, std::memory_order_relaxed);
-        dirty.store(true, std::memory_order_relaxed);
+        dirtyVersion.fetch_add(1, std::memory_order_acq_rel);
     }
 
     // Generation counter: a mesh request captures it, and only clears dirty if
     // no neighbour load/unload marked this chunk dirty in the meantime.
     auto dirtyStamp() const -> uint64_t
     {
-        return dirtyVersion.load(std::memory_order_relaxed);
+        return dirtyVersion.load(std::memory_order_acquire);
     }
 
     class const_iterator
@@ -206,8 +217,9 @@ template <int Cs> class OMChunk
 
   private:
     std::array<uint32_t, Cs * Cs * Cs> blocks = {};
-    std::atomic<bool> dirty{true};
-    std::atomic<uint64_t> dirtyVersion{0};
+    // dirtyVersion starts at 1, solvedVersion at 0: a fresh chunk is dirty.
+    std::atomic<uint64_t> dirtyVersion{1};
+    std::atomic<uint64_t> solvedVersion{0};
 };
 } // namespace openminecraft::world
 

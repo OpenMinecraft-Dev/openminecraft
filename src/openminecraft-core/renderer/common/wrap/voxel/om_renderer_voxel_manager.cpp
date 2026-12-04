@@ -1617,18 +1617,24 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
                     }
                     setOffset(i, glm::vec4(chunkOffset, 1.0f));
                     const uint64_t dirtyStamp = chk.dirtyStamp();
+                    const bool dirty = chk.isDirty();
 
+                    // Dirty chunks must always force a rebuild. The previous code
+                    // allowed the cache on the !visible / !meshUploaded branches,
+                    // then cleared dirty below; the worker's !isDirty() cache-hit
+                    // check could then accept a stale mesh and the chunk kept the
+                    // fully-open boundary faces forever.
                     if (!chk.visible)
                     {
-                        compilerPool->compile(i, true, compileDistanceSq);
+                        compilerPool->compile(i, !dirty, compileDistanceSq);
                         meshRetryPending = true;
                     }
                     else if (static_cast<size_t>(i) < meshUploaded.size() && !meshUploaded[i])
                     {
-                        compilerPool->compile(i, true, compileDistanceSq);
+                        compilerPool->compile(i, !dirty, compileDistanceSq);
                         meshRetryPending = true;
                     }
-                    else if (chk.isDirty())
+                    else if (dirty)
                     {
                         compilerPool->compile(i, false, compileDistanceSq);
                     }

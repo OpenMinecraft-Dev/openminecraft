@@ -256,6 +256,10 @@ static void preloadChunks(world::OMChunkManager<16> &manager, std::function<void
         {
             // An unregistered block must not fall back to stone (id 0); replace it
             // with air so a missing model never appears as a solid stone block.
+            // Log it instead of failing silently: otherwise a missing registration
+            // only shows up later as unexplained holes in the world.
+            std::fprintf(stderr, "[preload] unregistered block state '%s' (tempId=%d) -> air\n", p.second.c_str(),
+                         p.first);
             lut[p.first] = airId;
         }
     }
