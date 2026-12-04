@@ -134,10 +134,14 @@ void OMSwapchainManager::reinit()
     // for the presentation engine to release an image, which shows up as
     // 60Hz-sized stalls in beginFrame (vkAcquireNextImageKHR).
     auto imageCount = supp.capabilities.minImageCount;
-    /*if (supp.capabilities.maxImageCount > 0)
+    if (supp.capabilities.maxImageCount > 0)
     {
         imageCount = supp.capabilities.maxImageCount;
-    }*/
+        if (imageCount > 3)
+        {
+            imageCount = 3;
+        }
+    }
 
     auto form = chooseSurfaceFormat(supp);
     this->format = form;
