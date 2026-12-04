@@ -30,6 +30,11 @@ OMRendererTaskOpenGL::OMRendererTaskOpenGL(OMRendererOpenGL *renderer) : common:
     gl->glGetIntegerv(GL_MINOR_VERSION, &minor);
 
     supportIndirect = (major > 4 || (major == 4 && minor >= 3)) && gl->glMultiDrawElementsIndirect != nullptr;
+
+    if (gl->glGenQueries && gl->glBeginQuery && gl->glEndQuery && gl->glGetQueryObjectui64v)
+    {
+        gl->glGenQueries(1, &gpuTimerQuery);
+    }
 }
 
 auto OMRendererTaskOpenGL::isSupportIndirect() const -> bool
@@ -38,6 +43,10 @@ auto OMRendererTaskOpenGL::isSupportIndirect() const -> bool
 }
 OMRendererTaskOpenGL::~OMRendererTaskOpenGL()
 {
+    if (gpuTimerQuery && gl->glDeleteQueries)
+    {
+        gl->glDeleteQueries(1, &gpuTimerQuery);
+    }
     gl->glDeleteVertexArrays(vaos.size(), vaos.data());
 }
 static auto convert(common::OMRendererPipelineBlendOp o) -> GLenum
@@ -684,6 +693,14 @@ void OMRendererTaskOpenGL::popDebugTag()
 
 void OMRendererTaskOpenGL::execute()
 {
+    // GL_TIME_ELAPSED around the replayed command stream. Results are read only
+    // on explicit collection, so the render thread never stalls here.
+    const bool timing = gpuTimerQuery != 0;
+    if (timing)
+    {
+        gl->glBeginQuery(GL_TIME_ELAPSED, gpuTimerQuery);
+    }
+
     for (auto &op : ops)
     {
         switch (op.type)
@@ -821,6 +838,21 @@ void OMRendererTaskOpenGL::execute()
             gl->glDrawElementsIndirect(op.args[0], op.args[1], op.ptrArgs[0]);
             break;
         }
+    }
+
+    if (timing)
+    {
+        gl->glEndQuery(GL_TIME_ELAPSED);
+    }
+}
+
+void OMRendererTaskOpenGL::collectGpuTiming()
+{
+    if (gpuTimerQuery && gl->glGetQueryObjectui64v)
+    {
+        GLuint64 ns = 0;
+        gl->glGetQueryObjectui64v(gpuTimerQuery, GL_QUERY_RESULT, &ns);
+        setGpuTimeNs(static_cast<uint64_t>(ns));
     }
 }
 } // namespace openminecraft::renderer::opengl

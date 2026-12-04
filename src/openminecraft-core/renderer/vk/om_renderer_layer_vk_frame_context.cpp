@@ -157,7 +157,7 @@ auto OMRendererFrameContextVk::present(util::OMTicker *ticker) -> bool
         std::optional<util::OMTickerScope> scope;
         if (ticker)
         {
-            scope.emplace(*ticker, "vk_frame_present/queue_present");
+            scope.emplace(*ticker, "queue_present");
         }
         result = renderer->queues.second.presentKHR(info);
     }

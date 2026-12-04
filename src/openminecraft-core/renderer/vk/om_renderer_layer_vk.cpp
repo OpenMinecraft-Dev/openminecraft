@@ -191,7 +191,7 @@ OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::stri
         swapchainManager = std::make_shared<swapchain::OMSwapchainManager>(
             surface, [&]() -> swapchain::OMSwapchainCap { return getSwapchainCap(); }, queueFamilyIndex, logicalDevice,
             allocator, window, vsync);
-        framesInFlight = swapchainManager->swapchainImageViews.size();
+        framesInFlight = swapchainManager->swapchainImageViews.size() + 1;
     }
     catch (SystemError &e)
     {
@@ -700,6 +700,22 @@ auto OMRendererVk::getSwapchainCap() -> swapchain::OMSwapchainCap
     }
 }
 
+void OMRendererVk::prepareGpuTaskTimings()
+{
+    if (timestampSupported)
+    {
+        // Dump-only path: make sure every submitted timestamp has completed
+        // before reading the per-task query pools.
+        try
+        {
+            logicalDevice.waitIdle();
+        }
+        catch (SystemError &)
+        {
+        }
+    }
+}
+
 auto OMRendererVk::deviceQueueFetch() -> OMResult<std::any, std::string>
 {
     try
@@ -937,6 +953,16 @@ auto OMRendererVk::deviceSelection(std::function<int(std::vector<std::string>)> 
         const uint32_t gfam = static_cast<uint32_t>(graphics);
         const uint32_t pfam = static_cast<uint32_t>(present);
         const uint32_t tfam = static_cast<uint32_t>(transfer);
+
+        timestampSupported = fmly[gfam].timestampValidBits > 0;
+        // timestampPeriod is a device limit, not a queue-family property.
+        // Use the local devtarget here: the OMRendererVk::physicalDevice
+        // member is only assigned by the caller after deviceSelection()
+        // returns, so querying it here would pass a null handle to the loader.
+        timestampPeriodNs = devtarget.getProperties().limits.timestampPeriod;
+
+        logger->debug("GPU timestamps: supported={} validBits={} period={}ns", timestampSupported,
+                      fmly[gfam].timestampValidBits, timestampPeriodNs);
 
         graphicsQueueIndex = 0;
         presentQueueIndex = 0;

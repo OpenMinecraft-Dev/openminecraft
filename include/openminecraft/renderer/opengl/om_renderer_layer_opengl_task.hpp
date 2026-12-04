@@ -112,7 +112,10 @@ class OMRendererTaskOpenGL : public common::OMRendererTask
 
     void execute();
 
+    void collectGpuTiming() override;
+
     OMRendererResourceSetOpenGL *resourceSet = nullptr;
+    GLuint gpuTimerQuery = 0;
 
   private:
     auto primitiveType() -> GLenum;

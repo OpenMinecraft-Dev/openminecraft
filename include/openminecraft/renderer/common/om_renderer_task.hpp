@@ -7,6 +7,7 @@
 #include "openminecraft/renderer/common/om_renderer_resource_set.hpp"
 #include "openminecraft/renderer/common/om_renderer_rendertarget.hpp"
 #include "openminecraft/renderer/om_renderer_object.hpp"
+#include <atomic>
 #include <cstdint>
 #include <vector>
 namespace openminecraft::renderer
@@ -249,6 +250,28 @@ class OMRendererTask : public OMRendererObject
         return Task;
     }
 
+    // Last measured GPU execution time for this task, in nanoseconds.
+    // Backends write it during collectGpuTiming(); external code may read it at
+    // any time (0 means "not measured / unsupported").
+    auto gpuTimeNs() const -> uint64_t
+    {
+        return gpuTimeNsValue.load(std::memory_order_relaxed);
+    }
+    auto gpuTimeMs() const -> float
+    {
+        return static_cast<float>(static_cast<double>(gpuTimeNs()) / 1.0e6);
+    }
+    void setGpuTimeNs(uint64_t ns)
+    {
+        gpuTimeNsValue.store(ns, std::memory_order_relaxed);
+    }
+
+    // Fetch the backend's latest query result into gpuTimeNs(). Called only on
+    // explicit collection (e.g. ticker dump), so blocking backends are fine.
+    virtual void collectGpuTiming()
+    {
+    }
+
     inline auto dependOn(OMRendererTask *task) -> OMRendererTask *
     {
         dependTasks.push_back(task);
@@ -292,6 +315,7 @@ class OMRendererTask : public OMRendererObject
   private:
     bool disabledState = false;
     std::vector<OMRendererTask *> dependTasks;
+    std::atomic<uint64_t> gpuTimeNsValue{0};
 };
 } // namespace openminecraft::renderer::common
 
