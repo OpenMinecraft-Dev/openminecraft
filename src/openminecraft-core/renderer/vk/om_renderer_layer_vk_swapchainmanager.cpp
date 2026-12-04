@@ -22,10 +22,9 @@ namespace openminecraft::renderer::vk::swapchain
 {
 OMSwapchainManager::OMSwapchainManager(SurfaceKHR surface, std::function<OMSwapchainCap()> fetch,
                                        std::pair<uint32_t, uint32_t> families, Device dev,
-                                       AllocationCallbacks callbacks, void *window, bool vsync,
-                                       uint32_t minImageCount)
+                                       AllocationCallbacks callbacks, void *window, bool vsync)
     : surface(surface), families(std::move(families)), fetch(std::move(fetch)), device(dev), callbacks(callbacks),
-      window(window), vsync(vsync), minImageCount(minImageCount), logger("OMSwapchainManager", this)
+      window(window), vsync(vsync), logger("OMSwapchainManager", this)
 {
     OMSwapchainManager::reinit();
 }
@@ -134,8 +133,8 @@ void OMSwapchainManager::reinit()
     // have in flight. With imageCount == framesInFlight every acquire must wait
     // for the presentation engine to release an image, which shows up as
     // 60Hz-sized stalls in beginFrame (vkAcquireNextImageKHR).
-    auto imageCount = std::max(minImageCount, supp.capabilities.minImageCount + 1);
-    if (supp.capabilities.maxImageCount > 0 && imageCount > supp.capabilities.maxImageCount)
+    auto imageCount = supp.capabilities.minImageCount;
+    if (supp.capabilities.maxImageCount > 0)
     {
         imageCount = supp.capabilities.maxImageCount;
     }

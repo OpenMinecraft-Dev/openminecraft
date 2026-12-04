@@ -24,7 +24,7 @@ class OMSwapchainManager : public util::OMReinitable
   public:
     OMSwapchainManager(::vk::SurfaceKHR surface, std::function<OMSwapchainCap()> fetch,
                        std::pair<uint32_t, uint32_t> families, ::vk::Device dev, ::vk::AllocationCallbacks callbacks,
-                       void *window, bool vsync, uint32_t minImageCount);
+                       void *window, bool vsync);
     static auto chooseSurfaceFormat(OMSwapchainCap cap) -> ::vk::SurfaceFormatKHR;
     auto chooseExtent(OMSwapchainCap &cap) -> ::vk::Extent2D;
     static auto choosePresentMode(const OMSwapchainCap &cap, bool vsync) -> ::vk::PresentModeKHR;
@@ -47,7 +47,6 @@ class OMSwapchainManager : public util::OMReinitable
     ::vk::AllocationCallbacks callbacks;
     void *window;
     bool vsync = false;
-    uint32_t minImageCount = 3;
 
     uint32_t swapchainImageCount;
     std::vector<::vk::Image> swapchainImages;

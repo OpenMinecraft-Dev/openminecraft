@@ -190,7 +190,8 @@ OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::stri
     {
         swapchainManager = std::make_shared<swapchain::OMSwapchainManager>(
             surface, [&]() -> swapchain::OMSwapchainCap { return getSwapchainCap(); }, queueFamilyIndex, logicalDevice,
-            allocator, window, vsync, static_cast<uint32_t>(framesInFlight + 1));
+            allocator, window, vsync);
+        framesInFlight = swapchainManager->swapchainImageViews.size();
     }
     catch (SystemError &e)
     {
@@ -466,12 +467,10 @@ void OMRendererVk::recordBufferSyncCommand()
         }
     }
 
-    cmd.pipelineBarrier(PipelineStageFlagBits::eTransfer, PipelineStageFlagBits::eAllGraphics,
-                        DependencyFlags{}, MemoryBarrier(AccessFlagBits::eTransferWrite,
-                                                         AccessFlagBits::eShaderRead |
-                                                             AccessFlagBits::eVertexAttributeRead |
-                                                             AccessFlagBits::eUniformRead |
-                                                             AccessFlagBits::eIndexRead),
+    cmd.pipelineBarrier(PipelineStageFlagBits::eTransfer, PipelineStageFlagBits::eAllGraphics, DependencyFlags{},
+                        MemoryBarrier(AccessFlagBits::eTransferWrite,
+                                      AccessFlagBits::eShaderRead | AccessFlagBits::eVertexAttributeRead |
+                                          AccessFlagBits::eUniformRead | AccessFlagBits::eIndexRead),
                         {}, {});
     cmd.end();
     syncCommandReady[thisFrame] = true;
@@ -563,8 +562,7 @@ void OMRendererVk::render(OMTicker &t)
 
             cmdBuffers.clear();
 
-            if (i == 0 && syncCommandReady.size() > static_cast<size_t>(thisFrame) &&
-                syncCommandReady[thisFrame])
+            if (i == 0 && syncCommandReady.size() > static_cast<size_t>(thisFrame) && syncCommandReady[thisFrame])
             {
                 cmdBuffers.push_back(syncCommandBuffers[thisFrame]);
                 syncCommandReady[thisFrame] = false;
