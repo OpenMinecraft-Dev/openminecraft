@@ -328,8 +328,7 @@ void OMRendererTaskVk::finish()
         throw OMRendererException(VkErrorTranslate(e, "openminecraft.renderer.vk.err.task"));
     }
 }
-void OMRendererTaskVk::copyDepthTo(common::OMRendererRenderTarget *source,
-                               common::OMRendererRenderTarget *destination)
+void OMRendererTaskVk::copyDepthTo(common::OMRendererRenderTarget *source, common::OMRendererRenderTarget *destination)
 {
     try
     {
@@ -361,8 +360,6 @@ void OMRendererTaskVk::copyDepthTo(common::OMRendererRenderTarget *source,
             return;
         }
 
-        // vkCmdPipelineBarrier / vkCmdCopyImage 不能出现在 render pass 内部：先把当前 pass 结束掉，
-        // 下一次 bindTarget 看到 isResolved == true 会直接开新 pass。
         if (begin && !isResolved)
         {
             commandBuffer.endRenderPass();
@@ -378,10 +375,6 @@ void OMRendererTaskVk::copyDepthTo(common::OMRendererRenderTarget *source,
         const auto depthReadWrite =
             AccessFlagBits::eDepthStencilAttachmentRead | AccessFlagBits::eDepthStencilAttachmentWrite;
 
-        // 注意 vk::ImageMemoryBarrier 的构造参数顺序是
-        // (srcAccessMask, dstAccessMask, oldLayout, newLayout, srcQueueFamily, dstQueueFamily, image, range)，
-        // old/new layout、src/dst access、src/dst stage 必须一一对应，否则验证层会报
-        // "dstAccessMask is not supported by stage mask" 以及后续 copyImage 的 layout 不匹配。
         auto barrier = [&](OMRendererTextureVk *texture, ImageLayout oldLayout, ImageLayout newLayout,
                            PipelineStageFlags srcStage, AccessFlags srcAccess, PipelineStageFlags dstStage,
                            AccessFlags dstAccess) {
@@ -393,8 +386,7 @@ void OMRendererTaskVk::copyDepthTo(common::OMRendererRenderTarget *source,
         // DEPTH_STENCIL_ATTACHMENT_OPTIMAL -> TRANSFER_SRC / TRANSFER_DST
         barrier(srcDepth, ImageLayout::eDepthStencilAttachmentOptimal, ImageLayout::eTransferSrcOptimal, depthStage,
                 depthWrite, PipelineStageFlagBits::eTransfer, AccessFlagBits::eTransferRead);
-        // 目标深度图会被整张覆盖，所以用 UNDEFINED 作为旧布局：无论它是首次使用（UNDEFINED）还是
-        // 上一帧留下的 DEPTH_STENCIL_ATTACHMENT_OPTIMAL，都是合法的转换起点。
+
         barrier(dstDepth, ImageLayout::eUndefined, ImageLayout::eTransferDstOptimal, depthStage, depthWrite,
                 PipelineStageFlagBits::eTransfer, AccessFlagBits::eTransferWrite);
 
@@ -405,7 +397,6 @@ void OMRendererTaskVk::copyDepthTo(common::OMRendererRenderTarget *source,
         commandBuffer.copyImage(srcDepth->image, ImageLayout::eTransferSrcOptimal, dstDepth->image,
                                 ImageLayout::eTransferDstOptimal, {copy});
 
-        // 拷完切回深度附件：后续 render pass 的 initialLayout 是 DEPTH_STENCIL_ATTACHMENT_OPTIMAL。
         barrier(srcDepth, ImageLayout::eTransferSrcOptimal, ImageLayout::eDepthStencilAttachmentOptimal,
                 PipelineStageFlagBits::eTransfer, AccessFlagBits::eTransferRead, depthStage, depthReadWrite);
         barrier(dstDepth, ImageLayout::eTransferDstOptimal, ImageLayout::eDepthStencilAttachmentOptimal,
