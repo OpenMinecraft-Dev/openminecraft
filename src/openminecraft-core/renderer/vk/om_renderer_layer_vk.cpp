@@ -467,11 +467,9 @@ void OMRendererVk::recordBufferSyncCommand()
         }
     }
 
-    cmd.pipelineBarrier(PipelineStageFlagBits::eTransfer, PipelineStageFlagBits::eAllGraphics, DependencyFlags{},
-                        MemoryBarrier(AccessFlagBits::eTransferWrite,
-                                      AccessFlagBits::eShaderRead | AccessFlagBits::eVertexAttributeRead |
-                                          AccessFlagBits::eUniformRead | AccessFlagBits::eIndexRead),
-                        {}, {});
+    cmd.pipelineBarrier(PipelineStageFlagBits::eTransfer,
+                        PipelineStageFlagBits::eVertexInput | PipelineStageFlagBits::eVertexShader, {},
+                        MemoryBarrier(AccessFlagBits::eTransferWrite, AccessFlagBits::eUniformRead), {}, {});
     cmd.end();
     syncCommandReady[thisFrame] = true;
 }
