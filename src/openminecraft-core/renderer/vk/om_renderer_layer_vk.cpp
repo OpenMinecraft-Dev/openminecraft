@@ -191,7 +191,11 @@ OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::stri
         swapchainManager = std::make_shared<swapchain::OMSwapchainManager>(
             surface, [&]() -> swapchain::OMSwapchainCap { return getSwapchainCap(); }, queueFamilyIndex, logicalDevice,
             allocator, window, vsync);
-        framesInFlight = swapchainManager->swapchainImageViews.size() + 1;
+        // Keep one swapchain image free for presentation. Using images + 1
+        // lets the CPU get an extra frame ahead; vkQueuePresentKHR then blocks
+        // on the image's render-finished semaphore and shows up as a present
+        // spike even when the present engine itself is idle.
+        framesInFlight = static_cast<int>(std::max<size_t>(2, swapchainManager->swapchainImageViews.size() - 1));
     }
     catch (SystemError &e)
     {
