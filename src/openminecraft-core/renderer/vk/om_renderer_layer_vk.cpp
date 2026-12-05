@@ -894,27 +894,17 @@ auto OMRendererVk::deviceSelection(std::function<int(std::vector<std::string>)> 
         }
 
         int32_t present = -1;
-        // Prefer the graphics family for presentation when it supports the
-        // surface. Using a separate present family creates a CONCURRENT
-        // swapchain; the WSI then has to transfer image ownership between the
-        // graphics and present families, which Vulkan validation reports as a
-        // missing release/acquire pair. Keeping both on one family lets the
-        // swapchain stay EXCLUSIVE and removes ownership transfers entirely.
-        if (supportsPresent[static_cast<uint32_t>(graphics)])
+        // Use a dedicated present family when one exists. Sharing the graphics
+        // family makes the swapchain EXCLUSIVE, but can serialize presentation
+        // with graphics work and turns queue_present into a frame hotspot.
+        for (uint32_t i = 0; i < familyCount; ++i)
         {
-            present = graphics;
-        }
-        else
-        {
-            for (uint32_t i = 0; i < familyCount; ++i)
+            if (!usable(i) || !supportsPresent[i] || static_cast<int32_t>(i) == graphics)
             {
-                if (!usable(i) || !supportsPresent[i] || static_cast<int32_t>(i) == graphics)
-                {
-                    continue;
-                }
-                present = static_cast<int32_t>(i);
-                break;
+                continue;
             }
+            present = static_cast<int32_t>(i);
+            break;
         }
 
         if (present < 0)
