@@ -14,7 +14,6 @@ layout(location = 5) out float voxFactor;
 layout(location = 6) flat out vec3 voxColormap;
 
 #include "basics/structs/camera.glsl"
-uniform sampler2DArray inTexture;
 uniform samplerBuffer inChunkPos;
 
 #define VOXEL_X (((voxelPos) >> 28) & 15)
@@ -54,15 +53,9 @@ uniform samplerBuffer inChunkPos;
 
 // Rotation is restricted to 22.5-degree steps. Look the sin/cos pair up
 // instead of issuing sin/cos per vertex. x = sin(angle), y = cos(angle).
-const vec2 voxRotationTable[8] = vec2[8](
-    vec2(-0.70710678, 0.70710678),
-    vec2(-0.38268343, 0.92387953),
-    vec2(0.0, 1.0),
-    vec2(0.38268343, 0.92387953),
-    vec2(0.70710678, 0.70710678),
-    vec2(0.92387953, 0.38268343),
-    vec2(1.0, 0.0),
-    vec2(0.92387953, -0.38268343));
+const vec2 voxRotationTable[8] =
+    vec2[8](vec2(-0.70710678, 0.70710678), vec2(-0.38268343, 0.92387953), vec2(0.0, 1.0), vec2(0.38268343, 0.92387953),
+            vec2(0.70710678, 0.70710678), vec2(0.92387953, 0.38268343), vec2(1.0, 0.0), vec2(0.92387953, -0.38268343));
 
 vec3 rotateX(vec3 v, vec2 sc)
 {
@@ -104,11 +97,6 @@ void main()
         gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
         return;
     }
-
-    // Keep the sampler statically used: Vulkan drops unused descriptor
-    // bindings, which makes the pipeline layout and the bound resource set
-    // disagree. The value itself is intentionally unused.
-    float unused = float(textureSize(inTexture, 0).x);
 
     int rotationAxis = VOXEL_RAXIS;
     vec3 rotationCenter = vec3(float(VOXEL_RCENTERX) / 16 * (VOXEL_RCENTERXNEG == 1 ? -1 : 1),

@@ -13,10 +13,10 @@ layout(location = 0) out vec4 outColor;
 #include "basics/fog.glsl"
 
 #include "basics/structs/camera.glsl"
-uniform sampler2DArray inTexture;
 uniform samplerBuffer inChunkPos;
 #include "basics/structs/fog.glsl"
 uniform sampler2D inLightmap;
+uniform sampler2DArray inTexture;
 
 void main()
 {

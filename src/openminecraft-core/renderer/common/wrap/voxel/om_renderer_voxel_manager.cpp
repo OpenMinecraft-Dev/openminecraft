@@ -209,14 +209,14 @@ OMVoxelManager::OMVoxelManager(
         renderer->createPipeline()
             ->input(UniformBuffer)
             ->inputName("Camera")
-            ->input(ImageSampler)
-            ->inputName("inTexture")
             ->input(UniformTexelBuffer)
             ->inputName("inChunkPos")
             ->input(UniformBuffer)
             ->inputName("FogData")
             ->input(ImageSampler)
             ->inputName("inLightmap")
+            ->input(ImageSampler)
+            ->inputName("inTexture")
             ->output(cutoutTargetMS->target())
             ->samples(samples)
             ->setCullMode(renderer::common::Back)
@@ -290,14 +290,14 @@ OMVoxelManager::OMVoxelManager(
         renderer->createPipeline()
             ->input(UniformBuffer)
             ->inputName("Camera")
-            ->input(ImageSampler)
-            ->inputName("inTexture")
             ->input(UniformTexelBuffer)
             ->inputName("inChunkPos")
             ->input(UniformBuffer)
             ->inputName("FogData")
             ->input(ImageSampler)
             ->inputName("inLightmap")
+            ->input(ImageSampler)
+            ->inputName("inTexture")
             ->output(translucentTargetMS->target())
             ->samples(samples)
             ->setCullMode(renderer::common::None)
@@ -668,10 +668,10 @@ OMVoxelManager::OMVoxelManager(
     starBaseData = OMRendererBufferRef(renderer, "voxel.starBase");
     renderer->registerBuffer(starBaseData.getTag(), Uniform, sizeof(float) * 2);
 
-    resources(pipeline)->bindInput(1, textureAtlas);
-    resources(pipeline)->bindInput(2, chunkMetadataBuffer);
-    resources(pipeline)->bindInput(3, fogdata);
-    resources(pipeline)->bindInput(4, lightmap->colorTexture());
+    resources(pipeline)->bindInput(1, chunkMetadataBuffer);
+    resources(pipeline)->bindInput(2, fogdata);
+    resources(pipeline)->bindInput(3, lightmap->colorTexture());
+    resources(pipeline)->bindInput(4, textureAtlas);
 
     resources(complexPipeline)->bindInput(1, textureAtlas);
     resources(complexPipeline)->bindInput(2, textureAtlasSecondary);
@@ -685,10 +685,10 @@ OMVoxelManager::OMVoxelManager(
     resources(fluidPipeline)->bindInput(4, fogdata);
     resources(fluidPipeline)->bindInput(5, lightmap->colorTexture());
 
-    resources(translucentPipeline)->bindInput(1, textureAtlas);
-    resources(translucentPipeline)->bindInput(2, chunkMetadataBuffer);
-    resources(translucentPipeline)->bindInput(3, fogdata);
-    resources(translucentPipeline)->bindInput(4, lightmap->colorTexture());
+    resources(translucentPipeline)->bindInput(1, chunkMetadataBuffer);
+    resources(translucentPipeline)->bindInput(2, fogdata);
+    resources(translucentPipeline)->bindInput(3, lightmap->colorTexture());
+    resources(translucentPipeline)->bindInput(4, textureAtlas);
 
     resources(translucentComplexPipeline)->bindInput(1, textureAtlas);
     resources(translucentComplexPipeline)->bindInput(2, textureAtlasSecondary);
@@ -1708,10 +1708,10 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
             renderer->registerBuffer(chunkMetadataBuffer.getTag(), UniformTexel,
                                      static_cast<uint64_t>(chunkManager->numChunks()) * sizeof(glm::vec4) * 2);
             chunkMetadataBuffer->format = basics::Vec4f;
-            resources(pipeline)->bindInput(2, chunkMetadataBuffer);
+            resources(pipeline)->bindInput(1, chunkMetadataBuffer);
             resources(complexPipeline)->bindInput(3, chunkMetadataBuffer);
             resources(fluidPipeline)->bindInput(3, chunkMetadataBuffer);
-            resources(translucentPipeline)->bindInput(2, chunkMetadataBuffer);
+            resources(translucentPipeline)->bindInput(1, chunkMetadataBuffer);
             resources(translucentComplexPipeline)->bindInput(3, chunkMetadataBuffer);
             resources(translucentFluidPipeline)->bindInput(3, chunkMetadataBuffer);
             chunkMetadataBufferReallocated = true;
