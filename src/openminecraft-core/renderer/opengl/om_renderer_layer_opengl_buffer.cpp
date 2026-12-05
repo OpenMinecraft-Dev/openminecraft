@@ -88,8 +88,9 @@ static auto convertFrom(common::basics::OMVertexPropType type) -> GLenum
     }
 }
 
-OMRendererBufferOpenGL::OMRendererBufferOpenGL(common::OMBufferUsage usage, uint64_t length, OMRendererOpenGL *renderer)
-    : common::OMRendererBuffer(usage, length, renderer), renderer(renderer), length(length), usage(usage)
+OMRendererBufferOpenGL::OMRendererBufferOpenGL(common::OMBufferUsage usage, uint64_t length,
+                                               OMRendererOpenGL *renderer, common::OMBufferLocation location)
+    : common::OMRendererBuffer(usage, length, renderer, location), renderer(renderer), length(length), usage(usage)
 {
     renderer->gl.glGenBuffers(1, &buffer);
 
@@ -118,9 +119,12 @@ void OMRendererBufferOpenGL::updateData(void *src)
 
     if (length > 0)
     {
-        renderer->gl.glBufferData(convertFrom(usage), length, src,
-                                  (usage == common::VertexData || usage == common::VertexIndex) ? GL_STATIC_DRAW
-                                                                                                : GL_DYNAMIC_DRAW);
+        // OpenGL has no explicit device-local allocation. Use an immutable
+        // static hint for DeviceLocal and a dynamic hint for Host; the driver
+        // still owns the physical placement.
+        const auto resolved = common::resolveBufferLocation(usage, length, this->location);
+        const GLenum hint = resolved == common::OMBufferLocation::DeviceLocal ? GL_STATIC_DRAW : GL_DYNAMIC_DRAW;
+        renderer->gl.glBufferData(convertFrom(usage), length, src, hint);
     }
 
     if (usage == common::UniformTexel && texel != 0)

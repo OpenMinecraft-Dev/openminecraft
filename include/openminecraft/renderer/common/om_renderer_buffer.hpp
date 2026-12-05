@@ -13,6 +13,13 @@ class OMRenderer;
 
 namespace openminecraft::renderer::common
 {
+enum class OMBufferLocation : uint8_t
+{
+    Auto,
+    DeviceLocal,
+    Host,
+};
+
 enum OMBufferUsage
 {
     VertexIndex,
@@ -25,13 +32,31 @@ enum OMBufferUsage
     Misc
 };
 
+inline auto resolveBufferLocation(OMBufferUsage usage, uint64_t length, OMBufferLocation location) -> OMBufferLocation
+{
+    if (location != OMBufferLocation::Auto)
+    {
+        return location;
+    }
+
+    // Large static geometry benefits from device-local memory. Small/dynamic
+    // buffers (UI instances, uniforms, metadata) stay host-visible.
+    if (usage == VertexData || usage == InstanceData || usage == VertexIndex)
+    {
+        return length >= 512 * 1024 ? OMBufferLocation::DeviceLocal : OMBufferLocation::Host;
+    }
+    return OMBufferLocation::Host;
+}
+
 class OMRendererBuffer : public OMRendererObject
 {
   public:
-    OMRendererBuffer(OMBufferUsage usage, uint64_t length, OMRenderer *renderer);
+    OMRendererBuffer(OMBufferUsage usage, uint64_t length, OMRenderer *renderer,
+                     OMBufferLocation location = OMBufferLocation::Auto);
     virtual ~OMRendererBuffer();
     const OMBufferUsage usage;
     const uint64_t length;
+    const OMBufferLocation location;
     void *data = nullptr;
     bool alwaysMapped = true;
     basics::OMVertexPropType format = basics::OMVertexPropType::Float;

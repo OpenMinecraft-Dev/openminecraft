@@ -359,7 +359,7 @@ auto OMRendererTextureVk::acquireUpdateSlot(uint64_t bytes) -> OMTextureUpdateSl
     if (updateSlot.capacity < bytes)
     {
         delete updateSlot.staging;
-        updateSlot.staging = renderer->allocateBuffer(common::Misc, bytes);
+        updateSlot.staging = renderer->allocateBuffer(common::Misc, bytes, common::OMBufferLocation::Host);
         updateSlot.capacity = bytes;
     }
 
@@ -631,7 +631,7 @@ auto OMRendererTextureVk::fetchData(uint64_t layer) -> std::shared_ptr<void>
         const ImageLayout currentLayout =
             uploaded[layer] ? ImageLayout::eShaderReadOnlyOptimal : ImageLayout::eUndefined;
 
-        auto staging = renderer->allocateBuffer(common::Misc, bytes);
+        auto staging = renderer->allocateBuffer(common::Misc, bytes, common::OMBufferLocation::Host);
         auto vkStaging = reinterpret_cast<OMRendererBufferVk *>(staging);
 
         auto cmdBuff = renderer->logicalDevice.allocateCommandBuffers(

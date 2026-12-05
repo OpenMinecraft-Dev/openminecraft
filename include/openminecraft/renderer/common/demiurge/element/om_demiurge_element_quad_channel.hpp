@@ -46,7 +46,7 @@ template <typename T> class OMDemiurgeQuadChannel : public OMDemiurgeChannel<T>
         {
             const std::string newTag = instanceTag + ".g" + std::to_string(++instanceGeneration);
             auto ninstanceBuffer = openminecraft::renderer::common::OMRendererBufferRef(renderer, newTag);
-            renderer->registerBuffer(newTag, InstanceData, this->bufferSize());
+            renderer->registerBuffer(newTag, InstanceData, this->bufferSize(), OMBufferLocation::Host);
             instanceBuffer->copyTo(ninstanceBuffer);
 
             renderer->unregisterBuffer(instanceBuffer.getTag());
@@ -161,7 +161,7 @@ template <typename T> class OMDemiurgeQuadChannel : public OMDemiurgeChannel<T>
 
         const std::string tag = instanceTag + ".g" + std::to_string(++instanceGeneration);
         instanceBuffer = openminecraft::renderer::common::OMRendererBufferRef(renderer, tag);
-        renderer->registerBuffer(tag, InstanceData, size);
+        renderer->registerBuffer(tag, InstanceData, size, OMBufferLocation::Host);
     }
 
     auto initPipeline(OMRendererBuffer *uniform, OMRendererRenderTarget *target, bool writeColor) -> void

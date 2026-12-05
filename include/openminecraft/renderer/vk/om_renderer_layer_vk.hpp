@@ -63,7 +63,8 @@ class OMRendererVk : public OMRenderer
     auto createGpuEvent() -> common::OMRendererGpuEvent * override;
     auto createGpuCpuBridge(bool signaled) -> common::OMRendererGpuCpuBridge * override;
     auto isFrameComplete(uint32_t frameIndex, uint64_t frameSerial) -> bool override;
-    auto allocateBuffer(common::OMBufferUsage usage, uint64_t length) -> common::OMRendererBuffer * override;
+    auto allocateBuffer(common::OMBufferUsage usage, uint64_t length, common::OMBufferLocation location)
+        -> common::OMRendererBuffer * override;
     void requestBufferSync(OMRendererBufferVk *buffer);
     void removeBufferSync(OMRendererBufferVk *buffer);
     void flushBufferUploads();

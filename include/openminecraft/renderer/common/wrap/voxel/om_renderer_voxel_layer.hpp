@@ -15,7 +15,8 @@ template <typename It> class OMVoxelLayer
   public:
     OMVoxelLayer(OMRenderer *renderer, std::string tag)
     {
-        voxelBuffer = new OMRendererSegBuf(renderer, std::move(tag), 1024 * 1024);
+        voxelBuffer =
+            new OMRendererSegBuf(renderer, std::move(tag), 1024 * 1024, OMBufferLocation::DeviceLocal);
         chunkBlocks.resize(1);
     }
     ~OMVoxelLayer()

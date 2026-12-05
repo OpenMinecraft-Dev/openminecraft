@@ -39,10 +39,11 @@ struct OMRendererSegBufBlock
 class OMRendererSegBuf
 {
   public:
-    OMRendererSegBuf(OMRenderer *renderer, std::string tag, uint32_t initialSize)
-        : renderer(renderer), bufferTag(std::move(tag)), totalSize(initialSize)
+    OMRendererSegBuf(OMRenderer *renderer, std::string tag, uint32_t initialSize,
+                     OMBufferLocation location = OMBufferLocation::Auto)
+        : renderer(renderer), bufferTag(std::move(tag)), totalSize(initialSize), location(location)
     {
-        renderer->registerBuffer(bufferTag, InstanceData, totalSize);
+        renderer->registerBuffer(bufferTag, InstanceData, totalSize, location);
         freeBlocks = {{0, totalSize}};
 
         shadow.resize(totalSize, 0);
@@ -228,6 +229,7 @@ class OMRendererSegBuf
     std::string bufferTag;
     uint32_t generation = 0;
     uint32_t totalSize;
+    OMBufferLocation location = OMBufferLocation::Auto;
 
     auto usedSize() -> uint32_t
     {
@@ -380,7 +382,7 @@ class OMRendererSegBuf
 
         const uint32_t grownBytes = newTotal - oldTotal;
         const std::string newTag = bufferTag + ".g" + std::to_string(++generation);
-        auto *newBuffer = renderer->registerBuffer(newTag, InstanceData, newTotal);
+        auto *newBuffer = renderer->registerBuffer(newTag, InstanceData, newTotal, location);
 
         // The shadow is authoritative: flushDirty may still have pending ranges
         // that the old GPU buffer does not contain yet. Copy the full CPU shadow,

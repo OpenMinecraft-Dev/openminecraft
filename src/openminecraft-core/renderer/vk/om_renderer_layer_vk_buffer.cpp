@@ -14,8 +14,9 @@ using namespace openminecraft::i18n::res;
 
 namespace openminecraft::renderer::vk
 {
-OMRendererBufferVk::OMRendererBufferVk(OMBufferUsage usage, uint64_t length, OMRendererVk *renderer)
-    : OMRendererBuffer(usage, length, reinterpret_cast<OMRenderer *>(renderer))
+OMRendererBufferVk::OMRendererBufferVk(OMBufferUsage usage, uint64_t length, OMRendererVk *renderer,
+                                       OMBufferLocation location)
+    : OMRendererBuffer(usage, length, reinterpret_cast<OMRenderer *>(renderer), location)
 {
     this->initialize();
 }
@@ -52,16 +53,6 @@ static auto isGeometryUsage(OMBufferUsage usage) -> bool
     return usage == VertexData || usage == InstanceData || usage == VertexIndex;
 }
 
-// UI/particle instance buffers are also InstanceData and can be small and
-// updated every frame. Only promote large chunk geometry to device-local;
-// otherwise every UI buffer update would take the staging + transfer + fence
-// path and show up as buffer-update time.
-static constexpr uint64_t deviceLocalMinBytes = 512 * 1024;
-
-static auto shouldUseDeviceLocal(OMBufferUsage usage, uint64_t length) -> bool
-{
-    return isGeometryUsage(usage) && length >= deviceLocalMinBytes;
-}
 
 static auto mapToUsageFlag(OMBufferUsage usage) -> BufferUsageFlags
 {
@@ -92,8 +83,9 @@ void OMRendererBufferVk::initialize()
     {
         auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
 
-        deviceLocal = shouldUseDeviceLocal(this->usage, this->length);
-        hostVisible = !deviceLocal;
+        const auto resolved = resolveBufferLocation(this->usage, this->length, this->location);
+        deviceLocal = resolved == OMBufferLocation::DeviceLocal;
+        hostVisible = resolved == OMBufferLocation::Host;
         alwaysMapped = hostVisible;
 
         std::vector<uint32_t> sharingFamilies;

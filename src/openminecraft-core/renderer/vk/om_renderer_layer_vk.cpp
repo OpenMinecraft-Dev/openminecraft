@@ -402,9 +402,10 @@ auto OMRendererVk::createPipeline() -> common::OMRendererPipeline *
     return new OMRendererPipelineVk(this);
 }
 
-auto OMRendererVk::allocateBuffer(common::OMBufferUsage usage, uint64_t length) -> common::OMRendererBuffer *
+auto OMRendererVk::allocateBuffer(common::OMBufferUsage usage, uint64_t length,
+                                  common::OMBufferLocation location) -> common::OMRendererBuffer *
 {
-    auto *buffer = new OMRendererBufferVk(usage, length, this);
+    auto *buffer = new OMRendererBufferVk(usage, length, this, location);
     syncBuffers.push_back(buffer);
     return buffer;
 }

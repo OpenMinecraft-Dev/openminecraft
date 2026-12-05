@@ -2,8 +2,9 @@
 
 namespace openminecraft::renderer::common
 {
-OMRendererBuffer::OMRendererBuffer(OMBufferUsage usage, uint64_t length, OMRenderer *renderer)
-    : usage(usage), length(length), renderer(renderer), logger("OMRendererBuffer", this)
+OMRendererBuffer::OMRendererBuffer(OMBufferUsage usage, uint64_t length, OMRenderer *renderer,
+                                   OMBufferLocation location)
+    : usage(usage), length(length), location(location), renderer(renderer), logger("OMRendererBuffer", this)
 {
     logger.info("{} bytes of buffer ({}) Allocated", length, usage);
 }

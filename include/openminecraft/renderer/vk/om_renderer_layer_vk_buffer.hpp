@@ -15,7 +15,8 @@ class OMRendererVk;
 class OMRendererBufferVk : public common::OMRendererBuffer
 {
   public:
-    OMRendererBufferVk(common::OMBufferUsage usage, uint64_t length, OMRendererVk *renderer);
+    OMRendererBufferVk(common::OMBufferUsage usage, uint64_t length, OMRendererVk *renderer,
+                       common::OMBufferLocation location = common::OMBufferLocation::Auto);
     ~OMRendererBufferVk() override;
 
     void updateData(void *src) override;

@@ -54,7 +54,8 @@ class OMRenderer
     // ---- Object registry: all buffers / textures / render targets are owned by the renderer and accessed by string
     // tag ----
 
-    auto registerBuffer(const std::string &tag, common::OMBufferUsage usage, uint64_t length)
+    auto registerBuffer(const std::string &tag, common::OMBufferUsage usage, uint64_t length,
+                        common::OMBufferLocation location = common::OMBufferLocation::Auto)
         -> common::OMRendererBuffer *
     {
         if (bufferRegistry.count(tag))
@@ -62,7 +63,7 @@ class OMRenderer
             throw std::logic_error("duplicate buffer tag: " + tag);
         }
 
-        auto *buffer = allocateBuffer(usage, length);
+        auto *buffer = allocateBuffer(usage, length, location);
         bufferRegistry[tag] = buffer;
         nameBuffer(tag);
         return buffer;
@@ -237,7 +238,9 @@ class OMRenderer
     {
         return lifeCycle.get();
     }
-    virtual auto allocateBuffer(common::OMBufferUsage usage, uint64_t length) -> common::OMRendererBuffer * = 0;
+    virtual auto allocateBuffer(common::OMBufferUsage usage, uint64_t length,
+                                common::OMBufferLocation location = common::OMBufferLocation::Auto)
+        -> common::OMRendererBuffer * = 0;
     inline auto allocateTexture(uint64_t width, uint64_t height, uint64_t mipmap, common::OMTextureType type,
                                 common::OMTextureArrangement arrangement) -> common::OMRendererTexture *
     {

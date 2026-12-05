@@ -54,7 +54,7 @@ auto OMDemiurgeShaderSceneChannel::submitTask(OMRendererTask *task, uint32_t lay
     {
         const std::string newTag = instanceTag + ".g" + std::to_string(++instanceGeneration);
         auto newBuffer = openminecraft::renderer::common::OMRendererBufferRef(renderer, newTag);
-        renderer->registerBuffer(newTag, InstanceData, this->bufferSize());
+        renderer->registerBuffer(newTag, InstanceData, this->bufferSize(), OMBufferLocation::Host);
 
         if (instanceBuffer->length > 0)
         {

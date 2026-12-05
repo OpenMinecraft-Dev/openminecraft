@@ -10,7 +10,8 @@ namespace openminecraft::renderer::opengl
 class OMRendererBufferOpenGL : public common::OMRendererBuffer
 {
   public:
-    OMRendererBufferOpenGL(common::OMBufferUsage usage, uint64_t length, OMRendererOpenGL *);
+    OMRendererBufferOpenGL(common::OMBufferUsage usage, uint64_t length, OMRendererOpenGL *,
+                           common::OMBufferLocation location = common::OMBufferLocation::Auto);
     ~OMRendererBufferOpenGL() override;
 
     void updateData(void *src) override;

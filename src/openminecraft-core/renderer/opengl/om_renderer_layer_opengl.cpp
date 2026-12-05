@@ -238,9 +238,10 @@ auto OMRendererOpenGL::driver() -> std::string
     }
     return "<unknown>";
 }
-auto OMRendererOpenGL::allocateBuffer(common::OMBufferUsage usage, uint64_t length) -> common::OMRendererBuffer *
+auto OMRendererOpenGL::allocateBuffer(common::OMBufferUsage usage, uint64_t length,
+                                      common::OMBufferLocation location) -> common::OMRendererBuffer *
 {
-    return new OMRendererBufferOpenGL(usage, length, this);
+    return new OMRendererBufferOpenGL(usage, length, this, location);
 }
 auto OMRendererOpenGL::allocateTexture(uint64_t width, uint64_t height, uint64_t layers, uint64_t mipmap,
                                        common::OMTextureType type, common::OMTextureArrangement arr)
