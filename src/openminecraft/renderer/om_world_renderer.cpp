@@ -339,10 +339,6 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
 
     format.nextGroup()->decideStruct();
 
-    uniformBuffer = openminecraft::renderer::common::OMRendererBufferRef(renderer, "world.uniform");
-    renderer->registerBuffer(uniformBuffer.getTag(), Uniform, sizeof(glm::mat4));
-    auto model = glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(1.0f, 0.0f, 0.0f));
-    uniformBuffer->updateData(&model);
     cameraBuffer = openminecraft::renderer::common::OMRendererBufferRef(renderer, "world.camera");
     renderer->registerBuffer(cameraBuffer.getTag(), Uniform, sizeof(glm::mat4) + sizeof(glm::vec4));
 

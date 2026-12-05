@@ -56,7 +56,7 @@ class OMWorldRenderer : public OMRendererHandler
     auto getTick() -> int;
 
     // INFO: these are the resource handles used for rendering
-    openminecraft::renderer::common::OMRendererBufferRef uniformBuffer, voxelModelBuffer, cameraBuffer;
+    openminecraft::renderer::common::OMRendererBufferRef voxelModelBuffer, cameraBuffer;
     wrap::OMRendererTempTarget *tempTarget;
     wrap::voxel::OMVoxelManager *voxelManager;
     data::OMTextureAtlas *textureAtlas;
