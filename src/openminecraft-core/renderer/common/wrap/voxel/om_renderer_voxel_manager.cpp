@@ -217,6 +217,8 @@ OMVoxelManager::OMVoxelManager(
             ->inputName("inLightmap")
             ->input(ImageSampler)
             ->inputName("inTexture")
+            ->input(ImageSampler)
+            ->inputName("inTextureSec")
             ->output(cutoutTargetMS->target())
             ->samples(samples)
             ->setCullMode(renderer::common::Back)
@@ -298,6 +300,8 @@ OMVoxelManager::OMVoxelManager(
             ->inputName("inLightmap")
             ->input(ImageSampler)
             ->inputName("inTexture")
+            ->input(ImageSampler)
+            ->inputName("inTextureSec")
             ->output(translucentTargetMS->target())
             ->samples(samples)
             ->setCullMode(renderer::common::None)
@@ -672,6 +676,7 @@ OMVoxelManager::OMVoxelManager(
     resources(pipeline)->bindInput(2, fogdata);
     resources(pipeline)->bindInput(3, lightmap->colorTexture());
     resources(pipeline)->bindInput(4, textureAtlas);
+    resources(pipeline)->bindInput(5, textureAtlasSecondary);
 
     resources(complexPipeline)->bindInput(1, chunkMetadataBuffer);
     resources(complexPipeline)->bindInput(2, fogdata);
@@ -689,6 +694,7 @@ OMVoxelManager::OMVoxelManager(
     resources(translucentPipeline)->bindInput(2, fogdata);
     resources(translucentPipeline)->bindInput(3, lightmap->colorTexture());
     resources(translucentPipeline)->bindInput(4, textureAtlas);
+    resources(translucentPipeline)->bindInput(5, textureAtlasSecondary);
 
     resources(translucentComplexPipeline)->bindInput(1, chunkMetadataBuffer);
     resources(translucentComplexPipeline)->bindInput(2, fogdata);

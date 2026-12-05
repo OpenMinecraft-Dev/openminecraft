@@ -13,6 +13,7 @@ layout(location = 1) out vec4 outReveal;
 
 #include "basics/fog.glsl"
 #include "basics/depthweight.glsl"
+
 #include "basics/structs/camera.glsl"
 uniform samplerBuffer inChunkPos;
 #include "basics/structs/fog.glsl"
