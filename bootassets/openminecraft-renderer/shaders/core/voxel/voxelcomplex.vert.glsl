@@ -15,8 +15,6 @@ layout(location = 6) flat out int voxSecondaryTex;
 layout(location = 7) flat out vec3 voxColormap;
 
 #include "basics/structs/camera.glsl"
-uniform sampler2DArray inTexture;
-uniform sampler2DArray inTextureSec;
 uniform samplerBuffer inChunkPos;
 
 #define VOXEL_X (((voxelBasics) >> 28) & 15)
@@ -84,9 +82,6 @@ void main()
         gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
         return;
     }
-
-    // Keep both primary and secondary samplers statically used for Vulkan.
-    float unused = float(textureSize(inTexture, 0).x + textureSize(inTextureSec, 0).x);
 
     float rotationAngle = voxelRotationAngle;
     int rotationAxis = VOXEL_RAXIS;

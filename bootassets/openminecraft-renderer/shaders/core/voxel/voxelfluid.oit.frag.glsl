@@ -14,19 +14,14 @@ layout(location = 1) out vec4 outReveal;
 #include "basics/fog.glsl"
 #include "basics/depthweight.glsl"
 #include "basics/structs/camera.glsl"
-uniform sampler2DArray inTexture;
-uniform sampler2DArray inTextureSec;
 uniform samplerBuffer inChunkPos;
 #include "basics/structs/fog.glsl"
 uniform sampler2D inLightmap;
+uniform sampler2DArray inTexture;
+uniform sampler2DArray inTextureSec;
 
 void main()
 {
-    /*if (!gl_FrontFacing && abs(voxNormal.y) < 0.5)
-    {
-        discard;
-    }*/
-
     float unused2 = texelFetch(inChunkPos, 0).r;
 
     vec4 texColor;

@@ -14,8 +14,6 @@ layout(location = 5) flat out int voxSec;
 layout(location = 6) flat out vec3 voxColormap;
 
 #include "basics/structs/camera.glsl"
-uniform sampler2DArray inTexture;
-uniform sampler2DArray inTextureSec;
 uniform samplerBuffer inChunkPos;
 
 #define VOXEL_X (((voxelPos) >> 28) & 15)
@@ -41,9 +39,6 @@ void main()
         gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
         return;
     }
-
-    // Keep both primary and secondary samplers statically used for Vulkan.
-    float unused = float(textureSize(inTexture, 0).x) * float(textureSize(inTextureSec, 0).x);
 
     float bx = float(VOXEL_X);
     float by = float(VOXEL_Y);
@@ -91,8 +86,7 @@ void main()
     worldPos += worldPosOffset;
 
     int idx = int(uv.x) << 1 | int(uv.y);
-    vec4 heights = vec4(float(VOXEL_FLUIDH(0)), float(VOXEL_FLUIDH(1)),
-                        float(VOXEL_FLUIDH(2)), float(VOXEL_FLUIDH(3)));
+    vec4 heights = vec4(float(VOXEL_FLUIDH(0)), float(VOXEL_FLUIDH(1)), float(VOXEL_FLUIDH(2)), float(VOXEL_FLUIDH(3)));
     vec4 hn = heights * (1.0 / 255.0) - 1.0;
     float yoff = 0.0;
     if (VOXEL_FACING_AXIS == 2 && VOXEL_FACING_SIGN == 1)
