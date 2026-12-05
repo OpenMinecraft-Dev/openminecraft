@@ -422,6 +422,28 @@ void OMRendererVk::removeBufferSync(OMRendererBufferVk *buffer)
     syncBuffers.erase(std::remove(syncBuffers.begin(), syncBuffers.end(), buffer), syncBuffers.end());
 }
 
+void OMRendererVk::flushBufferUploads()
+{
+    // Geometry buffers are device-local. Their CPU writes are staged and copied
+    // with one reusable transfer command buffer per buffer. Submit all pending
+    // copies first so the transfers can overlap, then wait for their fences
+    // before the graphics queue starts consuming the buffers this frame.
+    for (auto *buffer : syncBuffers)
+    {
+        if (buffer != nullptr)
+        {
+            buffer->flushUpload();
+        }
+    }
+    for (auto *buffer : syncBuffers)
+    {
+        if (buffer != nullptr)
+        {
+            buffer->waitUpload();
+        }
+    }
+}
+
 void OMRendererVk::recordBufferSyncCommand()
 {
     bool any = false;
@@ -516,6 +538,7 @@ void OMRendererVk::render(OMTicker &t)
 
     auto lastError = Result::eSuccess;
     t.push("vk_render");
+    flushBufferUploads();
     if (needRebuild)
     {
         goto rebuild;
@@ -538,6 +561,8 @@ void OMRendererVk::render(OMTicker &t)
             t.pop();
         }
         t.pop();
+
+        flushBufferUploads();
 
         t.push("vk_frame_begin");
         if (!frame->beginFrame(&t))
@@ -1152,6 +1177,18 @@ OMRendererVk::~OMRendererVk()
             }
         }
         this->clearTasks();
+
+        // Device-local geometry buffers own reusable command buffers allocated
+        // from tempCommandPoolTransfer. Release them before destroying the pool;
+        // their destructors run later from clearRegistry().
+        for (auto *buffer : syncBuffers)
+        {
+            if (buffer != nullptr)
+            {
+                buffer->releaseUploadResources();
+            }
+        }
+
         logicalDevice.destroyCommandPool(tempCommandPool, allocator);
         logicalDevice.destroyCommandPool(tempCommandPoolTransfer, allocator);
         delete defaultTarget;

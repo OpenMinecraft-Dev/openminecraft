@@ -209,9 +209,13 @@ OMRendererTextureVk::OMRendererTextureVk(uint64_t width, uint64_t height, uint64
         auto memprop = renderer->physicalDevice.getMemoryProperties();
         format = fromCommonUsage(arr);
         std::vector<uint32_t> fams;
-        if (renderer->queueFamilyIndex.first != renderer->transferQueueIndex)
+        // Sharing is per queue FAMILY, not per queue index. The old check
+        // compared the graphics family to transferQueueIndex, so textures could
+        // be created EXCLUSIVE while the transfer queue lived in another
+        // family; that requires ownership transfers which were never emitted.
+        if (renderer->queueFamilyIndex.first != renderer->transferQueueFamily)
         {
-            fams.push_back(renderer->transferQueueIndex);
+            fams.push_back(renderer->transferQueueFamily);
             fams.push_back(renderer->queueFamilyIndex.first);
         }
         image = renderer->logicalDevice.createImage(

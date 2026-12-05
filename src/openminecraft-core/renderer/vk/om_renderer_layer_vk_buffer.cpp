@@ -47,6 +47,11 @@ static auto defFlags() -> MemoryPropertyFlags
     return MemoryPropertyFlagBits::eHostVisible | MemoryPropertyFlagBits::eHostCoherent;
 }
 
+static auto isGeometryUsage(OMBufferUsage usage) -> bool
+{
+    return usage == VertexData || usage == InstanceData || usage == VertexIndex;
+}
+
 static auto mapToUsageFlag(OMBufferUsage usage) -> BufferUsageFlags
 {
     switch (usage)
@@ -75,25 +80,156 @@ void OMRendererBufferVk::initialize()
     try
     {
         auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
+
+        deviceLocal = isGeometryUsage(this->usage);
+        hostVisible = !deviceLocal;
+        alwaysMapped = hostVisible;
+
+        std::vector<uint32_t> sharingFamilies;
+        SharingMode sharingMode = SharingMode::eExclusive;
+        if (deviceLocal && renderer->queueFamilyIndex.first != renderer->transferQueueFamily)
+        {
+            // The transfer queue writes the buffer and the graphics queue reads
+            // it. Concurrent sharing avoids a queue-family ownership transfer
+            // for a buffer that is uploaded repeatedly.
+            sharingFamilies.push_back(renderer->transferQueueFamily);
+            sharingFamilies.push_back(renderer->queueFamilyIndex.first);
+            sharingMode = SharingMode::eConcurrent;
+        }
+
         this->buffer = renderer->logicalDevice.createBuffer(
-            BufferCreateInfo({}, this->length, mapToUsageFlag(this->usage), SharingMode::eExclusive),
+            BufferCreateInfo({}, this->length, mapToUsageFlag(this->usage), sharingMode, sharingFamilies),
             renderer->allocator);
 
         auto memprop = renderer->physicalDevice.getMemoryProperties();
 
         auto req = renderer->logicalDevice.getBufferMemoryRequirements(this->buffer);
+        const auto memoryFlags = deviceLocal ? MemoryPropertyFlagBits::eDeviceLocal : defFlags();
         this->bufferMemory = renderer->logicalDevice.allocateMemory(
-            MemoryAllocateInfo(req.size, findMemoryType(req.memoryTypeBits, defFlags(), memprop)), renderer->allocator);
+            MemoryAllocateInfo(req.size, findMemoryType(req.memoryTypeBits, memoryFlags, memprop)), renderer->allocator);
         renderer->logicalDevice.bindBufferMemory(this->buffer, this->bufferMemory, 0);
 
-        if (alwaysMapped)
+        if (hostVisible)
         {
             data = renderer->logicalDevice.mapMemory(this->bufferMemory, 0, this->length);
+        }
+        else
+        {
+            ensureUploadResources();
         }
     }
     catch (SystemError &e)
     {
         throw OMRendererException(VkErrorTranslate(e, "openminecraft.renderer.vk.err.buffer"));
+    }
+}
+
+void OMRendererBufferVk::ensureUploadResources()
+{
+    if (!deviceLocal || stagingBuffer || this->length == 0)
+    {
+        return;
+    }
+
+    auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
+    const auto memprop = renderer->physicalDevice.getMemoryProperties();
+
+    stagingBuffer = renderer->logicalDevice.createBuffer(
+        BufferCreateInfo({}, this->length, BufferUsageFlagBits::eTransferSrc, SharingMode::eExclusive),
+        renderer->allocator);
+    auto req = renderer->logicalDevice.getBufferMemoryRequirements(stagingBuffer);
+    stagingMemory = renderer->logicalDevice.allocateMemory(
+        MemoryAllocateInfo(req.size, findMemoryType(req.memoryTypeBits, defFlags(), memprop)), renderer->allocator);
+    renderer->logicalDevice.bindBufferMemory(stagingBuffer, stagingMemory, 0);
+    stagingData = renderer->logicalDevice.mapMemory(stagingMemory, 0, this->length);
+    if (stagingData != nullptr)
+    {
+        std::memset(stagingData, 0, this->length);
+    }
+
+    uploadCommandBuffer = renderer->logicalDevice.allocateCommandBuffers(
+        CommandBufferAllocateInfo(renderer->tempCommandPoolTransfer, CommandBufferLevel::ePrimary, 1))[0];
+    uploadFence = renderer->logicalDevice.createFence(FenceCreateInfo(FenceCreateFlagBits::eSignaled),
+                                                       renderer->allocator);
+}
+
+void OMRendererBufferVk::releaseUploadResources()
+{
+    auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
+
+    if (uploadFence)
+    {
+        renderer->logicalDevice.destroyFence(uploadFence, renderer->allocator);
+        uploadFence = nullptr;
+    }
+    if (uploadCommandBuffer)
+    {
+        renderer->logicalDevice.freeCommandBuffers(renderer->tempCommandPoolTransfer, uploadCommandBuffer);
+        uploadCommandBuffer = nullptr;
+    }
+    if (stagingData)
+    {
+        renderer->logicalDevice.unmapMemory(stagingMemory);
+        stagingData = nullptr;
+    }
+    if (stagingBuffer)
+    {
+        renderer->logicalDevice.destroyBuffer(stagingBuffer, renderer->allocator);
+        renderer->logicalDevice.freeMemory(stagingMemory, renderer->allocator);
+        stagingBuffer = nullptr;
+        stagingMemory = nullptr;
+    }
+    uploadPending = false;
+    uploadInFlight = false;
+}
+
+void OMRendererBufferVk::waitUpload()
+{
+    if (!deviceLocal || !uploadInFlight || !uploadFence)
+    {
+        return;
+    }
+
+    auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
+    try
+    {
+        (void)renderer->logicalDevice.waitForFences(1, &uploadFence, true, std::numeric_limits<uint64_t>::max());
+        uploadInFlight = false;
+    }
+    catch (SystemError &e)
+    {
+        throw OMRendererException(VkErrorTranslate(e, "openminecraft.renderer.vk.err.waitfence"));
+    }
+}
+
+void OMRendererBufferVk::flushUpload()
+{
+    if (!deviceLocal || !uploadPending || this->length == 0)
+    {
+        return;
+    }
+
+    ensureUploadResources();
+    // The staging buffer and command buffer are both reused, so the previous
+    // transfer must have completed before they can be overwritten/re-recorded.
+    waitUpload();
+
+    auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
+    try
+    {
+        uploadCommandBuffer.reset({});
+        uploadCommandBuffer.begin(CommandBufferBeginInfo(CommandBufferUsageFlagBits::eOneTimeSubmit));
+        uploadCommandBuffer.copyBuffer(stagingBuffer, buffer, BufferCopy(0, 0, this->length));
+        uploadCommandBuffer.end();
+
+        (void)renderer->logicalDevice.resetFences(1, &uploadFence);
+        renderer->transferQueue.submit(SubmitInfo({}, {}, {}, 1, &uploadCommandBuffer), uploadFence);
+        uploadInFlight = true;
+        uploadPending = false;
+    }
+    catch (SystemError &e)
+    {
+        throw OMRendererException(VkErrorTranslate(e, "openminecraft.renderer.vk.err.buffer.update"));
     }
 }
 
@@ -104,6 +240,7 @@ void OMRendererBufferVk::release() const
         auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
 
         const_cast<OMRendererBufferVk *>(this)->releaseSecondary();
+        const_cast<OMRendererBufferVk *>(this)->releaseUploadResources();
 
         if (alwaysMapped)
         {
@@ -239,6 +376,15 @@ void OMRendererBufferVk::updateData(void *src)
             return;
         }
 
+        if (deviceLocal)
+        {
+            ensureUploadResources();
+            waitUpload();
+            std::memcpy(stagingData, src, this->length);
+            uploadPending = true;
+            return;
+        }
+
         if (alwaysMapped)
         {
             if (std::memcmp(data, src, length) == 0)
@@ -289,6 +435,16 @@ void OMRendererBufferVk::moveDataPart(uint64_t target, uint64_t original, uint64
             return;
         }
 
+        if (deviceLocal)
+        {
+            ensureUploadResources();
+            waitUpload();
+            std::memmove(reinterpret_cast<uint8_t *>(stagingData) + target,
+                         reinterpret_cast<uint8_t *>(stagingData) + original, length);
+            uploadPending = true;
+            return;
+        }
+
         if (alwaysMapped)
         {
             std::memmove(reinterpret_cast<uint8_t *>(data) + target, reinterpret_cast<uint8_t *>(data) + original,
@@ -327,6 +483,15 @@ void OMRendererBufferVk::updateDataPart(void *src, uint64_t offset, uint64_t len
             return;
         }
 
+        if (deviceLocal)
+        {
+            ensureUploadResources();
+            waitUpload();
+            std::memcpy(reinterpret_cast<uint8_t *>(stagingData) + offset, src, length);
+            uploadPending = true;
+            return;
+        }
+
         if (alwaysMapped)
         {
             if (std::memcmp(reinterpret_cast<void *>(reinterpret_cast<uintptr_t>(data) + offset), src, length) == 0)
@@ -354,6 +519,16 @@ auto OMRendererBufferVk::fetchData() -> std::shared_ptr<void>
     try
     {
         auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
+
+        if (deviceLocal)
+        {
+            ensureUploadResources();
+            flushUpload();
+            waitUpload();
+            std::shared_ptr<void> result(std::malloc(this->length), [](void *p) { std::free(p); });
+            std::memcpy(result.get(), stagingData, this->length);
+            return result;
+        }
 
         renderer->queues.first.waitIdle();
 
@@ -384,7 +559,13 @@ void OMRendererBufferVk::copyTo(OMRendererBuffer *dst)
     {
         auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
 
-        if (alwaysMapped)
+        if (deviceLocal)
+        {
+            ensureUploadResources();
+            waitUpload();
+            dst->updateDataPart(stagingData, 0, length);
+        }
+        else if (alwaysMapped)
         {
             dst->updateDataPart(data, 0, length);
         }

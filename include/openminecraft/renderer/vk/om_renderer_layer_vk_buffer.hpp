@@ -30,6 +30,15 @@ class OMRendererBufferVk : public common::OMRendererBuffer
     auto hasPendingSync(uint32_t slot) const -> bool;
     void recordSyncCopy(::vk::CommandBuffer cmd, uint32_t slot);
 
+    // Device-local geometry buffers stage CPU writes in a persistently mapped
+    // buffer and flush them with one reusable transfer command buffer.
+    void flushUpload();
+    void waitUpload();
+
+    // Must be called while the renderer's transfer command pool is still alive;
+    // the normal destructor path runs after the renderer has destroyed its pools.
+    void releaseUploadResources();
+
   private:
     void initialize();
     void release() const;
@@ -37,6 +46,17 @@ class OMRendererBufferVk : public common::OMRendererBuffer
     void releaseSecondary();
     void prepareSecondarySlot(uint32_t slot);
     void invalidateOtherSecondarySlots(uint32_t slot);
+    void ensureUploadResources();
+
+    bool deviceLocal = false;
+    bool hostVisible = true;
+    bool uploadPending = false;
+    bool uploadInFlight = false;
+    ::vk::Buffer stagingBuffer;
+    ::vk::DeviceMemory stagingMemory;
+    void *stagingData = nullptr;
+    ::vk::CommandBuffer uploadCommandBuffer;
+    ::vk::Fence uploadFence;
 
     std::vector<::vk::Buffer> secondaryBuffers;
     std::vector<::vk::DeviceMemory> secondaryMemories;
