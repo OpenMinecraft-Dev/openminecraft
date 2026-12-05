@@ -1,6 +1,6 @@
 # Changelog
 
-本项目的版本变更记录。
+所有本项目的更改。
 
 ## v0.0.0.5 - 2026-12-05
 
@@ -9,7 +9,6 @@
 ### Added
 
 - [Renderer] 新增 shader binding group。
-- [Debug] 新增 instanced ticker，用于按实例统计渲染耗时。
 - [Debug] 新增 chunk compiler queue、worker busy、每秒编译数等调试信息。
 - [Chunk] 区块编译优先级改为 3D 空间距离，使表层区块优先编译。
 - [Assets] 新增纹理图集相关调整与若干缺失方块注册。
@@ -33,7 +32,6 @@
 - [Chunk] 修复区块边界 dirty 状态竞态，避免邻居加载后漏编译。
 - [Chunk] 修复 chunk compiler 内部模型查询、邻居缓存和 pack 性能问题。
 - [Chunk] 修复未注册方块回退到石头的问题，未知方块改为空气。
-- [Renderer] 修复 OpenGL task 计时在 Apple 平台始终返回 0 的问题。
 
 ---
 
@@ -43,7 +41,7 @@
 
 ### Added
 
-- [UI] 新增 Demiurge dialog、simple dialog、tooltip、输入框和进度条。
+- [UI] 新增 Demiurge dialog、tooltip、输入框和进度条。
 - [UI] 新增 clip system。
 - [Renderer] 新增 frame context。
 - [Renderer] 新增水 / 岩浆雾效。
