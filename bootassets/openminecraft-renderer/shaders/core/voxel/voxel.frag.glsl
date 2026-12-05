@@ -2,7 +2,6 @@
 #extension GL_ARB_separate_shader_objects : enable
 
 layout(location = 0) in vec2 voxTexCoord;
-layout(location = 1) in vec3 voxNormal;
 layout(location = 2) in float voxTexLayer;
 layout(location = 3) in float voxAoLevel;
 layout(location = 4) in vec2 voxLight;
@@ -21,7 +20,6 @@ uniform sampler2D inLightmap;
 
 void main()
 {
-    mat4 unused = camera.viewProj;
     float unused2 = texelFetch(inChunkPos, 0).r;
 
     float ao = mix(1.0, 0.2, voxAoLevel / 3.0);

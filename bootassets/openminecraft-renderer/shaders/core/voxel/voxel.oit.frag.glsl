@@ -2,7 +2,6 @@
 #extension GL_ARB_separate_shader_objects : enable
 
 layout(location = 0) in vec2 voxTexCoord;
-layout(location = 1) in vec3 voxNormal;
 layout(location = 2) in float voxTexLayer;
 layout(location = 3) in float voxAoLevel;
 layout(location = 4) in vec2 voxLight;
@@ -22,7 +21,6 @@ uniform sampler2D inLightmap;
 
 void main()
 {
-    mat4 unused = camera.viewProj;
     float unused2 = texelFetch(inChunkPos, 0).r;
 
     float ao = mix(1.0, 0.2, voxAoLevel / 3.0);
@@ -35,9 +33,9 @@ void main()
     vec3 result = voxFactor * ao * texColor.rgb * voxColormap;
 
     outReveal = vec4(texColor.a);
-    outColor = vec4(fog_gen(vec4(result.rgb * texture(inLightmap, voxLight).rgb, texColor.a), fog.fogStart, fog.fogEnd,
-                            vec3(fog.fogR, fog.fogG, fog.fogB), 0.0)
-                            .rgb *
-                        texColor.a * depthweight_weight(),
-                    texColor.a * depthweight_weight());
+    float depthWeight = depthweight_weight();
+    vec3 fogged = fog_gen_rgb(result.rgb * texture(inLightmap, voxLight).rgb, fog.fogStart, fog.fogEnd,
+                              vec3(fog.fogR, fog.fogG, fog.fogB));
+    float alphaWeight = texColor.a * depthWeight;
+    outColor = vec4(fogged * texColor.a * depthWeight, alphaWeight);
 }

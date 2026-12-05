@@ -2,7 +2,6 @@
 #extension GL_ARB_separate_shader_objects : enable
 
 layout(location = 0) in vec2 voxTexCoord;
-layout(location = 1) in vec3 voxNormal;
 layout(location = 2) in float voxTexLayer;
 layout(location = 3) in vec2 voxLight;
 layout(location = 4) in float voxFactor;
@@ -27,7 +26,6 @@ void main()
         discard;
     }*/
 
-    mat4 unused = camera.viewProj;
     float unused2 = texelFetch(inChunkPos, 0).r;
 
     vec4 texColor;
