@@ -52,6 +52,17 @@ static auto isGeometryUsage(OMBufferUsage usage) -> bool
     return usage == VertexData || usage == InstanceData || usage == VertexIndex;
 }
 
+// UI/particle instance buffers are also InstanceData and can be small and
+// updated every frame. Only promote large chunk geometry to device-local;
+// otherwise every UI buffer update would take the staging + transfer + fence
+// path and show up as buffer-update time.
+static constexpr uint64_t deviceLocalMinBytes = 512 * 1024;
+
+static auto shouldUseDeviceLocal(OMBufferUsage usage, uint64_t length) -> bool
+{
+    return isGeometryUsage(usage) && length >= deviceLocalMinBytes;
+}
+
 static auto mapToUsageFlag(OMBufferUsage usage) -> BufferUsageFlags
 {
     switch (usage)
@@ -81,7 +92,7 @@ void OMRendererBufferVk::initialize()
     {
         auto renderer = reinterpret_cast<OMRendererVk *>(this->renderer);
 
-        deviceLocal = isGeometryUsage(this->usage);
+        deviceLocal = shouldUseDeviceLocal(this->usage, this->length);
         hostVisible = !deviceLocal;
         alwaysMapped = hostVisible;
 
