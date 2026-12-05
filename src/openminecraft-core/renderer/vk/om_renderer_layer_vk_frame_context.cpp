@@ -102,6 +102,17 @@ auto OMRendererFrameContextVk::beginFrame(util::OMTicker *ticker) -> bool
     }
     catch (SystemError &e)
     {
+        // Vulkan-Hpp throws for some acquire results instead of returning them
+        // through the ResultValue (notably OUT_OF_DATE / SURFACE_LOST during a
+        // resize). These are expected control-flow results: report "frame not
+        // ready" so OMRendererVk::render takes its rebuild path. Wrapping them
+        // in OMRendererException escapes the render loop's SystemError handler
+        // and turns a resize into a fatal error.
+        const auto code = e.code().value();
+        if (code == VK_ERROR_OUT_OF_DATE_KHR || code == VK_ERROR_SURFACE_LOST_KHR || code == VK_SUBOPTIMAL_KHR)
+        {
+            return false;
+        }
         throw OMRendererException(VkErrorTranslate(e, "openminecraft.renderer.vk.err.nextimage"));
     }
 }
