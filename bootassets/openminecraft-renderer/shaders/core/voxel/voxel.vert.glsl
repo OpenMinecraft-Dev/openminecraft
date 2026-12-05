@@ -91,7 +91,7 @@ void main()
     float bx = float(VOXEL_X);
     float by = float(VOXEL_Y);
     float bz = float(VOXEL_Z);
-    vec2 orgin = VOXEL_FACING_SIGN == 1 ? vertexgen_quad_normal4() : vertexgen_quad_normal4_ccw();
+    vec2 orgin = VOXEL_FACING_SIGN == 1 ? vertexgen_quad_normal() : vertexgen_quad_normal_ccw();
     vec2 inv_or = vec2(1.0) - orgin;
     float sign = float(VOXEL_FACING_SIGN);
     vec3 worldPos;

@@ -78,9 +78,9 @@ void OMRendererRenderTargetVk::build()
 
             auto attachments = std::vector{
                 AttachmentDescription({}, renderer->swapchainManager->format.format, SampleCountFlagBits::e1,
-                                      AttachmentLoadOp::eClear, AttachmentStoreOp::eStore, AttachmentLoadOp::eDontCare,
-                                      AttachmentStoreOp::eDontCare, ImageLayout::eUndefined,
-                                      ImageLayout::ePresentSrcKHR),
+                                      AttachmentLoadOp::eDontCare, AttachmentStoreOp::eStore,
+                                      AttachmentLoadOp::eDontCare, AttachmentStoreOp::eDontCare,
+                                      ImageLayout::eUndefined, ImageLayout::ePresentSrcKHR),
                 AttachmentDescription({}, Format::eD32Sfloat, SampleCountFlagBits::e1, AttachmentLoadOp::eClear,
                                       AttachmentStoreOp::eDontCare, AttachmentLoadOp::eDontCare,
                                       AttachmentStoreOp::eDontCare, ImageLayout::eUndefined,

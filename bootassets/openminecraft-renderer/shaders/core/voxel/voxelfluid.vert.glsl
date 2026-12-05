@@ -46,7 +46,7 @@ void main()
     float bx = float(VOXEL_X);
     float by = float(VOXEL_Y);
     float bz = float(VOXEL_Z);
-    vec2 orgin = VOXEL_FACING_SIGN == 1 ? vertexgen_quad_normal4() : vertexgen_quad_normal4_ccw();
+    vec2 orgin = VOXEL_FACING_SIGN == 1 ? vertexgen_quad_normal() : vertexgen_quad_normal_ccw();
     vec2 inv_or = vec2(1.0) - orgin;
     float sign = float(VOXEL_FACING_SIGN);
     vec3 worldPos;
@@ -176,7 +176,8 @@ void main()
                 // The water_flow texture's flow runs along the V axis (world +Z on the top face).
                 // After rotating the sampling coordinate by A, the texture's world flow becomes (sin A, cos A),
                 // so aligning the flow with f requires A = atan2(f.x, f.y);
-                // the old code that used 0 degrees dominated by f.x was off by 90 degrees overall, with two sign errors on diagonals.
+                // the old code that used 0 degrees dominated by f.x was off by 90 degrees overall, with two sign errors
+                // on diagonals.
                 float angle = atan(f.x, f.y);
 
                 float cosA = cos(angle);
