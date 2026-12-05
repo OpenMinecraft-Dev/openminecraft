@@ -41,6 +41,8 @@ void main()
         gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
         return;
     }
+
+    // Keep both primary and secondary samplers statically used for Vulkan.
     float unused = float(textureSize(inTexture, 0).x) * float(textureSize(inTextureSec, 0).x);
 
     float bx = float(VOXEL_X);
@@ -89,64 +91,66 @@ void main()
     worldPos += worldPosOffset;
 
     int idx = int(uv.x) << 1 | int(uv.y);
-    float yoff = 0;
+    vec4 heights = vec4(float(VOXEL_FLUIDH(0)), float(VOXEL_FLUIDH(1)),
+                        float(VOXEL_FLUIDH(2)), float(VOXEL_FLUIDH(3)));
+    vec4 hn = heights * (1.0 / 255.0) - 1.0;
+    float yoff = 0.0;
     if (VOXEL_FACING_AXIS == 2 && VOXEL_FACING_SIGN == 1)
     {
-        yoff = VOXEL_FLUIDH(idx) / 255.0 - 1;
+        yoff = hn[idx];
     }
-    if (VOXEL_FACING_AXIS == 0 && VOXEL_FACING_SIGN == 0)
+    else if (VOXEL_FACING_AXIS == 0 && VOXEL_FACING_SIGN == 0)
     {
         if (idx == 0)
         {
-            yoff = VOXEL_FLUIDH(0) / 255.0 - 1;
+            yoff = hn[0];
             uv.y -= yoff;
         }
         else if (idx == 2)
         {
-            yoff = VOXEL_FLUIDH(1) / 255.0 - 1;
+            yoff = hn[1];
             uv.y -= yoff;
         }
     }
-    if (VOXEL_FACING_AXIS == 1 && VOXEL_FACING_SIGN == 0)
+    else if (VOXEL_FACING_AXIS == 1 && VOXEL_FACING_SIGN == 0)
     {
         if (idx == 0)
         {
-            yoff = VOXEL_FLUIDH(2) / 255.0 - 1;
+            yoff = hn[2];
             uv.y -= yoff;
         }
         else if (idx == 2)
         {
-            yoff = VOXEL_FLUIDH(0) / 255.0 - 1;
+            yoff = hn[0];
             uv.y -= yoff;
         }
     }
-    if (VOXEL_FACING_AXIS == 0 && VOXEL_FACING_SIGN == 1)
+    else if (VOXEL_FACING_AXIS == 0 && VOXEL_FACING_SIGN == 1)
     {
         if (idx == 0)
         {
-            yoff = VOXEL_FLUIDH(3) / 255.0 - 1;
+            yoff = hn[3];
             uv.y -= yoff;
         }
         else if (idx == 2)
         {
-            yoff = VOXEL_FLUIDH(2) / 255.0 - 1;
+            yoff = hn[2];
             uv.y -= yoff;
         }
     }
-    if (VOXEL_FACING_AXIS == 1 && VOXEL_FACING_SIGN == 1)
+    else if (VOXEL_FACING_AXIS == 1 && VOXEL_FACING_SIGN == 1)
     {
         if (idx == 0)
         {
-            yoff = VOXEL_FLUIDH(1) / 255.0 - 1;
+            yoff = hn[1];
             uv.y -= yoff;
         }
         else if (idx == 2)
         {
-            yoff = VOXEL_FLUIDH(3) / 255.0 - 1;
+            yoff = hn[3];
             uv.y -= yoff;
         }
     }
-
     by += yoff;
     worldPos += vec3(bx, by, bz);
 
@@ -159,13 +163,8 @@ void main()
 
         if (VOXEL_FACING_AXIS == 2 && VOXEL_FACING_SIGN == 1)
         {
-            float h0 = VOXEL_FLUIDH(0);
-            float h1 = VOXEL_FLUIDH(1);
-            float h2 = VOXEL_FLUIDH(2);
-            float h3 = VOXEL_FLUIDH(3);
-
-            float gradX = (h2 + h3) - (h0 + h1);
-            float gradZ = (h1 + h3) - (h0 + h2);
+            float gradX = (heights.z + heights.w) - (heights.x + heights.y);
+            float gradZ = (heights.y + heights.w) - (heights.x + heights.z);
             vec2 flowDir = vec2(-gradX, -gradZ);
 
             float flowLen = length(flowDir);
@@ -173,29 +172,19 @@ void main()
             {
                 vec2 f = flowDir / flowLen;
 
-                // The water_flow texture's flow runs along the V axis (world +Z on the top face).
-                // After rotating the sampling coordinate by A, the texture's world flow becomes (sin A, cos A),
-                // so aligning the flow with f requires A = atan2(f.x, f.y);
-                // the old code that used 0 degrees dominated by f.x was off by 90 degrees overall, with two sign errors
-                // on diagonals.
-                float angle = atan(f.x, f.y);
-
-                float cosA = cos(angle);
-                float sinA = sin(angle);
+                // f is already (sin A, cos A): the water_flow texture runs along +V,
+                // so the rotation angle A satisfies sin A = f.x, cos A = f.y.
+                // Rotate the centered UV directly instead of calling atan/sin/cos.
                 vec2 centered = uv - 0.5;
-                uv = vec2(centered.x * cosA - centered.y * sinA, centered.x * sinA + centered.y * cosA) + 0.5;
+                uv = vec2(centered.x * f.y - centered.y * f.x, centered.x * f.x + centered.y * f.y) + 0.5;
             }
         }
-        voxTexCoord = uv;
     }
-    else
-    {
-        voxTexCoord = uv;
-    }
-    voxNormal = normalize((vec4(norm * (VOXEL_FACING_SIGN == 0 ? -1 : 1), 0.0)).xyz);
+    voxTexCoord = uv;
+    voxNormal = norm * (VOXEL_FACING_SIGN == 0 ? -1.0 : 1.0);
     voxTexLayer = float(VOXEL_TEXTUREID);
 
-    voxLight = vec2(float(VOXEL_BL(idx)) / 15, float(VOXEL_SL(idx)) / 15);
+    voxLight = vec2(float(VOXEL_BL(idx)), float(VOXEL_SL(idx))) * (1.0 / 15.0);
     voxSec = VOXEL_FLUIDFLOW;
-    voxColormap = vec3(VOXEL_COLORMAP_R / 255.0, VOXEL_COLORMAP_G / 255.0, VOXEL_COLORMAP_B / 255.0);
+    voxColormap = vec3(float(VOXEL_COLORMAP_R), float(VOXEL_COLORMAP_G), float(VOXEL_COLORMAP_B)) * (1.0 / 255.0);
 }

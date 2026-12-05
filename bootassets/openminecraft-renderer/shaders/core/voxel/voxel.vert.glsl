@@ -52,21 +52,49 @@ uniform samplerBuffer inChunkPos;
 #define VOXEL_COLORMAP_G ((voxelType >> 8) & 0xff)
 #define VOXEL_COLORMAP_B ((voxelType) & 0xff)
 
-vec3 rotateVec(vec3 v, float angle, vec3 axis)
+// Rotation is restricted to 22.5-degree steps. Look the sin/cos pair up
+// instead of issuing sin/cos per vertex. x = sin(angle), y = cos(angle).
+const vec2 voxRotationTable[8] = vec2[8](
+    vec2(-0.70710678, 0.70710678),
+    vec2(-0.38268343, 0.92387953),
+    vec2(0.0, 1.0),
+    vec2(0.38268343, 0.92387953),
+    vec2(0.70710678, 0.70710678),
+    vec2(0.92387953, 0.38268343),
+    vec2(1.0, 0.0),
+    vec2(0.92387953, -0.38268343));
+
+vec3 rotateX(vec3 v, vec2 sc)
 {
-    float s = sin(angle);
-    float c = cos(angle);
-    float oc = 1.0 - c;
-    return v * c + cross(axis, v) * s + axis * dot(axis, v) * oc;
+    return vec3(v.x, v.y * sc.y - v.z * sc.x, v.y * sc.x + v.z * sc.y);
+}
+
+vec3 rotateY(vec3 v, vec2 sc)
+{
+    return vec3(v.x * sc.y + v.z * sc.x, v.y, -v.x * sc.x + v.z * sc.y);
+}
+
+vec3 rotateZ(vec3 v, vec2 sc)
+{
+    return vec3(v.x * sc.y - v.y * sc.x, v.x * sc.x + v.y * sc.y, v.z);
 }
 
 vec2 doRotate(vec2 uv)
 {
     int rota = VOXEL_ROTATION;
-    vec2 r1 = vec2(uv.y, 1 - uv.x);
-    vec2 r2 = vec2(r1.y, 1 - r1.x);
-    vec2 r3 = vec2(r2.y, 1 - r2.x);
-    return rota == 0 ? uv : (rota == 1 ? r1 : (rota == 2 ? r2 : r3));
+    if (rota == 0)
+    {
+        return uv;
+    }
+    if (rota == 1)
+    {
+        return vec2(uv.y, 1.0 - uv.x);
+    }
+    if (rota == 2)
+    {
+        return vec2(1.0 - uv.x, 1.0 - uv.y);
+    }
+    return vec2(1.0 - uv.y, uv.x);
 }
 
 void main()
@@ -76,15 +104,18 @@ void main()
         gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
         return;
     }
+
+    // Keep the sampler statically used: Vulkan drops unused descriptor
+    // bindings, which makes the pipeline layout and the bound resource set
+    // disagree. The value itself is intentionally unused.
     float unused = float(textureSize(inTexture, 0).x);
 
-    float rotationAngle = float(VOXEL_RANGLE - 2) * 22.5f;
     int rotationAxis = VOXEL_RAXIS;
     vec3 rotationCenter = vec3(float(VOXEL_RCENTERX) / 16 * (VOXEL_RCENTERXNEG == 1 ? -1 : 1),
                                float(VOXEL_RCENTERY) / 16 * (VOXEL_RCENTERYNEG == 1 ? -1 : 1),
                                float(VOXEL_RCENTERZ) / 16 * (VOXEL_RCENTERZNEG == 1 ? -1 : 1));
 
-    vec3 modelOffset = vec3(float(VOXEL_XD) / 16, float(VOXEL_YD) / 16, float(VOXEL_ZD) / 16);
+    vec3 modelOffset = vec3(float(VOXEL_XD), float(VOXEL_YD), float(VOXEL_ZD)) * 0.0625;
 
     float bx = float(VOXEL_X);
     float by = float(VOXEL_Y);
@@ -97,10 +128,10 @@ void main()
     vec3 norm;
     vec2 uv, oruv;
 
-    vec2 uv0 = vec2(float(VOXEL_U0) / 16, float(VOXEL_V0) / 16);
-    vec2 uv1 = vec2(float(VOXEL_U1) / 16, float(VOXEL_V1) / 16);
+    vec2 uv0 = vec2(float(VOXEL_U0), float(VOXEL_V0)) * 0.0625;
+    vec2 uv1 = vec2(float(VOXEL_U1), float(VOXEL_V1)) * 0.0625;
 
-    vec3 modelSize = vec3(float(VOXEL_SX) / 16, float(VOXEL_SY) / 16, float(VOXEL_SZ) / 16);
+    vec3 modelSize = vec3(float(VOXEL_SX), float(VOXEL_SY), float(VOXEL_SZ)) * 0.0625;
 
     switch (VOXEL_FACING_AXIS)
     {
@@ -145,15 +176,24 @@ void main()
     worldPos *= modelSize;
     worldPos += modelOffset;
 
-    vec3 rotAxis = vec3(0.0);
-    if (rotationAxis == 0)
-        rotAxis = vec3(1.0, 0.0, 0.0);
-    else if (rotationAxis == 1)
-        rotAxis = vec3(0.0, 1.0, 0.0);
-    else if (rotationAxis == 2)
-        rotAxis = vec3(0.0, 0.0, 1.0);
-
-    worldPos = rotateVec(worldPos - rotationCenter, radians(rotationAngle), rotAxis) + rotationCenter;
+    if (VOXEL_RANGLE != 2)
+    {
+        vec2 sc = voxRotationTable[VOXEL_RANGLE];
+        vec3 centered = worldPos - rotationCenter;
+        if (rotationAxis == 0)
+        {
+            centered = rotateX(centered, sc);
+        }
+        else if (rotationAxis == 1)
+        {
+            centered = rotateY(centered, sc);
+        }
+        else
+        {
+            centered = rotateZ(centered, sc);
+        }
+        worldPos = centered + rotationCenter;
+    }
 
     worldPos += vec3(bx, by, bz);
 
@@ -161,7 +201,7 @@ void main()
     gl_Position = camera.viewProj * vec4(worldPos + coff, 1.0);
 
     voxTexCoord = uv;
-    voxNormal = normalize((vec4(norm * (VOXEL_FACING_SIGN == 0 ? -1 : 1), 0.0)).xyz);
+    voxNormal = norm * (VOXEL_FACING_SIGN == 0 ? -1.0 : 1.0);
     voxTexLayer = float(VOXEL_TEXTUREID);
 
     // INFO: forwarding
@@ -171,11 +211,11 @@ void main()
     // (1, 1) -> ao4
     int idx = int(oruv.x) << 1 | int(oruv.y);
     voxAoLevel = VOXEL_AO(idx);
-    voxLight = vec2(float(VOXEL_BL(idx)) / 15, float(VOXEL_SL(idx)) / 15);
+    voxLight = vec2(float(VOXEL_BL(idx)), float(VOXEL_SL(idx))) * (1.0 / 15.0);
 
     if (VOXEL_SHADE == 0)
     {
         voxFactor = 1.0;
     }
-    voxColormap = vec3(VOXEL_COLORMAP_R / 255.0, VOXEL_COLORMAP_G / 255.0, VOXEL_COLORMAP_B / 255.0);
+    voxColormap = vec3(float(VOXEL_COLORMAP_R), float(VOXEL_COLORMAP_G), float(VOXEL_COLORMAP_B)) * (1.0 / 255.0);
 }

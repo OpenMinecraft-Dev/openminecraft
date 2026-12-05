@@ -44,21 +44,37 @@ uniform samplerBuffer inChunkPos;
 #define VOXEL_COLORMAP_G ((voxelType >> 8) & 0xff)
 #define VOXEL_COLORMAP_B ((voxelType) & 0xff)
 
-vec3 rotateVec(vec3 v, float angle, vec3 axis)
+vec3 rotateX(vec3 v, float s, float c)
 {
-    float s = sin(angle);
-    float c = cos(angle);
-    float oc = 1.0 - c;
-    return v * c + cross(axis, v) * s + axis * dot(axis, v) * oc;
+    return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c);
+}
+
+vec3 rotateY(vec3 v, float s, float c)
+{
+    return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
+}
+
+vec3 rotateZ(vec3 v, float s, float c)
+{
+    return vec3(v.x * c - v.y * s, v.x * s + v.y * c, v.z);
 }
 
 vec2 doRotate(vec2 uv)
 {
     int rota = VOXEL_ROTATION;
-    vec2 r1 = vec2(uv.y, 1 - uv.x);
-    vec2 r2 = vec2(r1.y, 1 - r1.x);
-    vec2 r3 = vec2(r2.y, 1 - r2.x);
-    return rota == 0 ? uv : (rota == 1 ? r1 : (rota == 2 ? r2 : r3));
+    if (rota == 0)
+    {
+        return uv;
+    }
+    if (rota == 1)
+    {
+        return vec2(uv.y, 1.0 - uv.x);
+    }
+    if (rota == 2)
+    {
+        return vec2(1.0 - uv.x, 1.0 - uv.y);
+    }
+    return vec2(1.0 - uv.y, uv.x);
 }
 
 void main()
@@ -68,13 +84,15 @@ void main()
         gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
         return;
     }
+
+    // Keep both primary and secondary samplers statically used for Vulkan.
     float unused = float(textureSize(inTexture, 0).x + textureSize(inTextureSec, 0).x);
 
     float rotationAngle = voxelRotationAngle;
     int rotationAxis = VOXEL_RAXIS;
-    vec3 rotationCenter = voxelRotationCenter;
+    vec3 rotationCenter = voxelRotationCenter * 0.0625;
 
-    vec3 modelOffset = voxelOffset / vec3(16.0f);
+    vec3 modelOffset = voxelOffset * 0.0625;
 
     float bx = float(VOXEL_X);
     float by = float(VOXEL_Y);
@@ -87,10 +105,10 @@ void main()
     vec3 norm;
     vec2 uv, oruv;
 
-    vec2 uv0 = voxelUV0 / vec2(16.0);
-    vec2 uv1 = voxelUV1 / vec2(16.0);
+    vec2 uv0 = voxelUV0 * 0.0625;
+    vec2 uv1 = voxelUV1 * 0.0625;
 
-    vec3 modelSize = voxelSize / vec3(16.0);
+    vec3 modelSize = voxelSize * 0.0625;
 
     switch (VOXEL_FACING_AXIS)
     {
@@ -137,23 +155,34 @@ void main()
 
     if (rotationAxis != 3)
     {
-        vec3 rotAxis = vec3(0.0);
+        float angle = radians(rotationAngle);
+        float s = sin(angle);
+        float c = cos(angle);
+        vec3 centered = worldPos - rotationCenter;
         if (rotationAxis == 0)
-            rotAxis = vec3(1.0, 0.0, 0.0);
+        {
+            centered = rotateX(centered, s, c);
+        }
         else if (rotationAxis == 1)
-            rotAxis = vec3(0.0, 1.0, 0.0);
-        else if (rotationAxis == 2)
-            rotAxis = vec3(0.0, 0.0, 1.0);
-
-        worldPos = rotateVec(worldPos - rotationCenter / vec3(16.0), radians(rotationAngle), rotAxis) +
-                   rotationCenter / vec3(16.0);
+        {
+            centered = rotateY(centered, s, c);
+        }
+        else
+        {
+            centered = rotateZ(centered, s, c);
+        }
+        worldPos = centered + rotationCenter;
     }
     else
     {
-        worldPos = rotateVec(worldPos - rotationCenter / vec3(16.0), radians(rotationAngle), vec3(1.0, 0.0, 0.0));
-        worldPos = rotateVec(worldPos, radians(voxelRotationAngleExt1), vec3(0.0, 1.0, 0.0));
-        worldPos =
-            rotateVec(worldPos, radians(voxelRotationAngleExt2), vec3(0.0, 0.0, 1.0)) + rotationCenter / vec3(16.0);
+        float a0 = radians(rotationAngle);
+        float a1 = radians(voxelRotationAngleExt1);
+        float a2 = radians(voxelRotationAngleExt2);
+        vec3 centered = worldPos - rotationCenter;
+        centered = rotateX(centered, sin(a0), cos(a0));
+        centered = rotateY(centered, sin(a1), cos(a1));
+        centered = rotateZ(centered, sin(a2), cos(a2));
+        worldPos = centered + rotationCenter;
     }
 
     worldPos += vec3(bx, by, bz);
@@ -162,7 +191,7 @@ void main()
     gl_Position = camera.viewProj * vec4(worldPos + coff, 1.0);
 
     voxTexCoord = uv;
-    voxNormal = normalize((vec4(norm * (VOXEL_FACING_SIGN == 0 ? -1 : 1), 0.0)).xyz);
+    voxNormal = norm * (VOXEL_FACING_SIGN == 0 ? -1.0 : 1.0);
     voxTexLayer = float(VOXEL_TEXTUREID);
 
     // INFO: forwarding
@@ -172,7 +201,7 @@ void main()
     // (1, 1) -> ao4
     int idx = int(oruv.x) << 1 | int(oruv.y);
     voxAoLevel = VOXEL_AO(idx);
-    voxLight = vec2(float(VOXEL_BL(idx)) / 15, float(VOXEL_SL(idx)) / 15);
+    voxLight = vec2(float(VOXEL_BL(idx)), float(VOXEL_SL(idx))) * (1.0 / 15.0);
 
     if (VOXEL_SHADE == 0)
     {
@@ -180,5 +209,5 @@ void main()
     }
 
     voxSecondaryTex = VOXEL_TEXSEC;
-    voxColormap = vec3(VOXEL_COLORMAP_R / 255.0, VOXEL_COLORMAP_G / 255.0, VOXEL_COLORMAP_B / 255.0);
+    voxColormap = vec3(float(VOXEL_COLORMAP_R), float(VOXEL_COLORMAP_G), float(VOXEL_COLORMAP_B)) * (1.0 / 255.0);
 }
