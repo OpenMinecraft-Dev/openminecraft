@@ -4,6 +4,7 @@
 #include "vulkan/vulkan_core.h"
 #include "vulkan/vulkan_enums.hpp"
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 #ifdef OM_VULKAN_DYNAMIC
 #define VULKAN_HPP_DISPATCH_LOADER_DYNAMIC 1
@@ -44,6 +45,10 @@ OMRendererVkValidation::OMRendererVkValidation(std::vector<LayerProperties> prop
 {
     logger = std::make_shared<log::OMLogger>("OMRendererVkValidation", this);
     enabled = false;
+    if (std::getenv("OM_VULKAN_VALIDATION_SKIP"))
+    {
+        return;
+    }
     for (auto p : props)
     {
         if (std::string(p.layerName.data()) == "VK_LAYER_KHRONOS_validation")
