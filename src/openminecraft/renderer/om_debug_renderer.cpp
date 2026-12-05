@@ -429,52 +429,71 @@ void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
     }
 
     util::OMTickerScope poseScope(ticker, "debug.afterFrame.pose");
-    auto m = camera->getPosRaw();
-    posTextNode->style("text", fmt::format("{} {} {} + {:.2f} {:.2f} {:.2f}", m.chunkx, m.chunky, m.chunkz, m.localx,
-                                           m.localy, m.localz));
-    float fx = std::abs(static_cast<float>(m.chunkx) * 16 + m.localx);
-    double dx = std::abs(static_cast<double>(m.chunkx) * 16 + m.localx);
-    float fz = std::abs(static_cast<float>(m.chunkz) * 16 + m.localz);
-    double dz = std::abs(static_cast<double>(m.chunkz) * 16 + m.localz);
-    povTextNode->style("text", fmt::format("Yaw {:.2f} Pitch {:.2f}", camera->getYaw(), camera->getPitch()));
-    precisionNode->style("text", fmt::format("float: {}", getUlpf(std::max(fx, fz))));
-    precisionNode2->style("text", fmt::format("double: {}", getUlp(std::max(dx, dz))));
 
-    tickNode->style("text", fmt::format("Tick: {}", gameTickFetch()));
-
-    if (chunkFetch && chunkInfoNode)
     {
-        const auto chunkState = chunkFetch();
-        chunkInfoNode->style("text", fmt::format("{} chunks / {} rendered", chunkState.first, chunkState.second));
+        util::OMTickerScope s(ticker, "debug.afterFrame.pose.camera");
+        auto m = camera->getPosRaw();
+        posTextNode->style("text", fmt::format("{} {} {} + {:.2f} {:.2f} {:.2f}", m.chunkx, m.chunky, m.chunkz,
+                                               m.localx, m.localy, m.localz));
+        povTextNode->style("text", fmt::format("Yaw {:.2f} Pitch {:.2f}", camera->getYaw(), camera->getPitch()));
     }
 
-    if (compilerQueueFetch && compilerQueueNode)
     {
-        uint64_t pending = compilerQueueFetch();
-        uint32_t busy = 0;
-        uint32_t total = 0;
-        if (compilerWorkerFetch)
+        util::OMTickerScope s(ticker, "debug.afterFrame.pose.precision");
+        auto m = camera->getPosRaw();
+        float fx = std::abs(static_cast<float>(m.chunkx) * 16 + m.localx);
+        double dx = std::abs(static_cast<double>(m.chunkx) * 16 + m.localx);
+        float fz = std::abs(static_cast<float>(m.chunkz) * 16 + m.localz);
+        double dz = std::abs(static_cast<double>(m.chunkz) * 16 + m.localz);
+        precisionNode->style("text", fmt::format("float: {}", getUlpf(std::max(fx, fz))));
+        precisionNode2->style("text", fmt::format("double: {}", getUlp(std::max(dx, dz))));
+    }
+
+    {
+        util::OMTickerScope s(ticker, "debug.afterFrame.pose.tick");
+        tickNode->style("text", fmt::format("Tick: {}", gameTickFetch()));
+    }
+
+    {
+        util::OMTickerScope s(ticker, "debug.afterFrame.pose.chunks");
+        if (chunkFetch && chunkInfoNode)
         {
-            const auto stats = compilerWorkerFetch();
-            busy = stats.first;
-            total = stats.second;
+            const auto chunkState = chunkFetch();
+            chunkInfoNode->style("text",
+                                 fmt::format("{} chunks / {} rendered", chunkState.first, chunkState.second));
         }
-        if (compiledChunksFetch)
+    }
+
+    {
+        util::OMTickerScope s(ticker, "debug.afterFrame.pose.compiler");
+        if (compilerQueueFetch && compilerQueueNode)
         {
-            const uint64_t nowCount = compiledChunksFetch();
-            const auto now = std::chrono::steady_clock::now();
-            const auto elapsed = std::chrono::duration<double>(now - lastCompiledRateTime).count();
-            if (elapsed >= 1.0)
+            uint64_t pending = compilerQueueFetch();
+            uint32_t busy = 0;
+            uint32_t total = 0;
+            if (compilerWorkerFetch)
             {
-                compiledChunksPerSecond =
-                    static_cast<uint64_t>(static_cast<double>(nowCount - lastCompiledChunks) / elapsed);
-                lastCompiledChunks = nowCount;
-                lastCompiledRateTime = now;
+                const auto stats = compilerWorkerFetch();
+                busy = stats.first;
+                total = stats.second;
             }
+            if (compiledChunksFetch)
+            {
+                const uint64_t nowCount = compiledChunksFetch();
+                const auto now = std::chrono::steady_clock::now();
+                const auto elapsed = std::chrono::duration<double>(now - lastCompiledRateTime).count();
+                if (elapsed >= 1.0)
+                {
+                    compiledChunksPerSecond =
+                        static_cast<uint64_t>(static_cast<double>(nowCount - lastCompiledChunks) / elapsed);
+                    lastCompiledChunks = nowCount;
+                    lastCompiledRateTime = now;
+                }
+            }
+            compilerQueueNode->style(
+                "text", fmt::format("Compiler queue: {} ({}/{} workers busy, {} chunks/s)", pending, busy, total,
+                                    compiledChunksPerSecond));
         }
-        compilerQueueNode->style(
-            "text", fmt::format("Compiler queue: {} ({}/{} workers busy, {} chunks/s)", pending, busy, total,
-                                compiledChunksPerSecond));
     }
 
     if (overdrawFetch)

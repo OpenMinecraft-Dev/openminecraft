@@ -538,7 +538,11 @@ void OMRendererVk::render(OMTicker &t)
 
     auto lastError = Result::eSuccess;
     t.push("vk_render");
+
+    t.push("vk_buffer_uploads");
     flushBufferUploads();
+    t.pop();
+
     if (needRebuild)
     {
         goto rebuild;
@@ -562,7 +566,9 @@ void OMRendererVk::render(OMTicker &t)
         }
         t.pop();
 
+        t.push("vk_buffer_uploads");
         flushBufferUploads();
+        t.pop();
 
         t.push("vk_frame_begin");
         if (!frame->beginFrame(&t))
@@ -576,7 +582,9 @@ void OMRendererVk::render(OMTicker &t)
         lifeCycle->setFrameTag(thisFrame, frame->currentFrameSerial());
         t.pop();
 
+        t.push("vk_buffer_sync");
         recordBufferSyncCommand();
+        t.pop();
 
         std::vector<CommandBuffer> cmdBuffers = {};
         for (int i = 0; i < layeredTasks.size(); ++i)
