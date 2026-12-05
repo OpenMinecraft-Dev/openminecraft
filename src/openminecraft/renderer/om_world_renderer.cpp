@@ -541,7 +541,7 @@ void OMWorldRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
             glm::vec4 nearFar;
         } cameraUniform = {camera->fetchProjMat() * camera->fetchViewMat(),
                            glm::vec4(basics::OMCamera::nearPlane, basics::OMCamera::farPlane, 0.0f, 0.0f)};
-        cameraBuffer->synced = true;
+        // cameraBuffer->synced = true;
         cameraBuffer->updateData(&cameraUniform);
     }
 

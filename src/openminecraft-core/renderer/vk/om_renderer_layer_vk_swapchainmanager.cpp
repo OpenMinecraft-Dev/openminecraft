@@ -129,10 +129,6 @@ void OMSwapchainManager::reinit()
         logger.info("  {}", ::vk::to_string(pm));
     }
 
-    // Keep at least one spare image beyond the number of frames the CPU can
-    // have in flight. With imageCount == framesInFlight every acquire must wait
-    // for the presentation engine to release an image, which shows up as
-    // 60Hz-sized stalls in beginFrame (vkAcquireNextImageKHR).
     auto imageCount = supp.capabilities.minImageCount;
     if (supp.capabilities.maxImageCount > 0)
     {

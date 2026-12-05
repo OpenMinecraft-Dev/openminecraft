@@ -58,7 +58,7 @@ baseinit:
     callbackInfo = {DebugReportFlagBitsEXT::eDebug | DebugReportFlagBitsEXT::eInformation |
                         DebugReportFlagBitsEXT::eWarning | DebugReportFlagBitsEXT::ePerformanceWarning |
                         DebugReportFlagBitsEXT::eError,
-                    PFN_DebugReportCallbackEXT(notifyNew), nullptr, nullptr};
+                    reinterpret_cast<PFN_DebugReportCallbackEXT>(notifyNew), nullptr, nullptr};
 }
 void OMRendererVkValidation::attachExts(std::vector<const char *> *data)
 {
