@@ -55,12 +55,10 @@ vec3 rotateVec(vec3 v, float angle, vec3 axis)
 vec2 doRotate(vec2 uv)
 {
     int rota = VOXEL_ROTATION;
-    while (rota > 0)
-    {
-        uv = vec2(uv.y, 1 - uv.x);
-        --rota;
-    }
-    return uv;
+    vec2 r1 = vec2(uv.y, 1 - uv.x);
+    vec2 r2 = vec2(r1.y, 1 - r1.x);
+    vec2 r3 = vec2(r2.y, 1 - r2.x);
+    return rota == 0 ? uv : (rota == 1 ? r1 : (rota == 2 ? r2 : r3));
 }
 
 void main()
@@ -119,7 +117,7 @@ void main()
     case 2: {
         worldPos = vec3(orgin.x, 0, inv_or.y);
         worldPosOffset = vec3(0, modelSize.y == 0 ? 0 : sign, 0);
-        norm = vec3(0.0, 0.5, 0.0);
+        norm = vec3(0.0, 1.0, 0.0);
         uv = vec2(orgin.x, inv_or.y);
         oruv = uv;
         uv = doRotate(uv);

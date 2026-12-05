@@ -5,6 +5,7 @@
 #include "openminecraft/renderer/vk/om_renderer_layer_vk_texture.hpp"
 #include "openminecraft/renderer/om_renderer_exception.hpp"
 #include "openminecraft/i18n/om_i18n_res.hpp"
+#include <iostream>
 
 using namespace vk;
 using namespace openminecraft::renderer::common;

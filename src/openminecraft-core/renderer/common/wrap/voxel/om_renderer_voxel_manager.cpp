@@ -135,25 +135,25 @@ OMVoxelManager::OMVoxelManager(
     cutoutTargetMS->construct(renderer->getExtent(), samples);
 
     translucentTargetMS = new OMRendererTempTarget(renderer, "voxel.translucent.ms");
-    translucentTargetMS->additionalTexFormats.push_back(R32Sfloat);
+    translucentTargetMS->additionalTexFormats.push_back(R16G16B16A16Sfloat);
     translucentTargetMS->setClearDepth(false);
     translucentTargetMS->construct(renderer->getExtent(), samples, true);
 
     cloudTargetMS = new OMRendererTempTarget(renderer, "voxel.cloud.ms");
-    cloudTargetMS->additionalTexFormats.push_back(R32Sfloat);
+    cloudTargetMS->additionalTexFormats.push_back(R16G16B16A16Sfloat);
     cloudTargetMS->setClearDepth(false);
     cloudTargetMS->setStoreDepth(false);
     cloudTargetMS->construct(renderer->getExtent(), samples);
 
     cloudTarget = new OMRendererTempTarget(renderer, "voxel.cloud");
-    cloudTarget->additionalTexFormats.push_back(R32Sfloat);
+    cloudTarget->additionalTexFormats.push_back(R16G16B16A16Sfloat);
     cloudTarget->construct(renderer->getExtent());
 
     cutoutTarget = new OMRendererTempTarget(renderer, "voxel.cutout");
     cutoutTarget->setClearDepth(false);
     cutoutTarget->construct(renderer->getExtent());
     translucentTarget = new OMRendererTempTarget(renderer, "voxel.translucent");
-    translucentTarget->additionalTexFormats.push_back(R32Sfloat);
+    translucentTarget->additionalTexFormats.push_back(R16G16B16A16Sfloat);
     lightmap = new OMRendererTempTarget(renderer, "voxel.lightmap");
     lightmap->construct({16.0, 16.0}, 1, true);
 

@@ -75,7 +75,7 @@ void main()
     case 2: {
         worldPos = vec3(orgin.x, 0, inv_or.y);
         worldPosOffset = vec3(0, sign, 0);
-        norm = vec3(0.0, 0.5, 0.0);
+        norm = vec3(0.0, 1.0, 0.0);
         uv = vec2(orgin.x, inv_or.y);
         voxFactor = sign == 1 ? 1.0 : 0.5;
         break;
