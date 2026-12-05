@@ -35,7 +35,8 @@ auto OMCamera::fetchProjMat() -> glm::mat4
     extent = glm::max(extent, glm::vec2(1.0f, 1.0f));
     // near raised from 0.05 to 0.1: depth precision is inversely proportional to near, greatly reducing z-fighting on
     // distant coplanar surfaces
-    return glm::perspectiveRH_ZO(glm::radians(fov), extent.x / extent.y, nearPlane, farPlane);
+    auto aspect = extent.x / extent.y;
+    return glm::perspectiveRH_ZO(glm::radians(fov), aspect, nearPlane, farPlane);
 }
 
 void OMCamera::modYaw(float d)

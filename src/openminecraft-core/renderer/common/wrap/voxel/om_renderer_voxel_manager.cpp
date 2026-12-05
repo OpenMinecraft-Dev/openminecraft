@@ -672,41 +672,15 @@ OMVoxelManager::OMVoxelManager(
     starBaseData = OMRendererBufferRef(renderer, "voxel.starBase");
     renderer->registerBuffer(starBaseData.getTag(), Uniform, sizeof(float) * 2);
 
-    resources(pipeline)->bindInput(1, chunkMetadataBuffer);
-    resources(pipeline)->bindInput(2, fogdata);
-    resources(pipeline)->bindInput(3, lightmap->colorTexture());
-    resources(pipeline)->bindInput(4, textureAtlas);
-    resources(pipeline)->bindInput(5, textureAtlasSecondary);
-
-    resources(complexPipeline)->bindInput(1, chunkMetadataBuffer);
-    resources(complexPipeline)->bindInput(2, fogdata);
-    resources(complexPipeline)->bindInput(3, lightmap->colorTexture());
-    resources(complexPipeline)->bindInput(4, textureAtlas);
-    resources(complexPipeline)->bindInput(5, textureAtlasSecondary);
-
-    resources(fluidPipeline)->bindInput(1, chunkMetadataBuffer);
-    resources(fluidPipeline)->bindInput(2, fogdata);
-    resources(fluidPipeline)->bindInput(3, lightmap->colorTexture());
-    resources(fluidPipeline)->bindInput(4, textureAtlas);
-    resources(fluidPipeline)->bindInput(5, textureAtlasSecondary);
-
-    resources(translucentPipeline)->bindInput(1, chunkMetadataBuffer);
-    resources(translucentPipeline)->bindInput(2, fogdata);
-    resources(translucentPipeline)->bindInput(3, lightmap->colorTexture());
-    resources(translucentPipeline)->bindInput(4, textureAtlas);
-    resources(translucentPipeline)->bindInput(5, textureAtlasSecondary);
-
-    resources(translucentComplexPipeline)->bindInput(1, chunkMetadataBuffer);
-    resources(translucentComplexPipeline)->bindInput(2, fogdata);
-    resources(translucentComplexPipeline)->bindInput(3, lightmap->colorTexture());
-    resources(translucentComplexPipeline)->bindInput(4, textureAtlas);
-    resources(translucentComplexPipeline)->bindInput(5, textureAtlasSecondary);
-
-    resources(translucentFluidPipeline)->bindInput(1, chunkMetadataBuffer);
-    resources(translucentFluidPipeline)->bindInput(2, fogdata);
-    resources(translucentFluidPipeline)->bindInput(3, lightmap->colorTexture());
-    resources(translucentFluidPipeline)->bindInput(4, textureAtlas);
-    resources(translucentFluidPipeline)->bindInput(5, textureAtlasSecondary);
+    for (const auto &pipe : {pipeline, complexPipeline, fluidPipeline, translucentPipeline, translucentComplexPipeline,
+                             translucentFluidPipeline})
+    {
+        resources(pipe)->bindInput(1, chunkMetadataBuffer);
+        resources(pipe)->bindInput(2, fogdata);
+        resources(pipe)->bindInput(3, lightmap->colorTexture());
+        resources(pipe)->bindInput(4, textureAtlas);
+        resources(pipe)->bindInput(5, textureAtlasSecondary);
+    }
 
     resources(skyDiscPipeline)->bindInput(1, skydisc);
     resources(lowerSkyDiscPipeline)->bindInput(1, lowSkydisc);
