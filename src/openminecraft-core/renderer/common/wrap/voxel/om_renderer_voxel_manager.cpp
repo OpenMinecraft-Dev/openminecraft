@@ -34,7 +34,7 @@ namespace openminecraft::renderer::common::wrap::voxel
 {
 struct Frustum
 {
-    glm::vec4 planes[6];
+    std::array<glm::vec4, 6> planes;
 
     static auto fromMatrix(const glm::mat4 &clip) -> Frustum
     {
