@@ -157,33 +157,34 @@ OMVoxelManager::OMVoxelManager(
     lightmap = new OMRendererTempTarget(renderer, "voxel.lightmap");
     lightmap->construct({16.0, 16.0}, 1, true);
 
-    basics::OMVertexFormat voxelFormat, voxelDebug, formatComplex, simpleFormat, starFormat, cloudFormat,
+    basics::OMVertexFormat voxelFormat, voxelDebug, voxelComplexFormat, simpleFormat, starFormat, cloudFormat,
         voxelFluidFormat;
     simpleFormat.nextGroup()->decideStruct();
     voxelFormat.setInstance()
-        ->appendPart("voxelPos", basics::Integer)
+        ->appendPart("voxelBasic", basics::Integer)
         ->appendPart("voxelMetadata", basics::Integer)
         ->appendPart("voxelExtra", basics::Integer)
         ->appendPart("voxelExtra2", basics::Integer)
-        ->appendPart("voxelExtra3", basics::Integer)
-        ->appendPart("voxelType", basics::Integer)
+        ->appendPart("voxelColormap", basics::Integer)
+        ->appendPart("voxelLighting", basics::Integer)
+        ->appendPart("voxelLighting2", basics::Integer)
         ->nextGroup()
         ->decideStruct();
 
     voxelFluidFormat.setInstance()
-        ->appendPart("voxelPos", basics::Integer)
+        ->appendPart("voxelBasic", basics::Integer)
         ->appendPart("voxelMetadata", basics::Integer)
-        ->appendPart("voxelExtra", basics::Integer)
-        ->appendPart("voxelExtra2", basics::Integer)
-        ->appendPart("voxelType", basics::Integer)
+        ->appendPart("voxelFluidHeights", basics::Integer)
+        ->appendPart("voxelColormap", basics::Integer)
+        ->appendPart("voxelLighting", basics::Integer)
+        ->appendPart("voxelLighting2", basics::Integer)
         ->nextGroup()
         ->decideStruct();
 
     voxelDebug.appendPart("voxelPos", basics::Vec3f)->nextGroup()->decideStruct();
-    formatComplex.setInstance()
-        ->appendPart("voxelBasics", basics::Integer)
+    voxelComplexFormat.setInstance()
+        ->appendPart("voxelBasic", basics::Integer)
         ->appendPart("voxelMetadata", basics::Integer)
-        ->appendPart("voxelExtra", basics::Integer)
         ->appendPart("voxelOffset", basics::Vec3f)
         ->appendPart("voxelUV0", basics::Vec2f)
         ->appendPart("voxelUV1", basics::Vec2f)
@@ -192,7 +193,9 @@ OMVoxelManager::OMVoxelManager(
         ->appendPart("voxelSize", basics::Vec3f)
         ->appendPart("voxelRotationAngleExt1", basics::Float)
         ->appendPart("voxelRotationAngleExt2", basics::Float)
-        ->appendPart("voxelType", basics::Integer)
+        ->appendPart("voxelColormap", basics::Integer)
+        ->appendPart("voxelLighting", basics::Integer)
+        ->appendPart("voxelLighting2", basics::Integer)
         ->nextGroup()
         ->decideStruct();
 
@@ -251,10 +254,10 @@ OMVoxelManager::OMVoxelManager(
                           ->setCullMode(renderer::common::Back)
                           ->setFrontClockwise(true)
                           ->shader(renderer->shaderManager.preprocess("core/voxel/voxelcomplex.frag.glsl", Fragment,
-                                                                      GLSLSource, formatComplex))
+                                                                      GLSLSource, voxelComplexFormat))
                           ->shader(renderer->shaderManager.preprocess("core/voxel/voxelcomplex.vert.glsl", Vertex,
-                                                                      GLSLSource, formatComplex))
-                          ->format(formatComplex)
+                                                                      GLSLSource, voxelComplexFormat))
+                          ->format(voxelComplexFormat)
                           ->blendFunc({SrcAlpha, OneMinusSrcAlpha, SrcAlpha, OneMinusSrcAlpha})
                           ->blend(true)
                           ->depth(true, true)
@@ -316,34 +319,35 @@ OMVoxelManager::OMVoxelManager(
             ->depth(true, false)
             ->depthOp(LessOrEqual)
             ->buildN();
-    translucentComplexPipeline = renderer->createPipeline()
-                                     ->input(UniformBuffer)
-                                     ->inputName("Camera")
-                                     ->input(UniformTexelBuffer)
-                                     ->inputName("inChunkPos")
-                                     ->input(UniformBuffer)
-                                     ->inputName("FogData")
-                                     ->input(ImageSampler)
-                                     ->inputName("inLightmap")
-                                     ->input(ImageSampler)
-                                     ->inputName("inTexture")
-                                     ->input(ImageSampler)
-                                     ->inputName("inTextureSec")
-                                     ->output(translucentTargetMS->target())
-                                     ->samples(samples)
-                                     ->setCullMode(renderer::common::None)
-                                     ->setFrontClockwise(true)
-                                     ->shader(renderer->shaderManager.preprocess(
-                                         "core/voxel/voxelcomplex.oit.frag.glsl", Fragment, GLSLSource, formatComplex))
-                                     ->shader(renderer->shaderManager.preprocess("core/voxel/voxelcomplex.vert.glsl",
-                                                                                 Vertex, GLSLSource, formatComplex))
-                                     ->format(formatComplex)
-                                     ->blendFunc({One, One, One, One})
-                                     ->blendFunc({Zero, OneMinusSrcAlpha, Zero, OneMinusSrcAlpha})
-                                     ->blend(true)
-                                     ->depth(true, false)
-                                     ->depthOp(LessOrEqual)
-                                     ->buildN();
+    translucentComplexPipeline =
+        renderer->createPipeline()
+            ->input(UniformBuffer)
+            ->inputName("Camera")
+            ->input(UniformTexelBuffer)
+            ->inputName("inChunkPos")
+            ->input(UniformBuffer)
+            ->inputName("FogData")
+            ->input(ImageSampler)
+            ->inputName("inLightmap")
+            ->input(ImageSampler)
+            ->inputName("inTexture")
+            ->input(ImageSampler)
+            ->inputName("inTextureSec")
+            ->output(translucentTargetMS->target())
+            ->samples(samples)
+            ->setCullMode(renderer::common::None)
+            ->setFrontClockwise(true)
+            ->shader(renderer->shaderManager.preprocess("core/voxel/voxelcomplex.oit.frag.glsl", Fragment, GLSLSource,
+                                                        voxelComplexFormat))
+            ->shader(renderer->shaderManager.preprocess("core/voxel/voxelcomplex.vert.glsl", Vertex, GLSLSource,
+                                                        voxelComplexFormat))
+            ->format(voxelComplexFormat)
+            ->blendFunc({One, One, One, One})
+            ->blendFunc({Zero, OneMinusSrcAlpha, Zero, OneMinusSrcAlpha})
+            ->blend(true)
+            ->depth(true, false)
+            ->depthOp(LessOrEqual)
+            ->buildN();
     translucentFluidPipeline = renderer->createPipeline()
                                    ->input(UniformBuffer)
                                    ->inputName("Camera")

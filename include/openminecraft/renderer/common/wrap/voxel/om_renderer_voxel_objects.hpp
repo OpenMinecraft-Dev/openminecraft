@@ -112,28 +112,31 @@ struct OMVoxel
     int32_t voxelMeta;
     int32_t voxelExtra;
     int32_t voxelExtra2;
-    int32_t voxelExtra3;
-    int32_t voxelType;
+    int32_t voxelColormap;
+    int32_t voxelLighting;
+    int32_t voxelLighting2;
 };
 struct OMVoxelFluid
 {
     int32_t voxelBasic;
     int32_t voxelMeta;
-    int32_t voxelExtra;
-    int32_t voxelExtra2;
-    int32_t voxelType;
+    int32_t voxelFluidHeights;
+    int32_t voxelColormap;
+    int32_t voxelLighting;
+    int32_t voxelLighting2;
 };
 struct OMVoxelComplex
 {
     int32_t voxelBasic;
     int32_t voxelMeta;
-    int32_t voxelExtra;
     glm::vec3 voxelOffset;
     glm::vec2 voxelUV0, voxelUV1;
     float voxelRotationAngle;
     glm::vec3 voxelRotationCenter, voxelSize;
     float voxelRotationAngleExt1, voxelRotationAngleExt2;
-    int32_t voxelType;
+    int32_t voxelColormap;
+    int32_t voxelLighting;
+    int32_t voxelLighting2;
 };
 enum OMVoxelFacing : uint8_t
 {

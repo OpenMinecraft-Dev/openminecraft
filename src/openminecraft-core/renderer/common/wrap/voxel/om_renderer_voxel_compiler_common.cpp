@@ -33,22 +33,23 @@ OMVoxelCompiler::~OMVoxelCompiler()
 // u -> unused
 // xxxx yyyy zzzz efff uuuu uuuu uuuu cccS
 // uutt tttt tttt tttt cccc cccc cccc cccc
-// llll llll llll llll LLLL LLLL LLLL LLLL
 // hhhh hhhh hhhh hhhh hhhh hhhh hhhh hhhh
 // uuuu uuuu MMMM MMMM MMMM MMMM MMMM MMMM
+// llll llll llll llll LLLL LLLL LLLL LLLL
 static constexpr auto packVoxelFluid(uint8_t x, uint8_t y, uint8_t z, OMVoxelFacing facing, uint16_t tex, int32_t chkid,
                                      uint8_t l1, uint8_t l2, uint8_t l3, uint8_t l4, uint8_t bl1, uint8_t bl2,
                                      uint8_t bl3, uint8_t bl4, uint8_t h1, uint8_t h2, uint8_t h3, uint8_t h4,
-                                     bool source, uint8_t colormapr, uint8_t colormapg, uint8_t colormapb) -> OMVoxelFluid
+                                     bool source, uint8_t colormapr, uint8_t colormapg, uint8_t colormapb)
+    -> OMVoxelFluid
 {
     return OMVoxelFluid{
         static_cast<int32_t>(x << 28 | y << 24 | z << 20 | 1 << 19 | (facing & 7) << 16 | (((chkid >> 16) & 7) << 1) |
                              source),
         static_cast<int32_t>(((tex & 0x3fff) << 16) | (chkid & 0xffff)),
-        static_cast<int32_t>(((l1 & 0xf) << 28) | ((l2 & 0xf) << 24) | ((l3 & 0xf) << 20) | ((l4 & 0xf) << 16) |
-                             ((bl1 & 0xf) << 12) | ((bl2 & 0xf) << 8) | ((bl3 & 0xf) << 4) | (bl4 & 0xf)),
         static_cast<int32_t>(h1 << 24 | h2 << 16 | h3 << 8 | h4),
         static_cast<int32_t>(colormapr << 16 | colormapg << 8 | colormapb),
+        static_cast<int32_t>(((l1 & 0xf) << 28) | ((l2 & 0xf) << 24) | ((l3 & 0xf) << 20) | ((l4 & 0xf) << 16) |
+                             ((bl1 & 0xf) << 12) | ((bl2 & 0xf) << 8) | ((bl3 & 0xf) << 4) | (bl4 & 0xf)),
     };
 }
 
@@ -78,10 +79,10 @@ static constexpr auto packVoxelFluid(uint8_t x, uint8_t y, uint8_t z, OMVoxelFac
 // INFO: packed vertex structure in u32
 // xxxx yyyy zzzz efff XXXX YYYY ZZZZ cccU
 // rrtt tttt tttt tttt cccc cccc cccc cccc
-// llll llll llll llll LLLL LLLL LLLL LLLL
 // ssss ssss ssss sssU UUUU UUUU aaaa aaaa
 // UUUU UUUU UUAA CCCC CCCC CCCC CCCu Snnn
 // uuuu uuuu MMMM MMMM MMMM MMMM MMMM MMMM
+// llll llll llll llll LLLL LLLL LLLL LLLL
 static constexpr auto packVoxel(uint8_t x, uint8_t y, uint8_t z, OMVoxelFacing facing, uint8_t dx, uint8_t dy,
                                 uint8_t dz, uint16_t tex, int32_t chkid, uint8_t rotation, uint8_t l1, uint8_t l2,
                                 uint8_t l3, uint8_t l4, uint8_t bl1, uint8_t bl2, uint8_t bl3, uint8_t bl4,
@@ -92,17 +93,17 @@ static constexpr auto packVoxel(uint8_t x, uint8_t y, uint8_t z, OMVoxelFacing f
                                 uint8_t colormapb) -> OMVoxel
 {
     return OMVoxel{
-        static_cast<int32_t>(x << 28 | y << 24 | z << 20 | 1 << 19 | (facing & 7) << 16 | dx << 12 | dy << 8 |
-                             dz << 4 | (((chkid >> 16) & 7) << 1) | ((u0 >> 4) & 1)),
+        static_cast<int32_t>(x << 28 | y << 24 | z << 20 | 1 << 19 | (facing & 7) << 16 | dx << 12 | dy << 8 | dz << 4 |
+                             (((chkid >> 16) & 7) << 1) | ((u0 >> 4) & 1)),
         static_cast<int32_t>((rotation << 30) | ((tex & 0x3fff) << 16) | (chkid & 0xffff)),
-        static_cast<int32_t>(((l1 & 0xf) << 28) | ((l2 & 0xf) << 24) | ((l3 & 0xf) << 20) | ((l4 & 0xf) << 16) |
-                             ((bl1 & 0xf) << 12) | ((bl2 & 0xf) << 8) | ((bl3 & 0xf) << 4) | (bl4 & 0xf)),
         static_cast<int32_t>(((scaleX & 0x1f) << 27) | ((scaleY & 0x1f) << 22) | ((scaleZ & 0x1f) << 17) | ao1 << 6 |
                              ao2 << 4 | ao3 << 2 | ao4 | ((v0 & 0x1f) << 12) | ((u0 & 0xf) << 8)),
         static_cast<int32_t>(((u1 & 0x1f) << 27) | ((v1 & 0x1f) << 22) | ((rotationAxis & 3) << 20) | (rCxNeg << 19) |
-                             (rCyNeg << 18) | (rCzNeg << 17) | ((rotationCx & 0xf) << 13) |
-                             ((rotationCy & 0xf) << 9) | ((rotationCz & 0xf) << 5) | (shade << 3) | (rAngle & 7)),
+                             (rCyNeg << 18) | (rCzNeg << 17) | ((rotationCx & 0xf) << 13) | ((rotationCy & 0xf) << 9) |
+                             ((rotationCz & 0xf) << 5) | (shade << 3) | (rAngle & 7)),
         static_cast<int32_t>(colormapr << 16 | colormapg << 8 | colormapb),
+        static_cast<int32_t>(((l1 & 0xf) << 28) | ((l2 & 0xf) << 24) | ((l3 & 0xf) << 20) | ((l4 & 0xf) << 16) |
+                             ((bl1 & 0xf) << 12) | ((bl2 & 0xf) << 8) | ((bl3 & 0xf) << 4) | (bl4 & 0xf)),
     };
 }
 // INFO: letter -> meanings
@@ -130,7 +131,6 @@ static constexpr auto packVoxel(uint8_t x, uint8_t y, uint8_t z, OMVoxelFacing f
 // INFO: packed vertex structure in u32
 // xxxx yyyy zzzz efff cccs AASu aaaa aaaa
 // rrtt tttt tttt tttt cccc cccc cccc cccc
-// llll llll llll llll LLLL LLLL LLLL LLLL
 // XXXX XXXX XXXX XXXX XXXX XXXX XXXX XXXX
 // YYYY YYYY YYYY YYYY YYYY YYYY YYYY YYYY
 // ZZZZ ZZZZ ZZZZ ZZZZ ZZZZ ZZZZ ZZZZ ZZZZ
@@ -146,6 +146,7 @@ static constexpr auto packVoxel(uint8_t x, uint8_t y, uint8_t z, OMVoxelFacing f
 // cccc cccc cccc cccc cccc cccc cccc cccc
 // cccc cccc cccc cccc cccc cccc cccc cccc
 // uuuu uuuu MMMM MMMM MMMM MMMM MMMM MMMM
+// llll llll llll llll LLLL LLLL LLLL LLLL
 static constexpr auto packVoxelComplex(uint8_t x, uint8_t y, uint8_t z, OMVoxelFacing facing, bool texSec, uint16_t tex,
                                        int32_t chkid, uint8_t rotation, uint8_t l1, uint8_t l2, uint8_t l3, uint8_t l4,
                                        uint8_t bl1, uint8_t bl2, uint8_t bl3, uint8_t bl4, uint8_t ao1, uint8_t ao2,
@@ -159,8 +160,6 @@ static constexpr auto packVoxelComplex(uint8_t x, uint8_t y, uint8_t z, OMVoxelF
                              (texSec << 12) | ((rotationAxis & 3) << 10) | (shade << 9) | (ao1 << 6) | (ao2 << 4) |
                              (ao3 << 2) | ao4),
         static_cast<int32_t>((rotation << 30) | ((tex & 0x3fff) << 16) | (chkid & 0xffff)),
-        static_cast<int32_t>(((l1 & 0xf) << 28) | ((l2 & 0xf) << 24) | ((l3 & 0xf) << 20) | ((l4 & 0xf) << 16) |
-                             ((bl1 & 0xf) << 12) | ((bl2 & 0xf) << 8) | ((bl3 & 0xf) << 4) | (bl4 & 0xf)),
         modelOffset,
         uv0,
         uv1,
@@ -170,6 +169,8 @@ static constexpr auto packVoxelComplex(uint8_t x, uint8_t y, uint8_t z, OMVoxelF
         angleExt.y,
         angleExt.z,
         static_cast<int32_t>(colormapr << 16 | colormapg << 8 | colormapb),
+        static_cast<int32_t>(((l1 & 0xf) << 28) | ((l2 & 0xf) << 24) | ((l3 & 0xf) << 20) | ((l4 & 0xf) << 16) |
+                             ((bl1 & 0xf) << 12) | ((bl2 & 0xf) << 8) | ((bl3 & 0xf) << 4) | (bl4 & 0xf)),
     };
 }
 
@@ -335,20 +336,17 @@ auto OMVoxelCompiler::compile(const world::OMChunk<16> &chunk,
                 if (model.fluid)
                 {
                     const bool useSec = model.fluidLevel != 0 || model.fluidFalling;
-                    const glm::u8vec3 fluidTint =
-                        paletteProvider ? paletteProvider->fluidColor(chunk, x, y, z, state)
-                                        : glm::u8vec3{255, 255, 255};
+                    const glm::u8vec3 fluidTint = paletteProvider ? paletteProvider->fluidColor(chunk, x, y, z, state)
+                                                                  : glm::u8vec3{255, 255, 255};
 
                     auto fluidState = checkFluidState(chunk, externalAccessor, glm::ivec3(x, y, z), modelid);
                     auto heights = std::get<0>(fluidState);
                     for (auto f : std::get<1>(fluidState))
                     {
-                        auto vox = packVoxelFluid(
-                            x, y, z, f, useSec ? model.fluidTexSec : model.fluidTex, chunkid, 15, 15, 15, 15, 0, 0,
-                            0, 0, heights[0], heights[1], heights[2], heights[3], useSec, fluidTint.r, fluidTint.g,
-                            fluidTint.b);
-                        (model.translucent || model.waterlogged ? out.translucentFluid : out.fluid)
-                            .push_back(vox);
+                        auto vox = packVoxelFluid(x, y, z, f, useSec ? model.fluidTexSec : model.fluidTex, chunkid, 15,
+                                                  15, 15, 15, 0, 0, 0, 0, heights[0], heights[1], heights[2],
+                                                  heights[3], useSec, fluidTint.r, fluidTint.g, fluidTint.b);
+                        (model.translucent || model.waterlogged ? out.translucentFluid : out.fluid).push_back(vox);
                     }
                 }
 
@@ -382,29 +380,28 @@ auto OMVoxelCompiler::compile(const world::OMChunk<16> &chunk,
                         const auto &uv = part.uv[fi];
                         const auto &raxis = part.rotationCenter;
                         const int tintIndex = part.tint[fi];
-                        const glm::u8vec3 tint =
-                            (tintIndex >= 0 && paletteProvider)
-                                ? paletteProvider->color(chunk, x, y, z, state, tintIndex)
-                                : glm::u8vec3{255, 255, 255};
+                        const glm::u8vec3 tint = (tintIndex >= 0 && paletteProvider)
+                                                     ? paletteProvider->color(chunk, x, y, z, state, tintIndex)
+                                                     : glm::u8vec3{255, 255, 255};
 
                         if (part.complex)
                         {
-                            auto vox = packVoxelComplex(
-                                x, y, z, f, part.secondary[fi], part.tex[fi], chunkid, part.rotation[fi], 15, 15, 15,
-                                15, 0, 0, 0, 0, ao1, ao2, ao3, ao4, part.shade, aabb.offset, {uv.x, uv.y},
-                                {uv.z, uv.w}, part.rotationAxis, part.rotationAngleF, raxis, aabb.size,
-                                part.rotationAngleExt, tint.r, tint.g, tint.b);
+                            auto vox = packVoxelComplex(x, y, z, f, part.secondary[fi], part.tex[fi], chunkid,
+                                                        part.rotation[fi], 15, 15, 15, 15, 0, 0, 0, 0, ao1, ao2, ao3,
+                                                        ao4, part.shade, aabb.offset, {uv.x, uv.y}, {uv.z, uv.w},
+                                                        part.rotationAxis, part.rotationAngleF, raxis, aabb.size,
+                                                        part.rotationAngleExt, tint.r, tint.g, tint.b);
                             (model.translucent ? out.translucentComplex : out.cutoutComplex).push_back(vox);
                             continue;
                         }
 
-                        auto vox = packVoxel(
-                            x, y, z, f, std::abs(aabb.offset.x), std::abs(aabb.offset.y), std::abs(aabb.offset.z),
-                            part.tex[fi], chunkid, part.rotation[fi], 15, 15, 15, 15, 0, 0, 0, 0, aabb.size.x,
-                            aabb.size.y, aabb.size.z, ao1, ao2, ao3, ao4, uv.x, uv.y, uv.z, uv.w, part.rotationAxis,
-                            std::abs(raxis.x), std::abs(raxis.y), std::abs(raxis.z), raxis.x < 0, raxis.y < 0,
-                            raxis.z < 0, handler->queryPartRotationAngle(modelid, i), part.shade, tint.r, tint.g,
-                            tint.b);
+                        auto vox =
+                            packVoxel(x, y, z, f, std::abs(aabb.offset.x), std::abs(aabb.offset.y),
+                                      std::abs(aabb.offset.z), part.tex[fi], chunkid, part.rotation[fi], 15, 15, 15, 15,
+                                      0, 0, 0, 0, aabb.size.x, aabb.size.y, aabb.size.z, ao1, ao2, ao3, ao4, uv.x, uv.y,
+                                      uv.z, uv.w, part.rotationAxis, std::abs(raxis.x), std::abs(raxis.y),
+                                      std::abs(raxis.z), raxis.x < 0, raxis.y < 0, raxis.z < 0,
+                                      handler->queryPartRotationAngle(modelid, i), part.shade, tint.r, tint.g, tint.b);
 
                         if (model.translucent)
                         {
