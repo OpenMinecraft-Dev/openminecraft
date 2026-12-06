@@ -53,7 +53,6 @@ static auto isGeometryUsage(OMBufferUsage usage) -> bool
     return usage == VertexData || usage == InstanceData || usage == VertexIndex;
 }
 
-
 static auto mapToUsageFlag(OMBufferUsage usage) -> BufferUsageFlags
 {
     switch (usage)
@@ -86,7 +85,6 @@ void OMRendererBufferVk::initialize()
         const auto resolved = resolveBufferLocation(this->usage, this->length, this->location);
         deviceLocal = resolved == OMBufferLocation::DeviceLocal;
         hostVisible = resolved == OMBufferLocation::Host;
-        alwaysMapped = hostVisible;
 
         std::vector<uint32_t> sharingFamilies;
         SharingMode sharingMode = SharingMode::eExclusive;
@@ -107,12 +105,41 @@ void OMRendererBufferVk::initialize()
         auto memprop = renderer->physicalDevice.getMemoryProperties();
 
         auto req = renderer->logicalDevice.getBufferMemoryRequirements(this->buffer);
-        const auto memoryFlags = deviceLocal ? MemoryPropertyFlagBits::eDeviceLocal : defFlags();
-        this->bufferMemory = renderer->logicalDevice.allocateMemory(
-            MemoryAllocateInfo(req.size, findMemoryType(req.memoryTypeBits, memoryFlags, memprop)), renderer->allocator);
-        renderer->logicalDevice.bindBufferMemory(this->buffer, this->bufferMemory, 0);
 
         if (hostVisible)
+        {
+            this->bufferMemory = renderer->logicalDevice.allocateMemory(
+                MemoryAllocateInfo(req.size, findMemoryType(req.memoryTypeBits, defFlags(), memprop)),
+                renderer->allocator);
+        }
+        else
+        {
+            uint32_t memoryType = -1;
+            bool dmaMemory = true;
+            try
+            {
+                memoryType = findMemoryType(req.memoryTypeBits,
+                                            MemoryPropertyFlagBits::eDeviceLocal | MemoryPropertyFlagBits::eHostVisible,
+                                            memprop);
+            }
+            catch (OMRendererException &e)
+            {
+                memoryType = findMemoryType(req.memoryTypeBits, MemoryPropertyFlagBits::eDeviceLocal, memprop);
+                dmaMemory = false;
+            }
+
+            if (dmaMemory)
+            {
+                hostVisible = true;
+            }
+
+            this->bufferMemory =
+                renderer->logicalDevice.allocateMemory(MemoryAllocateInfo(req.size, memoryType), renderer->allocator);
+        }
+        renderer->logicalDevice.bindBufferMemory(this->buffer, this->bufferMemory, 0);
+        alwaysMapped = hostVisible;
+
+        if (alwaysMapped)
         {
             data = renderer->logicalDevice.mapMemory(this->bufferMemory, 0, this->length);
         }
@@ -152,8 +179,8 @@ void OMRendererBufferVk::ensureUploadResources()
 
     uploadCommandBuffer = renderer->logicalDevice.allocateCommandBuffers(
         CommandBufferAllocateInfo(renderer->tempCommandPoolTransfer, CommandBufferLevel::ePrimary, 1))[0];
-    uploadFence = renderer->logicalDevice.createFence(FenceCreateInfo(FenceCreateFlagBits::eSignaled),
-                                                       renderer->allocator);
+    uploadFence =
+        renderer->logicalDevice.createFence(FenceCreateInfo(FenceCreateFlagBits::eSignaled), renderer->allocator);
 }
 
 void OMRendererBufferVk::releaseUploadResources()
