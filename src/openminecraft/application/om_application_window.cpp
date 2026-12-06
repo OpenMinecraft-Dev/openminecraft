@@ -96,7 +96,7 @@ void OMApplication::mainLoop(OMBackend backend)
         OMWindow win({util::OMVersion(4, 0, 0, 0), util::OMVersion(1, 2, 0, 0)}, conf,
                      "/bootassets/openminecraft-renderer/shaders");
 
-        {
+        auto seticon = [&]() {
             specs::png::OMPngFile icon;
             icon.parseBase(vfs::fsfetch("/external/assets/icons/icon_256x256.png"));
 
@@ -116,10 +116,9 @@ void OMApplication::mainLoop(OMBackend backend)
                     logger->warn("failed to set window icon: {}", SDL_GetError());
                 }
 
-
                 SDL_DestroySurface(iconSurface);
             }
-        }
+        };
 
         using OMEventBusSDL = event::OMEventBus<SDL_EventType, SDL_Event>;
         OMEventBusSDL bus;
@@ -463,6 +462,7 @@ void OMApplication::mainLoop(OMBackend backend)
                 inGame = true;
             }
         });
+        seticon();
 
         util::OMTicker ticker;
 
