@@ -1,3 +1,6 @@
+#include "SDL3/SDL_pixels.h"
+#include "SDL3/SDL_surface.h"
+#include "openminecraft/specs/png/om_png.hpp"
 #define NOMINMAX
 #include <SDL3/SDL_error.h>
 
@@ -92,6 +95,31 @@ void OMApplication::mainLoop(OMBackend backend)
         // INFO: requires at least OpenGL 4.0 Core Profile or Vulkan 1.2
         OMWindow win({util::OMVersion(4, 0, 0, 0), util::OMVersion(1, 2, 0, 0)}, conf,
                      "/bootassets/openminecraft-renderer/shaders");
+
+        {
+            specs::png::OMPngFile icon;
+            icon.parseBase(vfs::fsfetch("/external/assets/icons/icon_256x256.png"));
+
+            const int iconWidth = icon.getWidth();
+            const int iconHeight = icon.getHeight();
+            SDL_Surface *iconSurface =
+                SDL_CreateSurfaceFrom(iconWidth, iconHeight, SDL_PIXELFORMAT_RGBA32, icon.fetchData(), iconWidth * 4);
+
+            if (iconSurface == nullptr)
+            {
+                logger->warn("failed to create window icon surface: {}", SDL_GetError());
+            }
+            else
+            {
+                if (!SDL_SetWindowIcon(reinterpret_cast<SDL_Window *>(*win), iconSurface))
+                {
+                    logger->warn("failed to set window icon: {}", SDL_GetError());
+                }
+
+
+                SDL_DestroySurface(iconSurface);
+            }
+        }
 
         using OMEventBusSDL = event::OMEventBus<SDL_EventType, SDL_Event>;
         OMEventBusSDL bus;
