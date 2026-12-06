@@ -28,8 +28,8 @@ uniform samplerBuffer inChunkPos;
 #define VOXEL_ROTATION ((voxelMetadata >> 30) & 3)
 #define VOXEL_TEXTUREID ((voxelMetadata >> 16) & 0x3fff)
 #define VOXEL_CHUNKID ((((voxelBasic >> 1) & 7) << 16) | ((voxelMetadata) & 0xffff))
-#define VOXEL_SL(n) ((voxelLighting >> (28 - 4 * (n))) & 15)
-#define VOXEL_BL(n) ((voxelLighting >> (12 - 4 * (n))) & 15)
+#define VOXEL_SL(n) ((voxelLighting >> (24 - 8 * (n))) & 0xff)
+#define VOXEL_BL(n) ((voxelLighting2 >> (24 - 8 * (n))) & 0xff)
 #define VOXEL_SX (((voxelExtra) >> 27) & 0x1f)
 #define VOXEL_SY (((voxelExtra) >> 22) & 0x1f)
 #define VOXEL_SZ (((voxelExtra) >> 17) & 0x1f)
@@ -199,7 +199,7 @@ void main()
     // (1, 1) -> ao4
     int idx = int(oruv.x) << 1 | int(oruv.y);
     voxAoLevel = VOXEL_AO(idx);
-    voxLight = vec2(float(VOXEL_BL(idx)), float(VOXEL_SL(idx))) * (1.0 / 15.0);
+    voxLight = vec2(float(VOXEL_BL(idx)), float(VOXEL_SL(idx))) * (1.0 / 255.0);
 
     if (VOXEL_SHADE == 0)
     {
