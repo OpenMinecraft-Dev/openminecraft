@@ -132,7 +132,7 @@ auto OMDemiurgeRendererHandler::currentLayerBounds() -> LayerBounds
 void OMDemiurgeRendererHandler::recordTask(bool resize)
 {
     auto task = renderer->fetchTask("demiurgeui_compose_" + name);
-    task->target(middleTarget->target());
+    task->beginDebugTag("demiurgeui_compose_" + name)->target(middleTarget->target());
 
     const auto bounds = currentLayerBounds();
     const uint32_t maxLayer = bounds.maxLayer;
@@ -176,7 +176,7 @@ void OMDemiurgeRendererHandler::recordTask(bool resize)
             }
         }
     }
-    task->finish();
+    task->endDebugTag()->finish();
     if (!resize)
     {
         renderer->taskRecreate("demiurgeui_compose_" + name);
