@@ -1139,14 +1139,43 @@ static auto lastp = std::chrono::steady_clock::now();
 
 void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
 {
-    // Voxel DDA + per-block AABB ray test. Camera position is the ray origin;
-    // camera.getForward() is already normalized.
-    const glm::vec3 origin = camera.getPosRaw().toCombinedPos();
+    // Voxel DDA + per-block AABB ray test. The camera position is kept as
+    // (chunk, local) coordinates throughout; never collapse it into one float
+    // world position or one int64 block coordinate. This preserves the full
+    // usable world range and precision.
+    const auto posRaw = camera.getPosRaw();
     const glm::vec3 direction = glm::normalize(camera.getForward());
     constexpr float reach = 6.0f;
 
-    auto intersectAabb = [&](const OMVoxelAABB &box, glm::vec3 blockBase, float &hitDistance) -> bool {
-        const glm::vec3 min = blockBase + box.offset;
+    glm::vec3 localOrigin = {posRaw.localx - std::floor(posRaw.localx),
+                             posRaw.localy - std::floor(posRaw.localy),
+                             posRaw.localz - std::floor(posRaw.localz)};
+
+    int64_t chunkX = posRaw.chunkx;
+    int64_t chunkY = posRaw.chunky;
+    int64_t chunkZ = posRaw.chunkz;
+    int localX = static_cast<int>(std::floor(posRaw.localx));
+    int localY = static_cast<int>(std::floor(posRaw.localy));
+    int localZ = static_cast<int>(std::floor(posRaw.localz));
+
+    auto normalizeLocal = [](int64_t &chunk, int &local) {
+        while (local < 0)
+        {
+            local += 16;
+            --chunk;
+        }
+        while (local >= 16)
+        {
+            local -= 16;
+            ++chunk;
+        }
+    };
+    normalizeLocal(chunkX, localX);
+    normalizeLocal(chunkY, localY);
+    normalizeLocal(chunkZ, localZ);
+
+    auto intersectAabb = [&](const OMVoxelAABB &box, float &hitDistance) -> bool {
+        const glm::vec3 min = box.offset;
         const glm::vec3 max = min + box.size;
         float tMin = 0.0f;
         float tMax = reach;
@@ -1154,7 +1183,7 @@ void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
         for (int axis = 0; axis < 3; ++axis)
         {
             const float d = direction[axis];
-            const float o = origin[axis];
+            const float o = localOrigin[axis];
             if (std::abs(d) < 1e-6f)
             {
                 if (o < min[axis] || o > max[axis])
@@ -1186,20 +1215,6 @@ void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
         return true;
     };
 
-    auto floorDiv = [](int64_t value, int64_t divisor) -> int64_t {
-        int64_t q = value / divisor;
-        const int64_t r = value % divisor;
-        if (r != 0 && ((r < 0) != (divisor < 0)))
-        {
-            --q;
-        }
-        return q;
-    };
-
-    int64_t blockX = static_cast<int64_t>(std::floor(origin.x));
-    int64_t blockY = static_cast<int64_t>(std::floor(origin.y));
-    int64_t blockZ = static_cast<int64_t>(std::floor(origin.z));
-
     const int stepX = direction.x >= 0.0f ? 1 : -1;
     const int stepY = direction.y >= 0.0f ? 1 : -1;
     const int stepZ = direction.z >= 0.0f ? 1 : -1;
@@ -1209,31 +1224,27 @@ void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
     const float tDeltaY = std::abs(direction.y) > 1e-6f ? std::abs(1.0f / direction.y) : infinity;
     const float tDeltaZ = std::abs(direction.z) > 1e-6f ? std::abs(1.0f / direction.z) : infinity;
 
-    float tMaxX = tDeltaX == infinity ? infinity
-                                      : (stepX > 0 ? (static_cast<float>(blockX + 1) - origin.x) / std::abs(direction.x)
-                                                   : (origin.x - static_cast<float>(blockX)) / std::abs(direction.x));
-    float tMaxY = tDeltaY == infinity ? infinity
-                                      : (stepY > 0 ? (static_cast<float>(blockY + 1) - origin.y) / std::abs(direction.y)
-                                                   : (origin.y - static_cast<float>(blockY)) / std::abs(direction.y));
-    float tMaxZ = tDeltaZ == infinity ? infinity
-                                      : (stepZ > 0 ? (static_cast<float>(blockZ + 1) - origin.z) / std::abs(direction.z)
-                                                   : (origin.z - static_cast<float>(blockZ)) / std::abs(direction.z));
+    float tMaxX = tDeltaX == infinity
+                      ? infinity
+                      : (stepX > 0 ? (1.0f - localOrigin.x) / std::abs(direction.x)
+                                   : localOrigin.x / std::abs(direction.x));
+    float tMaxY = tDeltaY == infinity
+                      ? infinity
+                      : (stepY > 0 ? (1.0f - localOrigin.y) / std::abs(direction.y)
+                                   : localOrigin.y / std::abs(direction.y));
+    float tMaxZ = tDeltaZ == infinity
+                      ? infinity
+                      : (stepZ > 0 ? (1.0f - localOrigin.z) / std::abs(direction.z)
+                                   : localOrigin.z / std::abs(direction.z));
 
     cameraAim = {};
     float currentT = 0.0f;
 
     while (currentT <= reach)
     {
-        const int64_t chunkX = floorDiv(blockX, 16);
-        const int64_t chunkY = floorDiv(blockY, 16);
-        const int64_t chunkZ = floorDiv(blockZ, 16);
-
         auto chunk = chunkManager->tryGetChunk({chunkX, chunkY, chunkZ});
         if (chunk)
         {
-            const int localX = static_cast<int>(blockX - chunkX * 16);
-            const int localY = static_cast<int>(blockY - chunkY * 16);
-            const int localZ = static_cast<int>(blockZ - chunkZ * 16);
             const uint32_t blockStateId = chunk->fetch(localX, localY, localZ);
 
             bool selectable = false;
@@ -1256,13 +1267,11 @@ void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
             if (blockStateId != chunk->airId && selectable)
             {
                 const auto shape = compiler.handler->queryBlockstateShape(blockStateId);
-                const glm::vec3 blockBase(static_cast<float>(blockX), static_cast<float>(blockY),
-                                          static_cast<float>(blockZ));
                 float bestHit = reach + 1.0f;
                 for (const auto &box : shape.aabbs)
                 {
                     float hit = 0.0f;
-                    if (intersectAabb(box, blockBase, hit) && hit < bestHit)
+                    if (intersectAabb(box, hit) && hit < bestHit)
                     {
                         bestHit = hit;
                     }
@@ -1271,11 +1280,15 @@ void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
                 if (bestHit <= reach)
                 {
                     cameraAim.hit = true;
-                    cameraAim.blockX = blockX;
-                    cameraAim.blockY = blockY;
-                    cameraAim.blockZ = blockZ;
+                    cameraAim.chunkX = chunkX;
+                    cameraAim.chunkY = chunkY;
+                    cameraAim.chunkZ = chunkZ;
+                    cameraAim.localX = localX;
+                    cameraAim.localY = localY;
+                    cameraAim.localZ = localZ;
                     cameraAim.blockStateId = blockStateId;
-                    cameraAim.hitPoint = origin + direction * bestHit;
+                    // Hit point is relative to the selected block origin.
+                    cameraAim.hitPoint = localOrigin + direction * bestHit;
 
                     const auto &registry = ::openminecraft::shell::data::block::blockStateRegistry;
                     auto registryIt = registry.idToRegistry.find(blockStateId);
@@ -1287,9 +1300,11 @@ void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
                             props.empty() ? cameraAim.blockName : cameraAim.blockName + "[" + props + "]";
                     }
 
-                    logger.info("Aim block: {} at ({}, {}, {}) state=[{}] hit=({:.3f}, {:.3f}, {:.3f}) id={}",
-                                cameraAim.blockName, blockX, blockY, blockZ, cameraAim.blockState, cameraAim.hitPoint.x,
-                                cameraAim.hitPoint.y, cameraAim.hitPoint.z, blockStateId);
+                    logger.info(
+                        "Aim block: {} chunk=({}, {}, {}) local=({}, {}, {}) state=[{}] hitLocal=({:.3f}, {:.3f}, {:.3f}) id={}",
+                        cameraAim.blockName, chunkX, chunkY, chunkZ, localX, localY, localZ,
+                        cameraAim.blockState, cameraAim.hitPoint.x, cameraAim.hitPoint.y, cameraAim.hitPoint.z,
+                        blockStateId);
                     return;
                 }
             }
@@ -1297,19 +1312,25 @@ void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
 
         if (tMaxX < tMaxY && tMaxX < tMaxZ)
         {
-            blockX += stepX;
+            localX += stepX;
+            normalizeLocal(chunkX, localX);
+            localOrigin.x -= static_cast<float>(stepX);
             currentT = tMaxX;
             tMaxX += tDeltaX;
         }
         else if (tMaxY < tMaxZ)
         {
-            blockY += stepY;
+            localY += stepY;
+            normalizeLocal(chunkY, localY);
+            localOrigin.y -= static_cast<float>(stepY);
             currentT = tMaxY;
             tMaxY += tDeltaY;
         }
         else
         {
-            blockZ += stepZ;
+            localZ += stepZ;
+            normalizeLocal(chunkZ, localZ);
+            localOrigin.z -= static_cast<float>(stepZ);
             currentT = tMaxZ;
             tMaxZ += tDeltaZ;
         }
@@ -1325,7 +1346,6 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
 
     auto cameraPos = camera.getPosRaw();
     bool cameraMoved = false;
-
     {
         util::OMTickerScope aimScope(ticker, "voxel.update.aim");
         updateCameraAim(camera);

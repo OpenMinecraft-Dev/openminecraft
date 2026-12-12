@@ -16,10 +16,12 @@ namespace openminecraft::renderer::common::wrap::voxel
 struct OMVoxelAimResult
 {
     bool hit = false;
-    int64_t blockX = 0, blockY = 0, blockZ = 0;
+    int64_t chunkX = 0, chunkY = 0, chunkZ = 0;
+    int localX = 0, localY = 0, localZ = 0;
     uint32_t blockStateId = 0;
     std::string blockName;
     std::string blockState;
+    // Coordinates relative to the selected block origin.
     glm::vec3 hitPoint = {};
 };
 
