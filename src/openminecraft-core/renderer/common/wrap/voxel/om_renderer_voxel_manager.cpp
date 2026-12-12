@@ -1179,6 +1179,7 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
         Position(cameraPos.chunkx + 1, cameraPos.chunky + 1, cameraPos.chunkz + 1),
     };
 
+    debugOffsetBuffer->synced = true;
     debugOffsetBuffer->updateData(std::array<glm::vec3, 2 * 12>{
         {
             corners[0] - camera.getPosRaw(), corners[1] - camera.getPosRaw(), corners[0] - camera.getPosRaw(),
@@ -1191,6 +1192,7 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
             corners[5] - camera.getPosRaw(), corners[3] - camera.getPosRaw(), corners[6] - camera.getPosRaw(),
         }}.data());
 
+    entityMetadataBuffer->synced = true;
     entityMetadataBuffer->updateData(
         std::array<glm::vec4, 1>{{glm::vec4(Position(0, 0, 0) - camera.getPosRaw(), 1.0)}}.data());
 
