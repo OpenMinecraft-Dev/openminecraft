@@ -145,7 +145,9 @@ void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
 
             if (blockStateId != chunk->airId && selectable)
             {
-                const auto shape = compiler.handler->queryBlockstateShape(blockStateId);
+                const auto shape = compiler.handler->queryBlockstateShape(
+                    blockStateId, compiler.handler->queryOcclusionShape(
+                                      modelFetcher(blockStateId, chunkX, chunkY, chunkZ, localX, localY, localZ)));
                 float bestHit = reach + 1.0f;
                 for (const auto &box : shape.aabbs)
                 {

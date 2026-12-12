@@ -205,7 +205,7 @@ class OMVoxelHandler
     virtual auto queryWaterlogged(int bsid) -> bool = 0;
     virtual auto queryFluidSame(int modelId1, int modelId2) -> bool = 0;
     virtual auto queryFluidTexSec(int bsid) -> int = 0;
-    virtual auto queryBlockstateShape(int bsid) -> OMVoxelShape = 0;
+    virtual auto queryBlockstateShape(int bsid, OMVoxelShape) -> OMVoxelShape = 0;
 };
 
 class OMVoxelHandlerDummy : public OMVoxelHandler
@@ -325,7 +325,7 @@ class OMVoxelHandlerDummy : public OMVoxelHandler
     {
         return 0;
     }
-    auto queryBlockstateShape(int bsid) -> OMVoxelShape override
+    auto queryBlockstateShape(int bsid, OMVoxelShape) -> OMVoxelShape override
     {
         return {};
     }
