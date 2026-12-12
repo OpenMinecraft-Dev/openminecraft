@@ -8,10 +8,21 @@
 #include "openminecraft/renderer/common/wrap/voxel/om_renderer_voxel_objects.hpp"
 #include "openminecraft/renderer/common/om_renderer_resource_set.hpp"
 #include "openminecraft/util/om_util_ticker.hpp"
+#include <string>
 #include <unordered_map>
 
 namespace openminecraft::renderer::common::wrap::voxel
 {
+struct OMVoxelAimResult
+{
+    bool hit = false;
+    int64_t blockX = 0, blockY = 0, blockZ = 0;
+    uint32_t blockStateId = 0;
+    std::string blockName;
+    std::string blockState;
+    glm::vec3 hitPoint = {};
+};
+
 class OMVoxelManager
 {
   public:
@@ -44,6 +55,11 @@ class OMVoxelManager
     auto fetchLayerState() -> std::array<std::tuple<uint32_t, uint32_t, uint32_t>, 6>;
     auto fetchChunkState() -> std::pair<uint32_t, uint32_t>;
     void updateCameraAim(basics::OMCamera &camera);
+
+    auto fetchCameraAim() const -> const OMVoxelAimResult &
+    {
+        return cameraAim;
+    }
 
     OMRendererTempTarget *translucentTargetMS, *translucentTarget;
     OMRendererTempTarget *cutoutTargetMS, *cutoutTarget;
@@ -84,6 +100,8 @@ class OMVoxelManager
     std::unordered_map<OMRendererPipeline *, OMRendererResourceSet *> pipelineResources;
     std::vector<bool> cloudStats;
     OMRendererBufferRef cloudBuffer;
+
+    OMVoxelAimResult cameraAim;
 
   private:
     int samples = 1;

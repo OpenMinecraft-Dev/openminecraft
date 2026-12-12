@@ -73,6 +73,11 @@ class OMBlock : public std::enable_shared_from_this<OMBlock>
         soild = v;
         return shared_from_this();
     }
+    auto setSelectable(bool v) -> std::shared_ptr<OMBlock>
+    {
+        selectable = v;
+        return shared_from_this();
+    }
     auto isFluid(bool v) -> std::shared_ptr<OMBlock>
     {
         fluid = v;
@@ -123,6 +128,7 @@ class OMBlock : public std::enable_shared_from_this<OMBlock>
     }
 
     bool soild = true;
+    bool selectable = true;
     bool translucent = false;
     bool isSolidRender = true;
     OMBlockFluidType fluidType = FluidNone;

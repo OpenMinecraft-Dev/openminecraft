@@ -12,7 +12,7 @@ class OMIdentifier
     OMIdentifier(std::string);
     OMIdentifier() = default;
 
-    auto toPath() -> std::string;
+    auto toPath() const -> std::string;
 
     std::string namesp;
     std::string path;

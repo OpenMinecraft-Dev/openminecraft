@@ -7,6 +7,8 @@
 #include "openminecraft/renderer/common/wrap/om_renderer_segbuf.hpp"
 #include "openminecraft/renderer/common/wrap/om_renderer_segbuf.hpp"
 #include "openminecraft/renderer/common/wrap/om_renderer_temptarget.hpp"
+#include "openminecraft-shell/data/block/om_block_registry.hpp"
+#include "openminecraft-shell/data/block/om_blockstate_registry.hpp"
 #include "openminecraft/renderer/common/wrap/voxel/om_renderer_voxel_manager.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -26,6 +28,7 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <random>
 #include <vector>
@@ -1136,20 +1139,183 @@ static auto lastp = std::chrono::steady_clock::now();
 
 void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
 {
-    auto pos = camera.getPosRaw();
+    // Voxel DDA + per-block AABB ray test. Camera position is the ray origin;
+    // camera.getForward() is already normalized.
+    const glm::vec3 origin = camera.getPosRaw().toCombinedPos();
+    const glm::vec3 direction = glm::normalize(camera.getForward());
+    constexpr float reach = 6.0f;
 
-    auto cnk = chunkManager->tryGetChunk({pos.chunkx, pos.chunky, pos.chunkz});
-    if (cnk)
-    {
-        auto bsid = cnk->fetch(pos.localx, pos.localy, pos.localz);
-        auto shape = compiler.handler->queryBlockstateShape(bsid);
+    auto intersectAabb = [&](const OMVoxelAABB &box, glm::vec3 blockBase, float &hitDistance) -> bool {
+        const glm::vec3 min = blockBase + box.offset;
+        const glm::vec3 max = min + box.size;
+        float tMin = 0.0f;
+        float tMax = reach;
 
-        logger.debug("{} {} {} + {} {} {}", pos.chunkx, pos.chunky, pos.chunkz, pos.localx, pos.localy, pos.localz);
-        for (auto k : shape.aabbs)
+        for (int axis = 0; axis < 3; ++axis)
         {
-            logger.debug("> {} {} {} + {} {} {}", k.size.x, k.size.y, k.size.z, k.offset.x, k.offset.y, k.offset.z);
+            const float d = direction[axis];
+            const float o = origin[axis];
+            if (std::abs(d) < 1e-6f)
+            {
+                if (o < min[axis] || o > max[axis])
+                {
+                    return false;
+                }
+                continue;
+            }
+
+            float t1 = (min[axis] - o) / d;
+            float t2 = (max[axis] - o) / d;
+            if (t1 > t2)
+            {
+                std::swap(t1, t2);
+            }
+            tMin = std::max(tMin, t1);
+            tMax = std::min(tMax, t2);
+            if (tMin > tMax)
+            {
+                return false;
+            }
+        }
+
+        if (tMax < 0.0f || tMin > reach)
+        {
+            return false;
+        }
+        hitDistance = tMin;
+        return true;
+    };
+
+    auto floorDiv = [](int64_t value, int64_t divisor) -> int64_t {
+        int64_t q = value / divisor;
+        const int64_t r = value % divisor;
+        if (r != 0 && ((r < 0) != (divisor < 0)))
+        {
+            --q;
+        }
+        return q;
+    };
+
+    int64_t blockX = static_cast<int64_t>(std::floor(origin.x));
+    int64_t blockY = static_cast<int64_t>(std::floor(origin.y));
+    int64_t blockZ = static_cast<int64_t>(std::floor(origin.z));
+
+    const int stepX = direction.x >= 0.0f ? 1 : -1;
+    const int stepY = direction.y >= 0.0f ? 1 : -1;
+    const int stepZ = direction.z >= 0.0f ? 1 : -1;
+
+    const float infinity = std::numeric_limits<float>::infinity();
+    const float tDeltaX = std::abs(direction.x) > 1e-6f ? std::abs(1.0f / direction.x) : infinity;
+    const float tDeltaY = std::abs(direction.y) > 1e-6f ? std::abs(1.0f / direction.y) : infinity;
+    const float tDeltaZ = std::abs(direction.z) > 1e-6f ? std::abs(1.0f / direction.z) : infinity;
+
+    float tMaxX = tDeltaX == infinity ? infinity
+                                      : (stepX > 0 ? (static_cast<float>(blockX + 1) - origin.x) / std::abs(direction.x)
+                                                   : (origin.x - static_cast<float>(blockX)) / std::abs(direction.x));
+    float tMaxY = tDeltaY == infinity ? infinity
+                                      : (stepY > 0 ? (static_cast<float>(blockY + 1) - origin.y) / std::abs(direction.y)
+                                                   : (origin.y - static_cast<float>(blockY)) / std::abs(direction.y));
+    float tMaxZ = tDeltaZ == infinity ? infinity
+                                      : (stepZ > 0 ? (static_cast<float>(blockZ + 1) - origin.z) / std::abs(direction.z)
+                                                   : (origin.z - static_cast<float>(blockZ)) / std::abs(direction.z));
+
+    cameraAim = {};
+    float currentT = 0.0f;
+
+    while (currentT <= reach)
+    {
+        const int64_t chunkX = floorDiv(blockX, 16);
+        const int64_t chunkY = floorDiv(blockY, 16);
+        const int64_t chunkZ = floorDiv(blockZ, 16);
+
+        auto chunk = chunkManager->tryGetChunk({chunkX, chunkY, chunkZ});
+        if (chunk)
+        {
+            const int localX = static_cast<int>(blockX - chunkX * 16);
+            const int localY = static_cast<int>(blockY - chunkY * 16);
+            const int localZ = static_cast<int>(blockZ - chunkZ * 16);
+            const uint32_t blockStateId = chunk->fetch(localX, localY, localZ);
+
+            bool selectable = false;
+            const auto &blockStateRegistryRef = ::openminecraft::shell::data::block::blockStateRegistry;
+            auto blockStateIt = blockStateRegistryRef.idToRegistry.find(blockStateId);
+            if (blockStateIt != blockStateRegistryRef.idToRegistry.end())
+            {
+                try
+                {
+                    const auto &block =
+                        ::openminecraft::shell::data::block::blockRegistry.getRegistry(blockStateIt->second.block);
+                    selectable = block->selectable;
+                }
+                catch (const std::exception &)
+                {
+                    selectable = false;
+                }
+            }
+
+            if (blockStateId != chunk->airId && selectable)
+            {
+                const auto shape = compiler.handler->queryBlockstateShape(blockStateId);
+                const glm::vec3 blockBase(static_cast<float>(blockX), static_cast<float>(blockY),
+                                          static_cast<float>(blockZ));
+                float bestHit = reach + 1.0f;
+                for (const auto &box : shape.aabbs)
+                {
+                    float hit = 0.0f;
+                    if (intersectAabb(box, blockBase, hit) && hit < bestHit)
+                    {
+                        bestHit = hit;
+                    }
+                }
+
+                if (bestHit <= reach)
+                {
+                    cameraAim.hit = true;
+                    cameraAim.blockX = blockX;
+                    cameraAim.blockY = blockY;
+                    cameraAim.blockZ = blockZ;
+                    cameraAim.blockStateId = blockStateId;
+                    cameraAim.hitPoint = origin + direction * bestHit;
+
+                    const auto &registry = ::openminecraft::shell::data::block::blockStateRegistry;
+                    auto registryIt = registry.idToRegistry.find(blockStateId);
+                    if (registryIt != registry.idToRegistry.end())
+                    {
+                        cameraAim.blockName = registryIt->second.block.toPath();
+                        const std::string props = registryIt->second.state.tosimple();
+                        cameraAim.blockState =
+                            props.empty() ? cameraAim.blockName : cameraAim.blockName + "[" + props + "]";
+                    }
+
+                    logger.info("Aim block: {} at ({}, {}, {}) state=[{}] hit=({:.3f}, {:.3f}, {:.3f}) id={}",
+                                cameraAim.blockName, blockX, blockY, blockZ, cameraAim.blockState, cameraAim.hitPoint.x,
+                                cameraAim.hitPoint.y, cameraAim.hitPoint.z, blockStateId);
+                    return;
+                }
+            }
+        }
+
+        if (tMaxX < tMaxY && tMaxX < tMaxZ)
+        {
+            blockX += stepX;
+            currentT = tMaxX;
+            tMaxX += tDeltaX;
+        }
+        else if (tMaxY < tMaxZ)
+        {
+            blockY += stepY;
+            currentT = tMaxY;
+            tMaxY += tDeltaY;
+        }
+        else
+        {
+            blockZ += stepZ;
+            currentT = tMaxZ;
+            tMaxZ += tDeltaZ;
         }
     }
+
+    logger.info("Aim block: none within {} blocks", reach);
 }
 
 auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) -> void
@@ -1160,7 +1326,10 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
     auto cameraPos = camera.getPosRaw();
     bool cameraMoved = false;
 
-    updateCameraAim(camera);
+    {
+        util::OMTickerScope aimScope(ticker, "voxel.update.aim");
+        updateCameraAim(camera);
+    }
 
     // Cloud data update
     {

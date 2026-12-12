@@ -45,7 +45,8 @@ class OMCamera
         float pitchRad = glm::radians(pitch);
 
         float cosP = cos(pitchRad);
-        return {cosP * cos(yawRad), sin(pitchRad), -cosP * sin(yawRad)};
+        // Must match fetchViewMat()/moveCamera(), which use +Z for yaw.
+        return {cosP * cos(yawRad), sin(pitchRad), cosP * sin(yawRad)};
     }
 
     auto getRight() const -> glm::vec3

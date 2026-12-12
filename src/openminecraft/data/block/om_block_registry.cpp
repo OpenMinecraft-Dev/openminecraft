@@ -78,8 +78,10 @@ void registerBlocks()
                                                        ->isSolid(false)
                                                        ->setFluidType(FluidWater)
                                                        ->isTranslucent(true)
-                                                       ->setColorSource(BiomeWater));
-    registerBlock(OMIdentifier("minecraft:lava"), std::make_shared<OMBlock>()->isSolid(false)->setFluidType(FluidLava));
+                                                       ->setColorSource(BiomeWater)
+                                                       ->setSelectable(false));
+    registerBlock(OMIdentifier("minecraft:lava"),
+                  std::make_shared<OMBlock>()->isSolid(false)->setFluidType(FluidLava)->setSelectable(false));
 
     registerBlock(OMIdentifier("minecraft:amethyst_block"), std::make_shared<OMBlock>()->isSolid(true));
     registerBlock(OMIdentifier("minecraft:amethyst_cluster"), std::make_shared<OMBlock>()->isSolid(false));
@@ -94,7 +96,8 @@ void registerBlocks()
                                                                ->isSolid(false)
                                                                ->setFluidType(FluidWater)
                                                                ->isTranslucent(true)
-                                                               ->setColorSource(BiomeWater));
+                                                               ->setColorSource(BiomeWater)
+                                                               ->setSelectable(false));
     registerBlock(OMIdentifier("minecraft:budding_amethyst"), std::make_shared<OMBlock>()->isSolid(true));
     registerBlock(OMIdentifier("minecraft:calcite"), std::make_shared<OMBlock>()->isSolid(true));
     registerBlock(OMIdentifier("minecraft:cave_air"), std::make_shared<OMBlock>()->isSolid(false));

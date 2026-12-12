@@ -36,7 +36,7 @@ OMIdentifier::OMIdentifier(std::string full)
         namesp = "minecraft";
 }
 
-auto OMIdentifier::toPath() -> std::string
+auto OMIdentifier::toPath() const -> std::string
 {
     return namesp + ":" + path;
 }
