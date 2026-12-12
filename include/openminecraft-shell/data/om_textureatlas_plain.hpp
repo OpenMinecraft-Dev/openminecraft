@@ -29,6 +29,12 @@ class OMTextureAtlasPlain
         renderer->registerTexture(texture.getTag(), width, height, 1, 0, openminecraft::renderer::common::Dim2,
                                   openminecraft::renderer::common::R8G8B8A8Srgb);
 
+        // The Vulkan backend needs a sampler before the texture can be bound to
+        // a combined-image-sampler descriptor. Unlike OMTextureAtlas, the plain
+        // atlas previously never called setupSampler(), so entityPipeline's
+        // bindInput(2, textureAtlasPlain) supplied VK_NULL_HANDLE and failed.
+        texture->setupSampler();
+
         freeRects.push_back({0, 0, static_cast<int>(width), static_cast<int>(height)});
     }
     ~OMTextureAtlasPlain()
