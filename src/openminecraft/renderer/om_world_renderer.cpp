@@ -439,10 +439,20 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
     }
     textureAtlas->build();
 
+    textureAtlasPlain = new data::OMTextureAtlasPlain("/external/assets", renderer, 2048, 2048);
+    textureAtlasPlain->addTexture(data::OMIdentifier("minecraft:entity/pig/pig_temperate"));
+    textureAtlasPlain->addTexture(data::OMIdentifier("minecraft:entity/pig/pig_temperate_baby"));
+    textureAtlasPlain->addTexture(data::OMIdentifier("minecraft:entity/pig/pig_cold"));
+    textureAtlasPlain->addTexture(data::OMIdentifier("minecraft:entity/pig/pig_cold_baby"));
+    textureAtlasPlain->addTexture(data::OMIdentifier("minecraft:entity/pig/pig_warm"));
+    textureAtlasPlain->addTexture(data::OMIdentifier("minecraft:entity/pig/pig_warm_baby"));
+    textureAtlasPlain->addTexture(data::OMIdentifier("minecraft:entity/bell/bell_body"));
+    textureAtlasPlain->upload();
+
     colorManager->updateGameTime(12000);
     voxelManager = new wrap::voxel::OMVoxelManager(
         renderer, tempTarget->target(), textureAtlas->texture.getTag(), textureAtlas->textureSecondary.getTag(),
-        chunkManager,
+        textureAtlasPlain->texture.getTag(), chunkManager,
         [&](bool r) -> void {
             voxelRecordPending = true;
             voxelRecordResize = r;
@@ -484,19 +494,6 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
         std::make_shared<OMWorldPaletteProvider>(grassColor, foliageColor, dryFoliageColor), renderDistance, airId);
 
     voxelManager->bindCameraBuffer(cameraBuffer);
-
-    textureAtlasPlain = new data::OMTextureAtlasPlain("/external/assets", renderer, 2048, 2048);
-    textureAtlasPlain->addTexture(data::OMIdentifier("minecraft:entity/pig/pig_temperate"));
-    textureAtlasPlain->addTexture(data::OMIdentifier("minecraft:entity/pig/pig_temperate_baby"));
-    textureAtlasPlain->addTexture(data::OMIdentifier("minecraft:entity/pig/pig_cold"));
-    textureAtlasPlain->addTexture(data::OMIdentifier("minecraft:entity/pig/pig_cold_baby"));
-    textureAtlasPlain->addTexture(data::OMIdentifier("minecraft:entity/pig/pig_warm"));
-    textureAtlasPlain->addTexture(data::OMIdentifier("minecraft:entity/pig/pig_warm_baby"));
-    textureAtlasPlain->addTexture(data::OMIdentifier("minecraft:entity/bell/bell_body"));
-    textureAtlasPlain->upload();
-
-    auto l = textureAtlasPlain->queryRect(data::OMIdentifier("minecraft:entity/bell/bell_body"));
-    logger.debug("{} {} {} {}", l.x, l.y, l.z, l.w);
 }
 
 void OMWorldRenderer::beforeFrame(openminecraft::util::OMTicker &ticker)

@@ -101,8 +101,8 @@ static auto roundedLayerBytes(uint32_t usedBytes) -> uint32_t
 
 OMVoxelManager::OMVoxelManager(
     OMRenderer *renderer, OMRendererRenderTarget *resolveTarget, const std::string &texTag,
-    const std::string &texSecTag, std::shared_ptr<world::OMChunkManager<16>> man, std::function<void(bool)> recordTask,
-    OMVoxelHandler *handler,
+    const std::string &texSecTag, const std::string &plainTexTag, std::shared_ptr<world::OMChunkManager<16>> man,
+    std::function<void(bool)> recordTask, OMVoxelHandler *handler,
     std::function<uint32_t(uint32_t, uint64_t, uint64_t, uint64_t, int, int, int)> modelFetcher,
     OMVoxelColorManager *colorman, const std::string &sunTag, const std::string &moonTag, const std::string &cloudTag,
     std::vector<bool> cloudStats, std::shared_ptr<OMChunkPaletteProvider> paletteProvider, int renderDistance,
@@ -158,7 +158,7 @@ OMVoxelManager::OMVoxelManager(
     lightmap->construct({16.0, 16.0}, 1, true);
 
     basics::OMVertexFormat voxelFormat, voxelDebug, voxelComplexFormat, simpleFormat, starFormat, cloudFormat,
-        voxelFluidFormat;
+        voxelFluidFormat, voxelEntityFormat;
     simpleFormat.nextGroup()->decideStruct();
     voxelFormat.setInstance()
         ->appendPart("voxelBasic", basics::Integer)
@@ -207,6 +207,8 @@ OMVoxelManager::OMVoxelManager(
         ->decideStruct();
 
     cloudFormat.setInstance()->appendPart("cloudInfo", basics::Integer)->nextGroup()->decideStruct();
+
+    voxelEntityFormat.setInstance()->appendPart("entityId", basics::Integer)->nextGroup()->decideStruct();
 
     pipeline =
         renderer->createPipeline()
@@ -597,6 +599,28 @@ OMVoxelManager::OMVoxelManager(
                           ->depth(false, false)
                           ->buildN();
 
+    entityPipeline = renderer->createPipeline()
+                         ->input(UniformBuffer)
+                         ->inputName("Camera")
+                         ->input(UniformTexelBuffer)
+                         ->inputName("inEntityMetadata")
+                         ->input(ImageSampler)
+                         ->inputName("inTexture")
+                         ->output(cutoutTargetMS->target())
+                         ->samples(samples)
+                         ->setCullMode(renderer::common::Back)
+                         ->setFrontClockwise(true)
+                         ->shader(renderer->shaderManager.preprocess("core/voxel/voxelentity.frag.glsl", Fragment,
+                                                                     GLSLSource, voxelEntityFormat))
+                         ->shader(renderer->shaderManager.preprocess("core/voxel/voxelentity.vert.glsl", Vertex,
+                                                                     GLSLSource, voxelEntityFormat))
+                         ->format(voxelEntityFormat)
+                         ->blendFunc({SrcAlpha, OneMinusSrcAlpha, SrcAlpha, OneMinusSrcAlpha})
+                         ->blend(true)
+                         ->depth(true, true)
+                         ->depthOp(LessOrEqual)
+                         ->buildN();
+
     voxelLayer = new OMVoxelLayer<OMVoxel>(renderer, "voxel.opaque");
     voxelComplexLayer = new OMVoxelLayer<OMVoxelComplex>(renderer, "voxel.complex");
     voxelTranslucentLayer = new OMVoxelLayer<OMVoxel>(renderer, "voxel.translucent");
@@ -607,6 +631,10 @@ OMVoxelManager::OMVoxelManager(
     chunkMetadataBuffer = OMRendererBufferRef(renderer, "voxel.chunkMetadata");
     renderer->registerBuffer(chunkMetadataBuffer.getTag(), UniformTexel, sizeof(glm::vec4));
     chunkMetadataBuffer->format = basics::Vec4f;
+
+    entityMetadataBuffer = OMRendererBufferRef(renderer, "voxel.entityMetadataBuffer");
+    renderer->registerBuffer(entityMetadataBuffer.getTag(), UniformTexel, sizeof(glm::vec4));
+    entityMetadataBuffer->format = basics::Vec4f;
 
     debugOffsetBuffer = OMRendererBufferRef(renderer, "voxel.debugOffset");
     renderer->registerBuffer(debugOffsetBuffer.getTag(), VertexData, 12 * 2 * 3 * sizeof(float));
@@ -637,6 +665,7 @@ OMVoxelManager::OMVoxelManager(
 
     textureAtlas = OMRendererTextureRef(renderer, texTag);
     textureAtlasSecondary = OMRendererTextureRef(renderer, texSecTag);
+    textureAtlasPlain = OMRendererTextureRef(renderer, plainTexTag);
 
     std::mt19937 gen(1029);
     std::uniform_real_distribution<> distrib(0.0f, 1.0f);
@@ -698,6 +727,8 @@ OMVoxelManager::OMVoxelManager(
     resources(starPipeline)->bindInput(1, starBaseData);
     resources(cloudPipeline)->bindInput(1, cloudData);
     resources(cloudPipeline)->bindInput(2, cloudFogdata);
+    resources(entityPipeline)->bindInput(1, entityMetadataBuffer);
+    resources(entityPipeline)->bindInput(2, textureAtlasPlain);
 }
 auto OMVoxelManager::resources(OMRendererPipeline *pipeline) -> OMRendererResourceSet *
 {
@@ -753,6 +784,7 @@ OMVoxelManager::~OMVoxelManager()
     delete starPipeline;
     delete cloudPipeline;
     delete cloudComposePipeline;
+    delete entityPipeline;
 }
 
 void OMVoxelManager::unloadChunk(int i)
@@ -1158,6 +1190,9 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
             corners[2] - camera.getPosRaw(), corners[6] - camera.getPosRaw(), corners[3] - camera.getPosRaw(),
             corners[5] - camera.getPosRaw(), corners[3] - camera.getPosRaw(), corners[6] - camera.getPosRaw(),
         }}.data());
+
+    entityMetadataBuffer->updateData(
+        std::array<glm::vec4, 1>{{glm::vec4(Position(0, 0, 0) - camera.getPosRaw(), 1.0)}}.data());
 
     {
         util::OMTickerScope fogScope(ticker, "voxel.update.fogColor");
@@ -1930,6 +1965,9 @@ auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveT
             ->resourceSet(resources(fluidPipeline))
             ->vertexBuffer({voxelFluidLayer->buf()->buffer()})
             ->drawInstanceN(6, roundedInstanceCount(voxelFluidLayer->buf()->usedSize(), sizeof(OMVoxelFluid)))
+            ->pipeline(entityPipeline)
+            ->resourceSet(resources(entityPipeline))
+            ->drawInstanceN(36, 1)
             ->endDebugTag();
 
     if (samples != 1)
@@ -2007,5 +2045,6 @@ void OMVoxelManager::bindCameraBuffer(OMRendererBuffer *cameraBuffer)
     resources(moonPipeline)->bindInput(0, cameraBuffer);
     resources(starPipeline)->bindInput(0, cameraBuffer);
     resources(cloudPipeline)->bindInput(0, cameraBuffer);
+    resources(entityPipeline)->bindInput(0, cameraBuffer);
 }
 } // namespace openminecraft::renderer::common::wrap::voxel

@@ -16,8 +16,9 @@ class OMVoxelManager
 {
   public:
     OMVoxelManager(OMRenderer *renderer, OMRendererRenderTarget *, const std::string &texTag,
-                   const std::string &texSecTag, std::shared_ptr<world::OMChunkManager<16>>, std::function<void(bool)>,
-                   OMVoxelHandler *, std::function<uint32_t(uint32_t, uint64_t, uint64_t, uint64_t, int, int, int)>,
+                   const std::string &texSecTag, const std::string &plainTexTag,
+                   std::shared_ptr<world::OMChunkManager<16>>, std::function<void(bool)>, OMVoxelHandler *,
+                   std::function<uint32_t(uint32_t, uint64_t, uint64_t, uint64_t, int, int, int)>,
                    OMVoxelColorManager *, const std::string &sunTag, const std::string &moonTag,
                    const std::string &cloudTag, std::vector<bool>, std::shared_ptr<OMChunkPaletteProvider>,
                    int renderDistance = 9, uint32_t airId = 0);
@@ -54,7 +55,8 @@ class OMVoxelManager
     OMRendererPipeline *lowerSkyDiscPipeline;
     OMRendererPipeline *lightmapPipeline;
     OMRendererPipeline *skyPipeline;
-    OMRendererBufferRef chunkMetadataBuffer, debugOffsetBuffer;
+    OMRendererPipeline *entityPipeline;
+    OMRendererBufferRef chunkMetadataBuffer, debugOffsetBuffer, entityMetadataBuffer;
     OMRendererBufferRef skydisc;
     OMRendererBufferRef lowSkydisc;
     OMRendererBufferRef fogdata, cloudFogdata;
@@ -64,6 +66,7 @@ class OMVoxelManager
     OMRendererTextureRef cloudTex;
     OMRendererTextureRef textureAtlas;
     OMRendererTextureRef textureAtlasSecondary;
+    OMRendererTextureRef textureAtlasPlain;
     OMRendererTempTarget *lightmap;
     OMVoxelColorManager *colorManager;
 
