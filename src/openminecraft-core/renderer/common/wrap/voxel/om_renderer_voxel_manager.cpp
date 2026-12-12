@@ -1134,6 +1134,24 @@ auto OMVoxelManager::fetchChunkState() -> std::pair<uint32_t, uint32_t>
 static float cloudTime = 0.0f;
 static auto lastp = std::chrono::steady_clock::now();
 
+void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
+{
+    auto pos = camera.getPosRaw();
+
+    auto cnk = chunkManager->tryGetChunk({pos.chunkx, pos.chunky, pos.chunkz});
+    if (cnk)
+    {
+        auto bsid = cnk->fetch(pos.localx, pos.localy, pos.localz);
+        auto shape = compiler.handler->queryBlockstateShape(bsid);
+
+        logger.debug("{} {} {} + {} {} {}", pos.chunkx, pos.chunky, pos.chunkz, pos.localx, pos.localy, pos.localz);
+        for (auto k : shape.aabbs)
+        {
+            logger.debug("> {} {} {} + {} {} {}", k.size.x, k.size.y, k.size.z, k.offset.x, k.offset.y, k.offset.z);
+        }
+    }
+}
+
 auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) -> void
 {
     // BFS occlusion culling measured as a net loss (6~7ms main-thread spikes during rotation).
@@ -1142,6 +1160,9 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
     auto cameraPos = camera.getPosRaw();
     bool cameraMoved = false;
 
+    updateCameraAim(camera);
+
+    // Cloud data update
     {
         util::OMTickerScope cloudScope(ticker, "voxel.update.cameraCloud");
 
@@ -1168,34 +1189,41 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
     }
 
     using Position = basics::OMPosition<16, int64_t, float>;
-    const std::array<Position, 8> corners = {
-        Position(cameraPos.chunkx, cameraPos.chunky, cameraPos.chunkz),
-        Position(cameraPos.chunkx + 1, cameraPos.chunky, cameraPos.chunkz),
-        Position(cameraPos.chunkx, cameraPos.chunky + 1, cameraPos.chunkz),
-        Position(cameraPos.chunkx, cameraPos.chunky, cameraPos.chunkz + 1),
-        Position(cameraPos.chunkx + 1, cameraPos.chunky + 1, cameraPos.chunkz),
-        Position(cameraPos.chunkx + 1, cameraPos.chunky, cameraPos.chunkz + 1),
-        Position(cameraPos.chunkx, cameraPos.chunky + 1, cameraPos.chunkz + 1),
-        Position(cameraPos.chunkx + 1, cameraPos.chunky + 1, cameraPos.chunkz + 1),
-    };
+    // Update debug outline offsets
+    {
+        const std::array<Position, 8> corners = {
+            Position(cameraPos.chunkx, cameraPos.chunky, cameraPos.chunkz),
+            Position(cameraPos.chunkx + 1, cameraPos.chunky, cameraPos.chunkz),
+            Position(cameraPos.chunkx, cameraPos.chunky + 1, cameraPos.chunkz),
+            Position(cameraPos.chunkx, cameraPos.chunky, cameraPos.chunkz + 1),
+            Position(cameraPos.chunkx + 1, cameraPos.chunky + 1, cameraPos.chunkz),
+            Position(cameraPos.chunkx + 1, cameraPos.chunky, cameraPos.chunkz + 1),
+            Position(cameraPos.chunkx, cameraPos.chunky + 1, cameraPos.chunkz + 1),
+            Position(cameraPos.chunkx + 1, cameraPos.chunky + 1, cameraPos.chunkz + 1),
+        };
 
-    debugOffsetBuffer->synced = true;
-    debugOffsetBuffer->updateData(std::array<glm::vec3, 2 * 12>{
-        {
-            corners[0] - camera.getPosRaw(), corners[1] - camera.getPosRaw(), corners[0] - camera.getPosRaw(),
-            corners[2] - camera.getPosRaw(), corners[0] - camera.getPosRaw(), corners[3] - camera.getPosRaw(),
-            corners[7] - camera.getPosRaw(), corners[4] - camera.getPosRaw(), corners[7] - camera.getPosRaw(),
-            corners[5] - camera.getPosRaw(), corners[7] - camera.getPosRaw(), corners[6] - camera.getPosRaw(),
-            corners[1] - camera.getPosRaw(), corners[4] - camera.getPosRaw(), corners[1] - camera.getPosRaw(),
-            corners[5] - camera.getPosRaw(), corners[2] - camera.getPosRaw(), corners[4] - camera.getPosRaw(),
-            corners[2] - camera.getPosRaw(), corners[6] - camera.getPosRaw(), corners[3] - camera.getPosRaw(),
-            corners[5] - camera.getPosRaw(), corners[3] - camera.getPosRaw(), corners[6] - camera.getPosRaw(),
-        }}.data());
+        debugOffsetBuffer->synced = true;
+        debugOffsetBuffer->updateData(std::array<glm::vec3, 2 * 12>{
+            {
+                corners[0] - camera.getPosRaw(), corners[1] - camera.getPosRaw(), corners[0] - camera.getPosRaw(),
+                corners[2] - camera.getPosRaw(), corners[0] - camera.getPosRaw(), corners[3] - camera.getPosRaw(),
+                corners[7] - camera.getPosRaw(), corners[4] - camera.getPosRaw(), corners[7] - camera.getPosRaw(),
+                corners[5] - camera.getPosRaw(), corners[7] - camera.getPosRaw(), corners[6] - camera.getPosRaw(),
+                corners[1] - camera.getPosRaw(), corners[4] - camera.getPosRaw(), corners[1] - camera.getPosRaw(),
+                corners[5] - camera.getPosRaw(), corners[2] - camera.getPosRaw(), corners[4] - camera.getPosRaw(),
+                corners[2] - camera.getPosRaw(), corners[6] - camera.getPosRaw(), corners[3] - camera.getPosRaw(),
+                corners[5] - camera.getPosRaw(), corners[3] - camera.getPosRaw(), corners[6] - camera.getPosRaw(),
+            }}.data());
+    }
 
-    entityMetadataBuffer->synced = true;
-    entityMetadataBuffer->updateData(
-        std::array<glm::vec4, 1>{{glm::vec4(Position(0, 0, 0) - camera.getPosRaw(), 1.0)}}.data());
+    // Update entity offsets
+    {
+        entityMetadataBuffer->synced = true;
+        entityMetadataBuffer->updateData(
+            std::array<glm::vec4, 1>{{glm::vec4(Position(0, 0, 0) - camera.getPosRaw(), 1.0)}}.data());
+    }
 
+    // Update fog colors
     {
         util::OMTickerScope fogScope(ticker, "voxel.update.fogColor");
         cameraForward = camera.getForward();
@@ -1206,6 +1234,7 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
         uploadFogData();
     }
 
+    // Update chunk offsets & datas
     if (chunkManager->numChunks())
     {
         util::OMTickerScope cullingScope(ticker, "voxel.update.chunkCulling");

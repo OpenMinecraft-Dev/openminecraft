@@ -43,6 +43,7 @@ class OMVoxelManager
     auto hashLayerState() -> std::array<uint32_t, 12>;
     auto fetchLayerState() -> std::array<std::tuple<uint32_t, uint32_t, uint32_t>, 6>;
     auto fetchChunkState() -> std::pair<uint32_t, uint32_t>;
+    void updateCameraAim(basics::OMCamera &camera);
 
     OMRendererTempTarget *translucentTargetMS, *translucentTarget;
     OMRendererTempTarget *cutoutTargetMS, *cutoutTarget;

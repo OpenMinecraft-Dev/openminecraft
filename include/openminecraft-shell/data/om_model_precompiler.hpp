@@ -146,6 +146,7 @@ class OMModelPrecompiler : public openminecraft::renderer::common::wrap::voxel::
     auto queryWaterlogged(int modelId) -> bool override;
     auto queryFluidSame(int modelId1, int modelId2) -> bool override;
     auto queryFluidTexSec(int modelId) -> int override;
+    auto queryBlockstateShape(int bsid) -> openminecraft::renderer::common::wrap::voxel::OMVoxelShape override;
 
   private:
     int modelId = 0;
