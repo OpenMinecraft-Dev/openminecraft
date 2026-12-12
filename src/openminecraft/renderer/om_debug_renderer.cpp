@@ -25,6 +25,8 @@ using namespace openminecraft::renderer::common;
 
 namespace openminecraft::shell::renderer
 {
+static constexpr float debugCrosshairSize = 18.0f;
+static constexpr const char *debugCrosshairPath = "M 7 0 H 9 V 7 H 16 V 9 H 9 V 16 H 7 V 9 H 0 V 7 H 7 Z";
 static inline auto fromBytes(uint64_t l) -> std::string
 {
     if (l < 1024)
@@ -313,8 +315,24 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
                                                        {"text", ""},
                                                        {"textHeight", 14},
                                                    })
-                                                   ->store(vtfState))
-));
+                                                   ->store(vtfState))));
+
+    crosshairNode = std::make_shared<node::OMDemiurgeSvgNode>();
+    {
+        auto ext = renderer->getLogicalExtent() / renderer->getUiScale();
+        crosshairNode->style({
+            {"position", OMDemiurgePosition::Absolute},
+            {"offsetX", OMDemiurgeSize::pixels((ext.x - debugCrosshairSize) * 0.5f)},
+            {"offsetY", OMDemiurgeSize::pixels((ext.y - debugCrosshairSize) * 0.5f)},
+            {"width", OMDemiurgeSize::pixels(debugCrosshairSize)},
+            {"height", OMDemiurgeSize::pixels(debugCrosshairSize)},
+            {"svgSize", glm::vec2(16.0f, 16.0f)},
+            {"svgPath", std::string(debugCrosshairPath)},
+            {"color", (int)0xffffffff},
+            {"factor", 0.08f},
+        });
+    }
+    node->mountDirect(crosshairNode);
 
     if (operationsPanel)
     {
@@ -325,8 +343,8 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
     {
         chunkStatsPanel->mountDirect(chunkInfoNode);
         chunkStatsPanel->mountDirect(compilerQueueNode);
-        std::array<std::shared_ptr<demiurge::OMDemiurgeNode>, 6> faceNodes = {
-            vState, vcState, vfState, vtState, vtcState, vtfState};
+        std::array<std::shared_ptr<demiurge::OMDemiurgeNode>, 6> faceNodes = {vState,  vcState,  vfState,
+                                                                              vtState, vtcState, vtfState};
         for (size_t i = 0; i < faceNodes.size(); ++i)
         {
             auto row = std::make_shared<node::OMDemiurgePane>();
@@ -376,6 +394,13 @@ void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
                                  frameTimes.begin() + static_cast<std::ptrdiff_t>(frameTimes.size() - 100));
             }
         }
+    }
+
+    if (crosshairNode)
+    {
+        auto ext = renderer->getLogicalExtent() / renderer->getUiScale();
+        crosshairNode->style("offsetX", OMDemiurgeSize::pixels((ext.x - debugCrosshairSize) * 0.5f))
+            ->style("offsetY", OMDemiurgeSize::pixels((ext.y - debugCrosshairSize) * 0.5f));
     }
 
     // Throttle HUD text/layout updates to 10 Hz instead of every frame.
@@ -459,8 +484,7 @@ void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
         if (chunkFetch && chunkInfoNode)
         {
             const auto chunkState = chunkFetch();
-            chunkInfoNode->style("text",
-                                 fmt::format("{} chunks / {} rendered", chunkState.first, chunkState.second));
+            chunkInfoNode->style("text", fmt::format("{} chunks / {} rendered", chunkState.first, chunkState.second));
         }
     }
 
@@ -490,9 +514,8 @@ void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
                     lastCompiledRateTime = now;
                 }
             }
-            compilerQueueNode->style(
-                "text", fmt::format("Compiler queue: {} ({}/{} workers busy, {} chunks/s)", pending, busy, total,
-                                    compiledChunksPerSecond));
+            compilerQueueNode->style("text", fmt::format("Compiler queue: {} ({}/{} workers busy, {} chunks/s)",
+                                                         pending, busy, total, compiledChunksPerSecond));
         }
     }
 
@@ -502,8 +525,8 @@ void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
         static constexpr std::array<const char *, 6> layerNames = {
             "Voxel", "VoxelComplex", "VoxelFluid", "VoxelTrans", "VoxelTransComplex", "VoxelTransFluid"};
         const auto stats = overdrawFetch();
-        std::array<std::shared_ptr<demiurge::OMDemiurgeNode>, 6> nodes = {vState, vcState, vfState, vtState,
-                                                                          vtcState, vtfState};
+        std::array<std::shared_ptr<demiurge::OMDemiurgeNode>, 6> nodes = {vState,  vcState,  vfState,
+                                                                          vtState, vtcState, vtfState};
         for (size_t i = 0; i < nodes.size(); ++i)
         {
             if (nodes[i])
