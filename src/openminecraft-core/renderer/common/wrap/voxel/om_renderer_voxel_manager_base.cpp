@@ -138,7 +138,10 @@ OMVoxelManager::OMVoxelManager(
         ->nextGroup()
         ->decideStruct();
 
-    voxelDebug.appendPart("voxelPos", basics::Vec3f)->nextGroup()->decideStruct();
+    voxelDebug.appendPart("voxelPos", basics::Vec4f)
+        ->appendPart("voxelOther", basics::Vec4f)
+        ->nextGroup()
+        ->decideStruct();
     voxelComplexFormat.setInstance()
         ->appendPart("voxelBasic", basics::Integer)
         ->appendPart("voxelMetadata", basics::Integer)
@@ -340,8 +343,9 @@ OMVoxelManager::OMVoxelManager(
     debugPipeline = renderer->createPipeline()
                         ->input(UniformBuffer)
                         ->inputName("Camera")
-                        ->primitiveType(LineList)
-                        ->setLineWidth(2.0f)
+                        ->input(UniformBuffer)
+                        ->inputName("DebugData")
+                        ->primitiveType(TriangleList)
                         ->output(resolveTarget)
                         ->samples(1)
                         ->shader(renderer->shaderManager.preprocess("core/voxel/voxeldebug.frag.glsl", Fragment,
@@ -351,8 +355,9 @@ OMVoxelManager::OMVoxelManager(
                         ->format(voxelDebug)
                         ->blendFunc({SrcAlpha, OneMinusSrcAlpha, SrcAlpha, OneMinusSrcAlpha})
                         ->blend(true)
-                        ->depth(true, false)
-                        ->depthOp(Always)
+                        ->depth(true, true)
+                        ->depthBias(true, -1.0f, -1.0f)
+                        ->depthOp(LessOrEqual)
                         ->buildN();
 
     skyDiscPipeline = renderer->createPipeline()
@@ -594,8 +599,11 @@ OMVoxelManager::OMVoxelManager(
     entityMetadataBuffer->format = basics::Vec4f;
 
     debugOffsetBuffer = OMRendererBufferRef(renderer, "voxel.debugOffset");
-    // Two wireframe boxes: the camera section outline and the aimed block outline.
-    renderer->registerBuffer(debugOffsetBuffer.getTag(), VertexData, 2 * 12 * 2 * 3 * sizeof(float));
+    // Two expanded wireframe boxes: 12 edges * 6 vertices * 2 vec4 attributes.
+    renderer->registerBuffer(debugOffsetBuffer.getTag(), VertexData, 2 * 12 * 6 * 2 * sizeof(glm::vec4));
+    debugData = OMRendererBufferRef(renderer, "voxel.debugData");
+    renderer->registerBuffer(debugData.getTag(), Uniform, sizeof(glm::vec4));
+    resources(debugPipeline)->bindInput(1, debugData);
     skydisc = OMRendererBufferRef(renderer, "voxel.skydisc");
     renderer->registerBuffer(skydisc.getTag(), Uniform, sizeof(OMVoxelSkyDisc));
     lowSkydisc = OMRendererBufferRef(renderer, "voxel.skydisc.lower");
@@ -745,7 +753,6 @@ OMVoxelManager::~OMVoxelManager()
     delete entityPipeline;
 }
 
-
 auto OMVoxelManager::fetchLayerState() -> std::array<std::tuple<uint32_t, uint32_t, uint32_t>, 6>
 {
     return {{
@@ -819,8 +826,6 @@ auto OMVoxelManager::fetchChunkState() -> std::pair<uint32_t, uint32_t>
     });
     return {total, nonfree};
 }
-
-
 
 auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveTarget, bool r) -> OMRendererTask *
 {
@@ -915,6 +920,10 @@ auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveT
             ->pipeline(entityPipeline)
             ->resourceSet(resources(entityPipeline))
             ->drawInstanceN(36, 1)
+            ->pipeline(debugPipeline)
+            ->resourceSet(resources(debugPipeline))
+            ->vertexBuffer({debugOffsetBuffer})
+            ->drawN(2 * 12 * 6)
             ->endDebugTag();
 
     if (samples != 1)
@@ -969,11 +978,7 @@ auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveT
         ->target(resolveTarget->target())
         ->pipeline(composePipeline)
         ->resourceSet(resources(composePipeline))
-        ->drawN(6)
-        ->pipeline(debugPipeline)
-        ->resourceSet(resources(debugPipeline))
-        ->vertexBuffer({debugOffsetBuffer})
-        ->drawN(2 * 12 * 2);
+        ->drawN(6);
 }
 
 void OMVoxelManager::bindCameraBuffer(OMRendererBuffer *cameraBuffer)

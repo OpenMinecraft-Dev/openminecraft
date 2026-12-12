@@ -75,7 +75,7 @@ class OMVoxelManager
     OMRendererPipeline *lightmapPipeline;
     OMRendererPipeline *skyPipeline;
     OMRendererPipeline *entityPipeline;
-    OMRendererBufferRef chunkMetadataBuffer, debugOffsetBuffer, entityMetadataBuffer;
+    OMRendererBufferRef chunkMetadataBuffer, debugOffsetBuffer, debugData, entityMetadataBuffer;
     OMRendererBufferRef skydisc;
     OMRendererBufferRef lowSkydisc;
     OMRendererBufferRef fogdata, cloudFogdata;
