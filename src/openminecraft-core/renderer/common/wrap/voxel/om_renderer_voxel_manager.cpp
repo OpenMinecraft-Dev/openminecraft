@@ -640,7 +640,8 @@ OMVoxelManager::OMVoxelManager(
     entityMetadataBuffer->format = basics::Vec4f;
 
     debugOffsetBuffer = OMRendererBufferRef(renderer, "voxel.debugOffset");
-    renderer->registerBuffer(debugOffsetBuffer.getTag(), VertexData, 12 * 2 * 3 * sizeof(float));
+    // Two wireframe boxes: the camera section outline and the aimed block outline.
+    renderer->registerBuffer(debugOffsetBuffer.getTag(), VertexData, 2 * 12 * 2 * 3 * sizeof(float));
     skydisc = OMRendererBufferRef(renderer, "voxel.skydisc");
     renderer->registerBuffer(skydisc.getTag(), Uniform, sizeof(OMVoxelSkyDisc));
     lowSkydisc = OMRendererBufferRef(renderer, "voxel.skydisc.lower");
@@ -1147,8 +1148,7 @@ void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
     const glm::vec3 direction = glm::normalize(camera.getForward());
     constexpr float reach = 6.0f;
 
-    glm::vec3 localOrigin = {posRaw.localx - std::floor(posRaw.localx),
-                             posRaw.localy - std::floor(posRaw.localy),
+    glm::vec3 localOrigin = {posRaw.localx - std::floor(posRaw.localx), posRaw.localy - std::floor(posRaw.localy),
                              posRaw.localz - std::floor(posRaw.localz)};
 
     int64_t chunkX = posRaw.chunkx;
@@ -1224,18 +1224,15 @@ void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
     const float tDeltaY = std::abs(direction.y) > 1e-6f ? std::abs(1.0f / direction.y) : infinity;
     const float tDeltaZ = std::abs(direction.z) > 1e-6f ? std::abs(1.0f / direction.z) : infinity;
 
-    float tMaxX = tDeltaX == infinity
-                      ? infinity
-                      : (stepX > 0 ? (1.0f - localOrigin.x) / std::abs(direction.x)
-                                   : localOrigin.x / std::abs(direction.x));
-    float tMaxY = tDeltaY == infinity
-                      ? infinity
-                      : (stepY > 0 ? (1.0f - localOrigin.y) / std::abs(direction.y)
-                                   : localOrigin.y / std::abs(direction.y));
-    float tMaxZ = tDeltaZ == infinity
-                      ? infinity
-                      : (stepZ > 0 ? (1.0f - localOrigin.z) / std::abs(direction.z)
-                                   : localOrigin.z / std::abs(direction.z));
+    float tMaxX = tDeltaX == infinity ? infinity
+                                      : (stepX > 0 ? (1.0f - localOrigin.x) / std::abs(direction.x)
+                                                   : localOrigin.x / std::abs(direction.x));
+    float tMaxY = tDeltaY == infinity ? infinity
+                                      : (stepY > 0 ? (1.0f - localOrigin.y) / std::abs(direction.y)
+                                                   : localOrigin.y / std::abs(direction.y));
+    float tMaxZ = tDeltaZ == infinity ? infinity
+                                      : (stepZ > 0 ? (1.0f - localOrigin.z) / std::abs(direction.z)
+                                                   : localOrigin.z / std::abs(direction.z));
 
     cameraAim = {};
     float currentT = 0.0f;
@@ -1300,11 +1297,6 @@ void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
                             props.empty() ? cameraAim.blockName : cameraAim.blockName + "[" + props + "]";
                     }
 
-                    logger.info(
-                        "Aim block: {} chunk=({}, {}, {}) local=({}, {}, {}) state=[{}] hitLocal=({:.3f}, {:.3f}, {:.3f}) id={}",
-                        cameraAim.blockName, chunkX, chunkY, chunkZ, localX, localY, localZ,
-                        cameraAim.blockState, cameraAim.hitPoint.x, cameraAim.hitPoint.y, cameraAim.hitPoint.z,
-                        blockStateId);
                     return;
                 }
             }
@@ -1335,8 +1327,6 @@ void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
             tMaxZ += tDeltaZ;
         }
     }
-
-    logger.info("Aim block: none within {} blocks", reach);
 }
 
 auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) -> void
@@ -1391,18 +1381,47 @@ auto OMVoxelManager::update(basics::OMCamera &camera, util::OMTicker &ticker) ->
             Position(cameraPos.chunkx + 1, cameraPos.chunky + 1, cameraPos.chunkz + 1),
         };
 
+        std::array<glm::vec3, 2 * 12 * 2> offsets = {{
+            corners[0] - camera.getPosRaw(), corners[1] - camera.getPosRaw(), corners[0] - camera.getPosRaw(),
+            corners[2] - camera.getPosRaw(), corners[0] - camera.getPosRaw(), corners[3] - camera.getPosRaw(),
+            corners[7] - camera.getPosRaw(), corners[4] - camera.getPosRaw(), corners[7] - camera.getPosRaw(),
+            corners[5] - camera.getPosRaw(), corners[7] - camera.getPosRaw(), corners[6] - camera.getPosRaw(),
+            corners[1] - camera.getPosRaw(), corners[4] - camera.getPosRaw(), corners[1] - camera.getPosRaw(),
+            corners[5] - camera.getPosRaw(), corners[2] - camera.getPosRaw(), corners[4] - camera.getPosRaw(),
+            corners[2] - camera.getPosRaw(), corners[6] - camera.getPosRaw(), corners[3] - camera.getPosRaw(),
+            corners[5] - camera.getPosRaw(), corners[3] - camera.getPosRaw(), corners[6] - camera.getPosRaw(),
+        }};
+
+        if (cameraAim.hit)
+        {
+            const auto blockCorner = [&](int dx, int dy, int dz) -> glm::vec3 {
+                return Position(cameraAim.chunkX, cameraAim.chunkY, cameraAim.chunkZ,
+                                static_cast<float>(cameraAim.localX + dx), static_cast<float>(cameraAim.localY + dy),
+                                static_cast<float>(cameraAim.localZ + dz)) -
+                       camera.getPosRaw();
+            };
+
+            const auto b0 = blockCorner(0, 0, 0);
+            const auto b1 = blockCorner(1, 0, 0);
+            const auto b2 = blockCorner(0, 1, 0);
+            const auto b3 = blockCorner(0, 0, 1);
+            const auto b4 = blockCorner(1, 1, 0);
+            const auto b5 = blockCorner(1, 0, 1);
+            const auto b6 = blockCorner(0, 1, 1);
+            const auto b7 = blockCorner(1, 1, 1);
+
+            const std::array<glm::vec3, 2 * 12> blockEdges = {
+                b0, b1, b0, b2, b0, b3, b7, b4, b7, b5, b7, b6, b1, b4, b1, b5, b2, b4, b2, b6, b3, b5, b3, b6,
+            };
+            std::copy(blockEdges.begin(), blockEdges.end(), offsets.begin() + 2 * 12);
+        }
+        else
+        {
+            std::fill(offsets.begin() + 2 * 12, offsets.end(), glm::vec3(0.0f));
+        }
+
         debugOffsetBuffer->synced = true;
-        debugOffsetBuffer->updateData(std::array<glm::vec3, 2 * 12>{
-            {
-                corners[0] - camera.getPosRaw(), corners[1] - camera.getPosRaw(), corners[0] - camera.getPosRaw(),
-                corners[2] - camera.getPosRaw(), corners[0] - camera.getPosRaw(), corners[3] - camera.getPosRaw(),
-                corners[7] - camera.getPosRaw(), corners[4] - camera.getPosRaw(), corners[7] - camera.getPosRaw(),
-                corners[5] - camera.getPosRaw(), corners[7] - camera.getPosRaw(), corners[6] - camera.getPosRaw(),
-                corners[1] - camera.getPosRaw(), corners[4] - camera.getPosRaw(), corners[1] - camera.getPosRaw(),
-                corners[5] - camera.getPosRaw(), corners[2] - camera.getPosRaw(), corners[4] - camera.getPosRaw(),
-                corners[2] - camera.getPosRaw(), corners[6] - camera.getPosRaw(), corners[3] - camera.getPosRaw(),
-                corners[5] - camera.getPosRaw(), corners[3] - camera.getPosRaw(), corners[6] - camera.getPosRaw(),
-            }}.data());
+        debugOffsetBuffer->updateData(offsets.data());
     }
 
     // Update entity offsets
@@ -2246,7 +2265,7 @@ auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveT
         ->pipeline(debugPipeline)
         ->resourceSet(resources(debugPipeline))
         ->vertexBuffer({debugOffsetBuffer})
-        ->drawN(2 * 12);
+        ->drawN(2 * 12 * 2);
 }
 
 void OMVoxelManager::bindCameraBuffer(OMRendererBuffer *cameraBuffer)
