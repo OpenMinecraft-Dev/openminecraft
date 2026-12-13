@@ -7,7 +7,8 @@ namespace openminecraft::shell::data::block::details
 class OMDoorBlock : public OMBlock
 {
   public:
-    auto fetchShape(const OMBlockState &state) -> renderer::common::wrap::voxel::OMVoxelShape override;
+    auto fetchShape(const OMBlockState &state, renderer::common::wrap::voxel::OMVoxelShape)
+        -> renderer::common::wrap::voxel::OMVoxelShape override;
 };
 } // namespace openminecraft::shell::data::block::details
 

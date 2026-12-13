@@ -106,9 +106,10 @@ class OMBlock : public std::enable_shared_from_this<OMBlock>
         return false;
     }
 
-    virtual auto fetchShape(const OMBlockState &state) -> renderer::common::wrap::voxel::OMVoxelShape
+    virtual auto fetchShape(const OMBlockState &state, renderer::common::wrap::voxel::OMVoxelShape shape)
+        -> renderer::common::wrap::voxel::OMVoxelShape
     {
-        return {{{0, 0, 0}, {16, 16, 16}}};
+        return shape;
     }
 
     auto prop(std::string n, std::initializer_list<std::string> values) -> std::shared_ptr<OMBlock>

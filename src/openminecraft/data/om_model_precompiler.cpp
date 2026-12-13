@@ -400,7 +400,7 @@ auto OMModelPrecompiler::queryBlockstateShape(int bsid,
         return {};
     }
     const auto &b = block::blockStateRegistry.idToRegistry[bsid];
-    return block::blockRegistry.getRegistry(b.block)->fetchShape(b.state);
+    return block::blockRegistry.getRegistry(b.block)->fetchShape(b.state, shape);
 }
 
 auto OMModelPrecompiler::loadModelPart(OMIdentifier i) -> int
