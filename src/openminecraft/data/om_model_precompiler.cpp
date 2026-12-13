@@ -391,9 +391,11 @@ auto OMModelPrecompiler::queryFluidTexSec(int modelId) -> int
     return blockModels[modelId].fluidTexFlow;
 }
 
-auto OMModelPrecompiler::queryBlockstateShape(int bsid, openminecraft::renderer::common::wrap::voxel::OMVoxelShape)
+auto OMModelPrecompiler::queryBlockstateShape(int bsid,
+                                              openminecraft::renderer::common::wrap::voxel::OMVoxelShape shape)
     -> openminecraft::renderer::common::wrap::voxel::OMVoxelShape
 {
+    return shape;
     if (!block::blockStateRegistry.idToRegistry.count(bsid))
     {
         return {};

@@ -57,8 +57,9 @@ void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
     normalizeLocal(chunkZ, localZ);
 
     auto intersectAabb = [&](const OMVoxelAABB &box, float &hitDistance) -> bool {
-        const glm::vec3 min = box.offset;
-        const glm::vec3 max = min + box.size;
+        // OMVoxelShape AABBs are in 0..16 block units; the DDA origin is 0..1.
+        const glm::vec3 min = box.offset / 16.0f;
+        const glm::vec3 max = (box.offset + box.size) / 16.0f;
         float tMin = 0.0f;
         float tMax = reach;
 
