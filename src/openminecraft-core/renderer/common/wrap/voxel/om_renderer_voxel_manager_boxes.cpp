@@ -12,8 +12,35 @@ void OMVoxelManager::updateDebugBoxes(basics::OMCamera &camera)
 {
     using Position = basics::OMPosition<16, int64_t, float>;
     const auto cameraPos = camera.getPosRaw();
+    const auto cameraOrigin = camera.getPosRaw();
 
-    const std::array<Position, 8> corners = {
+    std::vector<glm::vec4> vertices;
+    vertices.reserve(72 * 4);
+
+    const std::array<std::pair<int, float>, 6> quad = {
+        {{0, -1.0f}, {0, 1.0f}, {1, 1.0f}, {0, -1.0f}, {1, 1.0f}, {1, -1.0f}}};
+    static constexpr std::array<std::pair<int, int>, 12> edgeIndices = {{
+        {0, 1}, {0, 2}, {0, 3}, {7, 4}, {7, 5}, {7, 6},
+        {1, 4}, {1, 5}, {2, 4}, {2, 6}, {3, 5}, {3, 6},
+    }};
+
+    auto appendEdge = [&](glm::vec3 a, glm::vec3 b) {
+        for (const auto &[endpoint, side] : quad)
+        {
+            vertices.emplace_back(a, side);
+            vertices.emplace_back(b, static_cast<float>(endpoint));
+        }
+    };
+
+    auto appendBox = [&](const std::array<glm::vec3, 8> &corners) {
+        for (const auto &[a, b] : edgeIndices)
+        {
+            appendEdge(corners[a], corners[b]);
+        }
+    };
+
+    // Camera section box.
+    const std::array<Position, 8> cameraCorners = {
         Position(cameraPos.chunkx, cameraPos.chunky, cameraPos.chunkz),
         Position(cameraPos.chunkx + 1, cameraPos.chunky, cameraPos.chunkz),
         Position(cameraPos.chunkx, cameraPos.chunky + 1, cameraPos.chunkz),
@@ -24,67 +51,75 @@ void OMVoxelManager::updateDebugBoxes(basics::OMCamera &camera)
         Position(cameraPos.chunkx + 1, cameraPos.chunky + 1, cameraPos.chunkz + 1),
     };
 
-    const auto cameraEdges = std::array<glm::vec3, 2 * 12>{
-        corners[0] - camera.getPosRaw(), corners[1] - camera.getPosRaw(), corners[0] - camera.getPosRaw(),
-        corners[2] - camera.getPosRaw(), corners[0] - camera.getPosRaw(), corners[3] - camera.getPosRaw(),
-        corners[7] - camera.getPosRaw(), corners[4] - camera.getPosRaw(), corners[7] - camera.getPosRaw(),
-        corners[5] - camera.getPosRaw(), corners[7] - camera.getPosRaw(), corners[6] - camera.getPosRaw(),
-        corners[1] - camera.getPosRaw(), corners[4] - camera.getPosRaw(), corners[1] - camera.getPosRaw(),
-        corners[5] - camera.getPosRaw(), corners[2] - camera.getPosRaw(), corners[4] - camera.getPosRaw(),
-        corners[2] - camera.getPosRaw(), corners[6] - camera.getPosRaw(), corners[3] - camera.getPosRaw(),
-        corners[5] - camera.getPosRaw(), corners[3] - camera.getPosRaw(), corners[6] - camera.getPosRaw(),
-    };
+    std::array<glm::vec3, 8> cameraBox = {};
+    for (int i = 0; i < 8; ++i)
+    {
+        cameraBox[i] = cameraCorners[i] - cameraOrigin;
+    }
+    appendBox(cameraBox);
 
-    std::array<glm::vec3, 2 * 12> blockEdges = {};
+    // Aimed block: build one wireframe box per shape AABB (stairs, fences, layers...).
     if (cameraAim.hit)
     {
-        const auto blockCorner = [&](int dx, int dy, int dz) -> glm::vec3 {
-            return Position(cameraAim.chunkX, cameraAim.chunkY, cameraAim.chunkZ,
-                            static_cast<float>(cameraAim.localX + dx), static_cast<float>(cameraAim.localY + dy),
-                            static_cast<float>(cameraAim.localZ + dz)) -
-                   camera.getPosRaw();
-        };
+        const glm::vec3 blockOrigin =
+            Position(cameraAim.chunkX, cameraAim.chunkY, cameraAim.chunkZ, static_cast<float>(cameraAim.localX),
+                     static_cast<float>(cameraAim.localY), static_cast<float>(cameraAim.localZ)) -
+            cameraOrigin;
 
-        const auto b0 = blockCorner(0, 0, 0);
-        const auto b1 = blockCorner(1, 0, 0);
-        const auto b2 = blockCorner(0, 1, 0);
-        const auto b3 = blockCorner(0, 0, 1);
-        const auto b4 = blockCorner(1, 1, 0);
-        const auto b5 = blockCorner(1, 0, 1);
-        const auto b6 = blockCorner(0, 1, 1);
-        const auto b7 = blockCorner(1, 1, 1);
-        blockEdges = {b0, b1, b0, b2, b0, b3, b7, b4, b7, b5, b7, b6,
-                      b1, b4, b1, b5, b2, b4, b2, b6, b3, b5, b3, b6};
+        const auto model = modelFetcher(cameraAim.blockStateId, cameraAim.chunkX, cameraAim.chunkY,
+                                        cameraAim.chunkZ, cameraAim.localX, cameraAim.localY, cameraAim.localZ);
+        const auto shape = compiler.handler->queryBlockstateShape(
+            cameraAim.blockStateId, compiler.handler->queryOcclusionShape(static_cast<int>(model)));
+        for (const auto &box : shape.aabbs)
+        {
+            const glm::vec3 min = box.offset / 16.0f;
+            const glm::vec3 max = (box.offset + box.size) / 16.0f;
+            const glm::vec3 lo = blockOrigin + min;
+            const glm::vec3 hi = blockOrigin + max;
+
+            const std::array<glm::vec3, 8> corners = {
+                glm::vec3(lo.x, lo.y, lo.z), glm::vec3(hi.x, lo.y, lo.z), glm::vec3(lo.x, hi.y, lo.z),
+                glm::vec3(lo.x, lo.y, hi.z), glm::vec3(hi.x, hi.y, lo.z), glm::vec3(hi.x, lo.y, hi.z),
+                glm::vec3(lo.x, hi.y, hi.z), glm::vec3(hi.x, hi.y, hi.z),
+            };
+            appendBox(corners);
+        }
     }
 
-    std::array<glm::vec4, 2 * 12 * 6 * 2> vertices = {};
-    const std::array<std::pair<int, float>, 6> quad = {
-        {{0, -1.0f}, {0, 1.0f}, {1, 1.0f}, {0, -1.0f}, {1, 1.0f}, {1, -1.0f}}};
+    const uint32_t vertexCount = static_cast<uint32_t>(vertices.size());
+    const uint64_t requiredBytes = static_cast<uint64_t>(vertices.size()) * 2 * sizeof(glm::vec4);
 
-    auto appendBox = [&](const std::array<glm::vec3, 2 * 12> &edges, size_t firstVertex) {
-        size_t vertex = firstVertex;
-        for (int edge = 0; edge < 12; ++edge)
-        {
-            const auto &a = edges[edge * 2];
-            const auto &b = edges[edge * 2 + 1];
-            for (const auto &[endpoint, side] : quad)
-            {
-                vertices[vertex * 2] = glm::vec4(a, side);
-                vertices[vertex * 2 + 1] = glm::vec4(b, static_cast<float>(endpoint));
-                ++vertex;
-            }
-        }
-    };
-
-    appendBox(cameraEdges, 0);
-    appendBox(blockEdges, 12 * 6);
+    bool reallocated = false;
+    if (requiredBytes > debugOffsetBuffer->length)
+    {
+        renderer->unregisterBuffer(debugOffsetBuffer.getTag());
+        static uint64_t debugBufferGeneration = 1;
+        debugOffsetBuffer =
+            OMRendererBufferRef(renderer, "voxel.debugOffset.g" + std::to_string(debugBufferGeneration++));
+        renderer->registerBuffer(debugOffsetBuffer.getTag(), VertexData, requiredBytes);
+        reallocated = true;
+    }
 
     debugOffsetBuffer->synced = true;
-    debugOffsetBuffer->updateData(vertices.data());
+    // Zero-fill the unused tail. If a previous frame recorded a larger draw
+    // count (or a shape shrank), stale vertices would otherwise be rendered as
+    // random lines until the next re-record.
+    std::vector<glm::vec4> upload = vertices;
+    upload.resize(static_cast<size_t>(debugOffsetBuffer->length / sizeof(glm::vec4)), glm::vec4(0.0f));
+    debugOffsetBuffer->updateData(upload.data());
 
     const auto extent = renderer->getExtent();
     glm::vec4 debugParams(extent.x, extent.y, 2.0f, 0.0f);
     debugData->synced = true;
     debugData->updateData(&debugParams);
+
+    // The task records the vertex buffer handle and the draw count. Changing
+    // either requires a re-record, exactly like chunk offset buffer growth.
+    if (reallocated || vertexCount != debugWireVertexCount)
+    {
+        debugWireVertexCount = vertexCount;
+        recordTask(true);
+    }
 }
+
 } // namespace openminecraft::renderer::common::wrap::voxel

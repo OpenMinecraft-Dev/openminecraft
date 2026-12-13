@@ -923,7 +923,7 @@ auto OMVoxelManager::submit(OMRendererTask *task, OMRendererTempTarget *resolveT
             ->pipeline(debugPipeline)
             ->resourceSet(resources(debugPipeline))
             ->vertexBuffer({debugOffsetBuffer})
-            ->drawN(2 * 12 * 6)
+            ->drawN(debugWireVertexCount)
             ->endDebugTag();
 
     if (samples != 1)

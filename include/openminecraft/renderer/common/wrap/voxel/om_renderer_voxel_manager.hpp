@@ -105,6 +105,7 @@ class OMVoxelManager
     OMRendererBufferRef cloudBuffer;
 
     OMVoxelAimResult cameraAim;
+    uint32_t debugWireVertexCount = 72;
 
   private:
     int samples = 1;
