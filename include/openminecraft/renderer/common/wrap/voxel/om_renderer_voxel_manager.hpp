@@ -57,6 +57,7 @@ class OMVoxelManager
     auto fetchLayerState() -> std::array<std::tuple<uint32_t, uint32_t, uint32_t>, 6>;
     auto fetchChunkState() -> std::pair<uint32_t, uint32_t>;
     void updateCameraAim(basics::OMCamera &camera);
+    void updateDebugBoxes(basics::OMCamera &camera);
 
     auto fetchCameraAim() const -> const OMVoxelAimResult &
     {
