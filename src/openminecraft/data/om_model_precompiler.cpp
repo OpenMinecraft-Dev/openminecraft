@@ -395,7 +395,6 @@ auto OMModelPrecompiler::queryBlockstateShape(int bsid,
                                               openminecraft::renderer::common::wrap::voxel::OMVoxelShape shape)
     -> openminecraft::renderer::common::wrap::voxel::OMVoxelShape
 {
-    return shape;
     if (!block::blockStateRegistry.idToRegistry.count(bsid))
     {
         return {};

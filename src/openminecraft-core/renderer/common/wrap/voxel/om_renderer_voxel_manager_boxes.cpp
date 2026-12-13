@@ -70,6 +70,9 @@ void OMVoxelManager::updateDebugBoxes(basics::OMCamera &camera)
                                         cameraAim.chunkZ, cameraAim.localX, cameraAim.localY, cameraAim.localZ);
         const auto shape = compiler.handler->queryBlockstateShape(
             cameraAim.blockStateId, compiler.handler->queryOcclusionShape(static_cast<int>(model)));
+
+        // Vanilla ShapeRenderer draws every AABB independently (all 12 edges),
+        // so shared/internal edges stay visible for stairs and similar shapes.
         for (const auto &box : shape.aabbs)
         {
             const glm::vec3 min = box.offset / 16.0f;
