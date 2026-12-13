@@ -1,3 +1,4 @@
+#include "openminecraft-shell/data/block/details/om_block_details.hpp"
 #include "openminecraft-shell/data/block/om_block.hpp"
 #include "openminecraft-shell/data/block/om_block_registry.hpp"
 #include "openminecraft-shell/data/om_identifier.hpp"
@@ -59,7 +60,7 @@ void registerBlocks()
                   std::make_shared<OMBlock>()->isSolid(false)->setColorSource(BiomeGrass));
     registerBlock(OMIdentifier("minecraft:cherry_stairs"),
                   std::make_shared<OMBlock>()->isSolid(false)->setColorSource(BiomeWater));
-    registerBlock(OMIdentifier("minecraft:cherry_door"), std::make_shared<OMBlock>()->isSolid(false));
+    registerBlock(OMIdentifier("minecraft:cherry_door"), std::make_shared<details::OMDoorBlock>()->isSolid(false));
     registerBlock(OMIdentifier("minecraft:cherry_hanging_sign"), std::make_shared<OMBlock>()->isSolid(false));
     registerBlock(OMIdentifier("minecraft:cherry_sign"), std::make_shared<OMBlock>()->isSolid(false));
     registerBlock(OMIdentifier("minecraft:cherry_button"), std::make_shared<OMBlock>()->isSolid(false));
@@ -181,7 +182,7 @@ void registerBlocks()
     registerBlock(OMIdentifier("minecraft:oak_fence"), std::make_shared<OMBlock>()->isSolid(false));
     registerBlock(OMIdentifier("minecraft:oak_stairs"), std::make_shared<OMBlock>()->isSolid(false));
     registerBlock(OMIdentifier("minecraft:oak_slab"), std::make_shared<OMBlock>()->isSolid(false));
-    registerBlock(OMIdentifier("minecraft:oak_door"), std::make_shared<OMBlock>()->isSolid(false));
+    registerBlock(OMIdentifier("minecraft:oak_door"), std::make_shared<details::OMDoorBlock>()->isSolid(false));
     registerBlock(OMIdentifier("minecraft:oak_trapdoor"), std::make_shared<OMBlock>()->isSolid(false));
     registerBlock(OMIdentifier("minecraft:netherrack"), std::make_shared<OMBlock>()->isSolid(true));
     registerBlock(OMIdentifier("minecraft:tuff_bricks"), std::make_shared<OMBlock>()->isSolid(true));
