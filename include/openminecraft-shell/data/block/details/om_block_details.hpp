@@ -10,6 +10,13 @@ class OMDoorBlock : public OMBlock
     auto fetchShape(const OMBlockState &state, renderer::common::wrap::voxel::OMVoxelShape)
         -> renderer::common::wrap::voxel::OMVoxelShape override;
 };
+
+class OMSignBlock : public OMBlock
+{
+  public:
+    auto fetchShape(const OMBlockState &state, renderer::common::wrap::voxel::OMVoxelShape)
+        -> renderer::common::wrap::voxel::OMVoxelShape override;
+};
 } // namespace openminecraft::shell::data::block::details
 
 #endif

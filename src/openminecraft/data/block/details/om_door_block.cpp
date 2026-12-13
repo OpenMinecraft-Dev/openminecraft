@@ -44,7 +44,6 @@ static auto property(const OMBlockState &state, const char *name, const char *fa
 auto OMDoorBlock::fetchShape(const OMBlockState &state, renderer::common::wrap::voxel::OMVoxelShape)
     -> openminecraft::renderer::common::wrap::voxel::OMVoxelShape
 {
-    std::cout << state.tosimple() << std::endl;
     const std::string facing = property(state, "facing", "north");
     const std::string hinge = property(state, "hinge", "left");
     const bool open = property(state, "open", "false") == "true";
