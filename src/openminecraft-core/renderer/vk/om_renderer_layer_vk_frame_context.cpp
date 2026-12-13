@@ -4,6 +4,8 @@
 #include "openminecraft/renderer/om_renderer_exception.hpp"
 #include "openminecraft/i18n/om_i18n_res.hpp"
 #include "openminecraft/util/om_util_ticker.hpp"
+#include <chrono>
+#include <iostream>
 #include <limits>
 #include <optional>
 #include <string>
@@ -155,6 +157,7 @@ void OMRendererFrameContextVk::submit(const std::vector<CommandBuffer> &commands
     {
         scope.emplace(*ticker, "vk_queue_submit_l" + std::to_string(layer));
     }
+
     renderer->queues.first.submit(info, lastLayer ? reinterpret_cast<OMRendererGpuCpuBridgeVk *>(syncFence)->fence()
                                                   : nullptr);
 }
