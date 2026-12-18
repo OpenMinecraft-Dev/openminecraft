@@ -340,7 +340,8 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
     format.nextGroup()->decideStruct();
 
     cameraBuffer = openminecraft::renderer::common::OMRendererBufferRef(renderer, "world.camera");
-    renderer->registerBuffer(cameraBuffer.getTag(), Uniform, sizeof(glm::mat4) + sizeof(glm::vec4));
+    renderer->registerBuffer(cameraBuffer.getTag(), Uniform,
+                             sizeof(glm::mat4) + sizeof(glm::vec4) + 6 * sizeof(uint32_t) + 3 * sizeof(float));
 
     outputFrg = renderer->shaderManager.preprocess("core/bilt.frag.glsl", Fragment, GLSLSource, format);
     outputVtx = renderer->shaderManager.preprocess("core/bilt.vert.glsl", Vertex, GLSLSource, format);
@@ -532,8 +533,20 @@ void OMWorldRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
         {
             glm::mat4 viewProj;
             glm::vec4 nearFar;
+            uint32_t posXHigh, posYHigh, posZHigh;
+            uint32_t posXLow, posYLow, posZLow;
+            float posXDiff, posYDiff, posZDiff;
         } cameraUniform = {camera->fetchProjMat() * camera->fetchViewMat(),
-                           glm::vec4(basics::OMCamera::nearPlane, basics::OMCamera::farPlane, 0.0f, 0.0f)};
+                           glm::vec4(basics::OMCamera::nearPlane, basics::OMCamera::farPlane, 0.0f, 0.0f),
+                           static_cast<uint32_t>(camera->getPosRaw().chunkx >> 32),
+                           static_cast<uint32_t>(camera->getPosRaw().chunky >> 32),
+                           static_cast<uint32_t>(camera->getPosRaw().chunkz >> 32),
+                           static_cast<uint32_t>(camera->getPosRaw().chunkx & 0xffffffff),
+                           static_cast<uint32_t>(camera->getPosRaw().chunky & 0xffffffff),
+                           static_cast<uint32_t>(camera->getPosRaw().chunkz & 0xffffffff),
+                           camera->getPosRaw().localx,
+                           camera->getPosRaw().localy,
+                           camera->getPosRaw().localz};
         cameraBuffer->synced = true;
         cameraBuffer->updateData(&cameraUniform);
     }
