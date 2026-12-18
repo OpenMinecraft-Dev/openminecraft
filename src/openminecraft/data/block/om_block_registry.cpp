@@ -57,7 +57,7 @@ void registerBlocks()
     registerBlock(OMIdentifier("minecraft:dirt"), std::make_shared<OMBlock>()->isSolid(true));
     registerBlock(OMIdentifier("minecraft:copper_ore"), std::make_shared<OMBlock>()->isSolid(true));
     registerBlock(OMIdentifier("minecraft:tall_grass"),
-                  std::make_shared<OMBlock>()->isSolid(false)->setColorSource(BiomeGrass));
+                  std::make_shared<details::OMTallGrassBlock>()->isSolid(false)->setColorSource(BiomeGrass));
     registerBlock(OMIdentifier("minecraft:cherry_stairs"),
                   std::make_shared<OMBlock>()->isSolid(false)->setColorSource(BiomeWater));
     registerBlock(OMIdentifier("minecraft:cherry_door"), std::make_shared<details::OMDoorBlock>()->isSolid(false));
