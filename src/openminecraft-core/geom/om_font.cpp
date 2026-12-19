@@ -210,9 +210,8 @@ void OMFont::buildGlyph(int charcode, bool uni)
     hb_paint_funcs_set_color_glyph_func(
         pfuncs,
         [](hb_paint_funcs_t *funcs, void *paint_data, hb_codepoint_t glyph, hb_font_t *font, void *user_data) -> int {
-            std::cout << "[glyph] color glyph, glyph=" << glyph << std::endl;
-            outputOutline(reinterpret_cast<OMFont *>(user_data)->buildOutline(glyph, false));
-            return 0;
+            reinterpret_cast<OMFont *>(user_data)->buildGlyph(glyph, false);
+            return 1;
         },
         this, nullptr);
     hb_paint_funcs_set_fill_glyph_func(
@@ -273,7 +272,7 @@ void OMFont::buildGlyph(int charcode, bool uni)
             }
             std::cout << std::endl;
 
-            return 0;
+            return 1;
         },
         nullptr, nullptr);
     hb_paint_funcs_set_linear_gradient_func(
@@ -360,7 +359,7 @@ void OMFont::buildGlyph(int charcode, bool uni)
         },
         nullptr, nullptr);
 
-    hb_font_paint_glyph(font, gly, pfuncs, nullptr, 0, 123456);
+    hb_font_paint_glyph(font, gly, pfuncs, nullptr, 0, 0);
     hb_paint_funcs_destroy(pfuncs);
 }
 
