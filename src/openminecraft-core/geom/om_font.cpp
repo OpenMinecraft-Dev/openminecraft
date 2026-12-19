@@ -270,7 +270,7 @@ void OMFont::buildGlyph(int charcode, bool uni)
             hb_color_line_get_color_stops(color_line, 0, &count, stops.data());
             for (auto i = 0; i < count; ++i)
             {
-                std::cout << "is_foreground=" << static_cast<int>(stops[i].is_foreground)
+                std::cout << "[glyph] <colorstop> is_foreground=" << static_cast<int>(stops[i].is_foreground)
                           << ", color=" << stops[i].color << ", offset=" << stops[i].offset << std::endl;
             }
         },
@@ -289,7 +289,7 @@ void OMFont::buildGlyph(int charcode, bool uni)
             hb_color_line_get_color_stops(color_line, 0, &count, stops.data());
             for (auto i = 0; i < count; ++i)
             {
-                std::cout << "is_foreground=" << static_cast<int>(stops[i].is_foreground)
+                std::cout << "[glyph] <colorstop> is_foreground=" << static_cast<int>(stops[i].is_foreground)
                           << ", color=" << stops[i].color << ", offset=" << stops[i].offset << std::endl;
             }
         },
