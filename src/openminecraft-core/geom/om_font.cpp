@@ -142,7 +142,8 @@ auto OMFont::metrics(bool rtl) -> glm::vec4
     hb_font_extents_t extents;
     hb_font_get_extents_for_direction(font, rtl ? HB_DIRECTION_RTL : HB_DIRECTION_LTR, &extents);
 
-    return {float(extents.ascender) / s.y, float(extents.descender) / s.y, float(extents.line_gap) / s.y, 0.0f};
+    return {static_cast<float>(extents.ascender) / s.y, static_cast<float>(extents.descender) / s.y,
+            static_cast<float>(extents.line_gap) / s.y, 0.0f};
 }
 
 void OMFont::buildGlyph(int charcode, bool uni)
@@ -155,21 +156,163 @@ void OMFont::buildGlyph(int charcode, bool uni)
         hb_font_get_nominal_glyph(font, charcode, &gly);
     }
 
+    auto sc = scale();
+    std::cout << "[glyph] scale: " << sc.x << " " << sc.y << std::endl;
+
     auto pfuncs = hb_paint_funcs_create();
-    hb_paint_funcs_set_color_func(
+    hb_paint_funcs_set_push_transform_func(
         pfuncs,
-        [](hb_paint_funcs_t *funcs, void *paint_data, hb_bool_t is_foreground, hb_color_t color, void *user_data) {
-            std::cout << "paint color" << std::endl;
+        [](hb_paint_funcs_t *funcs, void *paint_data, float xx, float yx, float xy, float yy, float dx, float dy,
+           void *user_data) {
+            std::cout << "[glyph] push transform ";
+            std::cout << "{" << xx << " " << xy << " " << dx / reinterpret_cast<glm::vec2 *>(user_data)->x << "} ";
+            std::cout << "{" << yx << " " << yy << " " << dy / reinterpret_cast<glm::vec2 *>(user_data)->y << "} ";
+            std::cout << "{0 0 1}" << std::endl;
+        },
+        &sc, nullptr);
+    hb_paint_funcs_set_pop_transform_func(
+        pfuncs,
+        [](hb_paint_funcs_t *funcs, void *paint_data, void *user_data) {
+            std::cout << "[glyph] pop transform" << std::endl;
+        },
+        nullptr, nullptr);
+    hb_paint_funcs_set_color_glyph_func(
+        pfuncs,
+        [](hb_paint_funcs_t *funcs, void *paint_data, hb_codepoint_t glyph, hb_font_t *font, void *user_data) -> int {
+            std::cout << "[glyph] color glyph, glyph=" << glyph << std::endl;
+            return 0;
         },
         nullptr, nullptr);
     hb_paint_funcs_set_fill_glyph_func(
         pfuncs,
         [](hb_paint_funcs_t *funcs, void *paint_data, hb_codepoint_t glyph, hb_font_t *font, hb_bool_t is_foreground,
-           hb_color_t color, void *user_data) { std::cout << "fill glyph" << std::endl; },
+           hb_color_t color, void *user_data) {
+            std::cout << "[glyph] fill glyph, is_foreground=" << (int)is_foreground << ", color=" << color
+                      << ", glyph=" << glyph << std::endl;
+        },
         nullptr, nullptr);
+    hb_paint_funcs_set_push_clip_glyph_func(
+        pfuncs,
+        [](hb_paint_funcs_t *funcs, void *paint_data, hb_codepoint_t glyph, hb_font_t *font, void *user_data) {
+            std::cout << "[glyph] push clip glyph, glyph=" << glyph << std::endl;
+        },
+        nullptr, nullptr);
+    hb_paint_funcs_set_push_clip_rectangle_func(
+        pfuncs,
+        [](hb_paint_funcs_t *funcs, void *paint_data, float xmin, float ymin, float xmax, float ymax, void *user_data) {
+            std::cout << "[glyph] push clip rectangle, xmin=" << xmin / reinterpret_cast<glm::vec2 *>(user_data)->x
+                      << ", ymin=" << ymin / reinterpret_cast<glm::vec2 *>(user_data)->y
+                      << ", xmax=" << xmax / reinterpret_cast<glm::vec2 *>(user_data)->x
+                      << ", ymax=" << ymax / reinterpret_cast<glm::vec2 *>(user_data)->y << std::endl;
+        },
+        &sc, nullptr);
+    // hb_paint_funcs_set_push_clip_path_start_func
+    // hb_paint_funcs_set_push_clip_path_end_func
+    hb_paint_funcs_set_pop_clip_func(
+        pfuncs,
+        [](hb_paint_funcs_t *funcs, void *paint_data, void *user_data) {
+            std::cout << "[glyph] pop clip" << std::endl;
+        },
+        nullptr, nullptr);
+    hb_paint_funcs_set_color_func(
+        pfuncs,
+        [](hb_paint_funcs_t *funcs, void *paint_data, hb_bool_t is_foreground, hb_color_t color, void *user_data) {
+            std::cout << "[glyph] color, is_foreground=" << (int)is_foreground << ", color=" << color << std::endl;
+        },
+        nullptr, nullptr);
+    hb_paint_funcs_set_image_func(
+        pfuncs,
+        [](hb_paint_funcs_t *funcs, void *paint_data, hb_blob_t *image, unsigned int width, unsigned int height,
+           hb_tag_t format, float slant, hb_glyph_extents_t *extents, void *user_data) -> int {
+            std::cout << "[glyph] image, width=" << width << ", height=" << height << ", format=" << format
+                      << std::endl;
+            return 0;
+        },
+        nullptr, nullptr);
+    hb_paint_funcs_set_linear_gradient_func(
+        pfuncs,
+        [](hb_paint_funcs_t *funcs, void *paint_data, hb_color_line_t *color_line, float x0, float y0, float x1,
+           float y1, float x2, float y2, void *user_data) {
+            std::cout << "[glyph] linear gradient, x0=" << x0 / reinterpret_cast<glm::vec2 *>(user_data)->x
+                      << ", y0=" << y0 / reinterpret_cast<glm::vec2 *>(user_data)->y
+                      << ", x1=" << x1 / reinterpret_cast<glm::vec2 *>(user_data)->x
+                      << ", y1=" << y1 / reinterpret_cast<glm::vec2 *>(user_data)->y
+                      << ", x2=" << x2 / reinterpret_cast<glm::vec2 *>(user_data)->x
+                      << ", y2=" << y2 / reinterpret_cast<glm::vec2 *>(user_data)->y << std::endl;
+            unsigned int count;
+            hb_color_line_get_color_stops(color_line, 0, &count, nullptr);
+            std::vector<hb_color_stop_t> stops;
+            stops.resize(count);
+            hb_color_line_get_color_stops(color_line, 0, &count, stops.data());
+            for (auto i = 0; i < count; ++i)
+            {
+                std::cout << "is_foreground=" << static_cast<int>(stops[i].is_foreground)
+                          << ", color=" << stops[i].color << ", offset=" << stops[i].offset << std::endl;
+            }
+        },
+        &sc, nullptr);
+    hb_paint_funcs_set_radial_gradient_func(
+        pfuncs,
+        [](hb_paint_funcs_t *funcs, void *paint_data, hb_color_line_t *color_line, float x0, float y0, float r0,
+           float x1, float y1, float r1, void *user_data) {
+            std::cout << "[glyph] radial gradient, x0=" << x0 / reinterpret_cast<glm::vec2 *>(user_data)->x
+                      << ", y0=" << y0 / reinterpret_cast<glm::vec2 *>(user_data)->y
+                      << ", x1=" << x1 / reinterpret_cast<glm::vec2 *>(user_data)->x
+                      << ", y1=" << y1 / reinterpret_cast<glm::vec2 *>(user_data)->y
+                      << ", r0x=" << r0 / reinterpret_cast<glm::vec2 *>(user_data)->x
+                      << ", r0y=" << r0 / reinterpret_cast<glm::vec2 *>(user_data)->y
+                      << ", r1x=" << r1 / reinterpret_cast<glm::vec2 *>(user_data)->x
+                      << ", r1y=" << r1 / reinterpret_cast<glm::vec2 *>(user_data)->y << std::endl;
+            unsigned int count;
+            hb_color_line_get_color_stops(color_line, 0, &count, nullptr);
+            std::vector<hb_color_stop_t> stops;
+            stops.resize(count);
+            hb_color_line_get_color_stops(color_line, 0, &count, stops.data());
+            for (auto i = 0; i < count; ++i)
+            {
+                std::cout << "is_foreground=" << static_cast<int>(stops[i].is_foreground)
+                          << ", color=" << stops[i].color << ", offset=" << stops[i].offset << std::endl;
+            }
+        },
+        &sc, nullptr);
+    hb_paint_funcs_set_sweep_gradient_func(
+        pfuncs,
+        [](hb_paint_funcs_t *funcs, void *paint_data, hb_color_line_t *color_line, float x0, float y0,
+           float start_angle, float end_angle, void *user_data) {
+            std::cout << "[glyph] sweep gradient, x0=" << x0 / reinterpret_cast<glm::vec2 *>(user_data)->x
+                      << ", y0=" << y0 / reinterpret_cast<glm::vec2 *>(user_data)->y << ", start_angle=" << start_angle
+                      << ", end_angle=" << end_angle << std::endl;
+            unsigned int count;
+            hb_color_line_get_color_stops(color_line, 0, &count, nullptr);
+            std::vector<hb_color_stop_t> stops;
+            stops.resize(count);
+            hb_color_line_get_color_stops(color_line, 0, &count, stops.data());
+            for (auto i = 0; i < count; ++i)
+            {
+                std::cout << "is_foreground=" << static_cast<int>(stops[i].is_foreground)
+                          << ", color=" << stops[i].color << ", offset=" << stops[i].offset << std::endl;
+            }
+        },
+        &sc, nullptr);
     hb_paint_funcs_set_push_group_func(
-        pfuncs, [](hb_paint_funcs_t *funcs, void *paint_data, void *user_data) { std::cout << "group" << std::endl; },
+        pfuncs,
+        [](hb_paint_funcs_t *funcs, void *paint_data, void *user_data) {
+            std::cout << "[glyph] push group" << std::endl;
+        },
         nullptr, nullptr);
+    hb_paint_funcs_set_push_group_for_func(
+        pfuncs,
+        [](hb_paint_funcs_t *funcs, void *paint_data, hb_paint_composite_mode_t mode, void *user_data) {
+            std::cout << "[glyph] push group for, mode=" << mode << std::endl;
+        },
+        nullptr, nullptr);
+    hb_paint_funcs_set_pop_group_func(
+        pfuncs,
+        [](hb_paint_funcs_t *funcs, void *paint_data, hb_paint_composite_mode_t mode, void *user_data) {
+            std::cout << "[glyph] pop group, mode=" << mode << std::endl;
+        },
+        nullptr, nullptr);
+
     hb_font_paint_glyph(font, gly, pfuncs, nullptr, 0, 0);
     hb_paint_funcs_destroy(pfuncs);
 }
