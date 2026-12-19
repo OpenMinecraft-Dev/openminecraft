@@ -24,35 +24,6 @@ OMFont::OMFont(std::istream &istr) : logger("OMFont", this)
     hb_blob_destroy(blob);
 }
 
-static void acceptOutlineMoveTo(hb_draw_funcs_t *, void *drawdata, hb_draw_state_t *state, float x, float y,
-                                void *user_data)
-{
-    static_cast<OMFontOutline *>(drawdata)->moveTo({x, y});
-}
-
-static void acceptOutlineLineTo(hb_draw_funcs_t *, void *drawdata, hb_draw_state_t *state, float x, float y,
-                                void *user_data)
-{
-    static_cast<OMFontOutline *>(drawdata)->lineTo({x, y});
-}
-
-static void acceptOutlineQuadraticTo(hb_draw_funcs_t *, void *drawdata, hb_draw_state_t *state, float cx, float cy,
-                                     float x, float y, void *user_data)
-{
-    static_cast<OMFontOutline *>(drawdata)->quadraticTo({x, y}, {cx, cy});
-}
-
-static void acceptOutlineCubicTo(hb_draw_funcs_t *, void *drawdata, hb_draw_state_t *state, float cx1, float cy1,
-                                 float cx2, float cy2, float x, float y, void *user_data)
-{
-    static_cast<OMFontOutline *>(drawdata)->cubicTo({x, y}, {cx1, cy1}, {cx2, cy2});
-}
-
-static void acceptOutlineClosePath(hb_draw_funcs_t *, void *drawdata, hb_draw_state_t *state, void *user_data)
-{
-    static_cast<OMFontOutline *>(drawdata)->closePath();
-}
-
 hb_draw_funcs_t *drawfuncs = nullptr;
 
 auto OMFont::scale() -> glm::vec2
@@ -70,11 +41,35 @@ auto OMFont::buildOutline(int charcode, bool uni) -> OMFontOutline
     {
         drawfuncs = hb_draw_funcs_create();
 
-        hb_draw_funcs_set_move_to_func(drawfuncs, acceptOutlineMoveTo, nullptr, nullptr);
-        hb_draw_funcs_set_line_to_func(drawfuncs, acceptOutlineLineTo, nullptr, nullptr);
-        hb_draw_funcs_set_quadratic_to_func(drawfuncs, acceptOutlineQuadraticTo, nullptr, nullptr);
-        hb_draw_funcs_set_cubic_to_func(drawfuncs, acceptOutlineCubicTo, nullptr, nullptr);
-        hb_draw_funcs_set_close_path_func(drawfuncs, acceptOutlineClosePath, nullptr, nullptr);
+        hb_draw_funcs_set_move_to_func(
+            drawfuncs,
+            [](hb_draw_funcs_t *, void *drawdata, hb_draw_state_t *state, float x, float y, void *user_data) {
+                static_cast<OMFontOutline *>(drawdata)->moveTo({x, y});
+            },
+            nullptr, nullptr);
+        hb_draw_funcs_set_line_to_func(
+            drawfuncs,
+            [](hb_draw_funcs_t *, void *drawdata, hb_draw_state_t *state, float x, float y, void *user_data) {
+                static_cast<OMFontOutline *>(drawdata)->lineTo({x, y});
+            },
+            nullptr, nullptr);
+        hb_draw_funcs_set_quadratic_to_func(
+            drawfuncs,
+            [](hb_draw_funcs_t *, void *drawdata, hb_draw_state_t *state, float cx, float cy, float x, float y,
+               void *user_data) { static_cast<OMFontOutline *>(drawdata)->quadraticTo({x, y}, {cx, cy}); },
+            nullptr, nullptr);
+        hb_draw_funcs_set_cubic_to_func(
+            drawfuncs,
+            [](hb_draw_funcs_t *, void *drawdata, hb_draw_state_t *state, float cx1, float cy1, float cx2, float cy2,
+               float x, float y,
+               void *user_data) { static_cast<OMFontOutline *>(drawdata)->cubicTo({x, y}, {cx1, cy1}, {cx2, cy2}); },
+            nullptr, nullptr);
+        hb_draw_funcs_set_close_path_func(
+            drawfuncs,
+            [](hb_draw_funcs_t *, void *drawdata, hb_draw_state_t *state, void *user_data) {
+                static_cast<OMFontOutline *>(drawdata)->closePath();
+            },
+            nullptr, nullptr);
     }
 
     auto font = static_cast<hb_font_t *>(hbFont);
