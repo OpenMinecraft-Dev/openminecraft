@@ -4,8 +4,11 @@
 #include "harfbuzz/hb.h"
 #include "openminecraft/geom/om_font_outline.hpp"
 #include "openminecraft/compiler/om_compiler_utils.hpp"
+#include "openminecraft/specs/png/om_png.hpp"
 
 #include <iostream>
+#include <memory>
+#include <sstream>
 #include <vector>
 
 namespace openminecraft::geom
@@ -225,8 +228,9 @@ void OMFont::buildGlyph(int charcode, bool uni)
         pfuncs,
         [](hb_paint_funcs_t *funcs, void *paint_data, hb_codepoint_t glyph, hb_font_t *font, void *user_data) {
             std::cout << "[glyph] push clip glyph, glyph=" << glyph << std::endl;
+            outputOutline(reinterpret_cast<OMFont *>(user_data)->buildOutline(glyph, false));
         },
-        nullptr, nullptr);
+        this, nullptr);
     hb_paint_funcs_set_push_clip_rectangle_func(
         pfuncs,
         [](hb_paint_funcs_t *funcs, void *paint_data, float xmin, float ymin, float xmax, float ymax, void *user_data) {
@@ -256,6 +260,19 @@ void OMFont::buildGlyph(int charcode, bool uni)
            hb_tag_t format, float slant, hb_glyph_extents_t *extents, void *user_data) -> int {
             std::cout << "[glyph] image, width=" << width << ", height=" << height << ", format=" << format
                       << std::endl;
+            specs::png::OMPngFile f;
+            unsigned int length;
+            auto data = hb_blob_get_data(image, &length);
+
+            f.parse(std::make_shared<std::istringstream>(std::string(data, length)));
+            auto raw = f.fetchData();
+
+            for (auto i = 0; i < f.getWidth() * f.getHeight() * 4; i++)
+            {
+                std::cout << (int)reinterpret_cast<unsigned char *>(raw)[i] << " ";
+            }
+            std::cout << std::endl;
+
             return 0;
         },
         nullptr, nullptr);
