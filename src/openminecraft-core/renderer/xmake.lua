@@ -9,7 +9,6 @@ add_packages(
 	"boost",
 	"vulkan-hpp",
 	"libsdl3",
-	"tinyobjloader",
 	"opengl-headers",
 	"yoga",
 	"harfbuzz"

@@ -113,7 +113,6 @@ add_requires(
 	"glm",
 	"vulkan-hpp",
 	"shaderc",
-	"tinyobjloader",
 	"opengl-headers",
 	"zlib",
 	"bullet3",
