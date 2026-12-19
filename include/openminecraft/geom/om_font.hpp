@@ -32,6 +32,7 @@ class OMFont
     auto fetchBox(int charcode, bool uni = true) -> glm::vec4;
     auto shape(std::string s, bool &isRTL) -> std::vector<OMFontShapeResult>;
     auto metrics(bool) -> glm::vec4;
+    void buildGlyph(int charcode, bool uni = true);
 
   private:
     void *hbFont;

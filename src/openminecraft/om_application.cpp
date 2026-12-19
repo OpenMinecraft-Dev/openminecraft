@@ -1,4 +1,7 @@
 #include "openminecraft/compiler/om_compiler_utils.hpp"
+#include "openminecraft/geom/om_font.hpp"
+#include "openminecraft/geom/om_font_outline.hpp"
+#include "openminecraft/geom/om_fontset.hpp"
 #include <optional>
 #define NOMINMAX
 #include <SDL3/SDL_error.h>
@@ -252,6 +255,33 @@ auto OMApplication::entry() -> int
                 std::cerr << "  Error code: " << e.get_errorcode() << std::endl;
                 std::cerr << "  Severity: " << e.get_severity() << std::endl;
             }
+            goto end;
+        }
+        else if (args[1] == "font")
+        {
+            auto iff = std::make_shared<std::ifstream>(args[2]);
+            auto fnt = std::make_shared<geom::OMFont>(*iff);
+            geom::OMFontSet set;
+            set.fontList.push_back(fnt);
+            auto v = set.compile(set.shape(args[4])[0]);
+
+            std::ofstream of(args[3]);
+            for (auto vv : v)
+            {
+                of.write(reinterpret_cast<char *>(&vv), sizeof(float));
+            }
+            of.close();
+
+            goto end;
+        }
+        else if (args[1] == "pfont")
+        {
+            auto iff = std::make_shared<std::ifstream>(args[2]);
+            auto fnt = std::make_shared<geom::OMFont>(*iff);
+
+            auto cp = std::atoi(args[3].c_str());
+            fnt->buildGlyph(cp);
+
             goto end;
         }
         bk = args[1] == "gl" ? OpenGL : Vulkan;

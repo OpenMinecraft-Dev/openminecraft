@@ -145,6 +145,35 @@ auto OMFont::metrics(bool rtl) -> glm::vec4
     return {float(extents.ascender) / s.y, float(extents.descender) / s.y, float(extents.line_gap) / s.y, 0.0f};
 }
 
+void OMFont::buildGlyph(int charcode, bool uni)
+{
+    auto font = static_cast<hb_font_t *>(hbFont);
+
+    hb_codepoint_t gly = charcode;
+    if (uni)
+    {
+        hb_font_get_nominal_glyph(font, charcode, &gly);
+    }
+
+    auto pfuncs = hb_paint_funcs_create();
+    hb_paint_funcs_set_color_func(
+        pfuncs,
+        [](hb_paint_funcs_t *funcs, void *paint_data, hb_bool_t is_foreground, hb_color_t color, void *user_data) {
+            std::cout << "paint color" << std::endl;
+        },
+        nullptr, nullptr);
+    hb_paint_funcs_set_fill_glyph_func(
+        pfuncs,
+        [](hb_paint_funcs_t *funcs, void *paint_data, hb_codepoint_t glyph, hb_font_t *font, hb_bool_t is_foreground,
+           hb_color_t color, void *user_data) { std::cout << "fill glyph" << std::endl; },
+        nullptr, nullptr);
+    hb_paint_funcs_set_push_group_func(
+        pfuncs, [](hb_paint_funcs_t *funcs, void *paint_data, void *user_data) { std::cout << "group" << std::endl; },
+        nullptr, nullptr);
+    hb_font_paint_glyph(font, gly, pfuncs, nullptr, 0, 0);
+    hb_paint_funcs_destroy(pfuncs);
+}
+
 OMFont::~OMFont()
 {
     hb_font_destroy(static_cast<hb_font_t *>(hbFont));

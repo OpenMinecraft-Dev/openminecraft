@@ -36,3 +36,4 @@ exports
 *.html
 chunks/
 chunks_mapped/
+*.out
