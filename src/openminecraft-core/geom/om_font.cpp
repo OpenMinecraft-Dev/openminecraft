@@ -146,6 +146,34 @@ auto OMFont::metrics(bool rtl) -> glm::vec4
             static_cast<float>(extents.line_gap) / s.y, 0.0f};
 }
 
+static void outputOutline(OMFontOutline outline)
+{
+    for (const auto &op : outline.operations)
+    {
+        switch (op.type)
+        {
+        case Move:
+            std::cout << "[glyph] <outline> move, x=" << op.target.x << ", y=" << op.target.y << std::endl;
+            break;
+        case Line:
+            std::cout << "[glyph] <outline> line, x=" << op.target.x << ", y=" << op.target.y << std::endl;
+            break;
+        case Quadratic:
+            std::cout << "[glyph] <outline> quadratic, x=" << op.target.x << ", y=" << op.target.y
+                      << ", c1x=" << op.control1.x << ", c1y=" << op.control1.y << std::endl;
+            break;
+        case Cubic:
+            std::cout << "[glyph] <outline> cubic, x=" << op.target.x << ", y=" << op.target.y
+                      << ", c1x=" << op.control1.x << ", c1y=" << op.control1.y << ", c2x=" << op.control2.x
+                      << ", c2y=" << op.control2.y << std::endl;
+            break;
+        case Close:
+            std::cout << "[glyph] <outline> close" << std::endl;
+            break;
+        }
+    }
+}
+
 void OMFont::buildGlyph(int charcode, bool uni)
 {
     auto font = static_cast<hb_font_t *>(hbFont);
@@ -180,17 +208,19 @@ void OMFont::buildGlyph(int charcode, bool uni)
         pfuncs,
         [](hb_paint_funcs_t *funcs, void *paint_data, hb_codepoint_t glyph, hb_font_t *font, void *user_data) -> int {
             std::cout << "[glyph] color glyph, glyph=" << glyph << std::endl;
+            outputOutline(reinterpret_cast<OMFont *>(user_data)->buildOutline(glyph, false));
             return 0;
         },
-        nullptr, nullptr);
+        this, nullptr);
     hb_paint_funcs_set_fill_glyph_func(
         pfuncs,
         [](hb_paint_funcs_t *funcs, void *paint_data, hb_codepoint_t glyph, hb_font_t *font, hb_bool_t is_foreground,
            hb_color_t color, void *user_data) {
             std::cout << "[glyph] fill glyph, is_foreground=" << (int)is_foreground << ", color=" << color
                       << ", glyph=" << glyph << std::endl;
+            outputOutline(reinterpret_cast<OMFont *>(user_data)->buildOutline(glyph, false));
         },
-        nullptr, nullptr);
+        this, nullptr);
     hb_paint_funcs_set_push_clip_glyph_func(
         pfuncs,
         [](hb_paint_funcs_t *funcs, void *paint_data, hb_codepoint_t glyph, hb_font_t *font, void *user_data) {

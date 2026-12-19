@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-visualize_hb_paint.py (v2 — 修复矩形边框)
-从日志文件读取 HarfBuzz COLRv1 paint 回调输出并用 matplotlib 渲染。
+visualize_hb_paint.py — imshow gradient + fill glyph outline 渲染
 """
 import re
 import argparse
@@ -15,9 +14,10 @@ from matplotlib.transforms import Affine2D
 
 
 # ============================================================
-# 颜色
+# 颜色 / 变换
 # ============================================================
 def hb_color_to_rgba(c):
+    """hb_color_t = HB_COLOR(b, g, r, a) → 0..1 RGBA"""
     b = (c >> 24) & 0xFF
     g = (c >> 16) & 0xFF
     r = (c >> 8) & 0xFF
@@ -25,9 +25,6 @@ def hb_color_to_rgba(c):
     return (r / 255.0, g / 255.0, b / 255.0, a / 255.0)
 
 
-# ============================================================
-# 变换
-# ============================================================
 class Transform:
     def __init__(self, m=None):
         self.m = np.eye(3) if m is None else np.array(m, dtype=float)
@@ -37,10 +34,13 @@ class Transform:
 
     def apply(self, pts):
         pts = np.asarray(pts, dtype=float)
+        single = pts.ndim == 1
+        if single:
+            pts = pts[None, :]
         out = np.empty_like(pts)
         out[:, 0] = self.m[0, 0] * pts[:, 0] + self.m[0, 1] * pts[:, 1] + self.m[0, 2]
         out[:, 1] = self.m[1, 0] * pts[:, 0] + self.m[1, 1] * pts[:, 1] + self.m[1, 2]
-        return out
+        return out[0] if single else out
 
     def to_affine2d(self):
         return Affine2D().from_values(
@@ -59,6 +59,17 @@ _KV = re.compile(r'(\w+)=([\-\d\.eE+]+)')
 def parse_log(path):
     events = []
     current_gradient = None
+    outline_ctx = None     # (kind, ops, color) | None
+
+    def flush_outline():
+        nonlocal outline_ctx
+        if outline_ctx is not None:
+            kind, ops, color = outline_ctx
+            # 只渲染 fill；color glyph 无颜色信息，跳过
+            if kind == 'fill' and ops:
+                events.append(('fill_outline', {'ops': ops, 'color': color}))
+            outline_ctx = None
+
     with open(path, 'r', encoding='utf-8') as f:
         for raw in f:
             line = raw.strip()
@@ -68,6 +79,33 @@ def parse_log(path):
             if not body:
                 continue
 
+            # ---------- outline 事件 ----------
+            if body.startswith('<outline>'):
+                if outline_ctx is not None:
+                    _, ops, _ = outline_ctx
+                    if ' move,' in body:
+                        kv = dict(_KV.findall(body))
+                        ops.append(('move', float(kv['x']), float(kv['y'])))
+                    elif ' line,' in body:
+                        kv = dict(_KV.findall(body))
+                        ops.append(('line', float(kv['x']), float(kv['y'])))
+                    elif ' quadratic,' in body:
+                        kv = dict(_KV.findall(body))
+                        ops.append(('quad', float(kv['x']), float(kv['y']),
+                                    float(kv['c1x']), float(kv['c1y'])))
+                    elif ' cubic,' in body:
+                        kv = dict(_KV.findall(body))
+                        ops.append(('cubic', float(kv['x']), float(kv['y']),
+                                    float(kv['c1x']), float(kv['c1y']),
+                                    float(kv['c2x']), float(kv['c2y'])))
+                    elif body.endswith('close'):
+                        ops.append(('close',))
+                continue
+
+            # 非 outline 事件 → 提交之前的 outline
+            flush_outline()
+
+            # ---------- <colorstop>（不打断 gradient） ----------
             if body.startswith('<colorstop>'):
                 if current_gradient is not None:
                     kv = dict(_KV.findall(body))
@@ -80,6 +118,7 @@ def parse_log(path):
 
             current_gradient = None
 
+            # ---------- 其他事件 ----------
             if body.startswith('scale:'):
                 p = body.split()
                 events.append(('scale', {'x': float(p[1]), 'y': float(p[2])}))
@@ -122,15 +161,21 @@ def parse_log(path):
                 current_gradient = ev[1]
                 events.append(ev)
             elif body.startswith('fill glyph'):
-                events.append(('fill_glyph', {}))
+                kv = dict(_KV.findall(body))
+                is_fg = int(float(kv['is_foreground']))
+                color = int(float(kv['color']))
+                c = (0, 0, 0, 1) if is_fg else hb_color_to_rgba(color)
+                outline_ctx = ('fill', [], c)
             elif body.startswith('color glyph'):
-                events.append(('color_glyph', {}))
+                # COLRv1 通常不触发；即使触发也无颜色，跳过
+                outline_ctx = ('color', [], None)
 
+    flush_outline()
     return events
 
 
 # ============================================================
-# 颜色梯度
+# Colormap / ramp
 # ============================================================
 def build_stops(raw):
     out = []
@@ -165,7 +210,7 @@ def eval_ramp(t, stops, lut=256):
 
 
 # ============================================================
-# Glyph 轮廓
+# Glyph outline（用于 clip glyph，日志里只有 ID）
 # ============================================================
 def load_glyph_outline(font_path, glyph_id):
     if font_path is None:
@@ -176,7 +221,6 @@ def load_glyph_outline(font_path, glyph_id):
         font = TTFont(font_path)
         order = font.getGlyphOrder()
         if not (0 <= glyph_id < len(order)):
-            print(f"[warn] glyph {glyph_id} 超范围（max {len(order) - 1}）")
             return None
         pen = RecordingPen()
         font.getGlyphSet()[order[glyph_id]].draw(pen)
@@ -209,7 +253,7 @@ def load_glyph_outline(font_path, glyph_id):
     except ImportError:
         pass
     except Exception as e:
-        print(f"[warn] fontTools 加载失败: {e}")
+        print(f"[warn] fontTools: {e}")
 
     try:
         import freetype
@@ -229,56 +273,52 @@ def load_glyph_outline(font_path, glyph_id):
     except ImportError:
         pass
     except Exception as e:
-        print(f"[warn] freetype 加载失败: {e}")
+        print(f"[warn] freetype: {e}")
     return None
 
 
-# ============================================================
-# Clip patch 构建
-# ============================================================
-def make_clip_patch(clip_stack, font_path, scale):
-    """
-    从 clip 栈中选出最有效的 clip 并构建 patch。
-    优先级（越靠前越严格）：
-      1. 最内层 glyph（字体可用时）
-      2. 最内层 rect
-    """
+def make_clip_patch(clip_stack, font_path, scale, ax):
+    """从 clip 栈选最内层有效 clip，构建 patch（已映射到 world/em 坐标）"""
     if not clip_stack:
         return None
 
-    # 1) 找最内层 glyph（仅当字体可用）
-    if font_path is not None:
-        for kind, cdata in reversed(clip_stack):
+    # 1) 最内层 glyph（字体可用时）
+    if font_path:
+        for kind, cdata, clip_xform in reversed(clip_stack):
             if kind == 'glyph':
-                outline = load_glyph_outline(font_path, cdata['glyph'])
-                if outline is not None:
-                    verts, codes = outline
+                result = load_glyph_outline(font_path, cdata['glyph'])
+                if result:
+                    verts, codes = result
                     em_verts = verts / np.array([scale[0], scale[1]])
-                    world = cdata['transform'].apply(em_verts)
-                    return PathPatch(Path(world, codes),
-                                     facecolor='none', edgecolor='none')
+                    world = clip_xform.apply(em_verts)
+                    patch = PathPatch(Path(world, codes),
+                                      facecolor='none', edgecolor='none')
+                    ax.add_patch(patch)
+                    return patch
 
-    # 2) 找最内层 rect
-    for kind, cdata in reversed(clip_stack):
+    # 2) 最内层 rect
+    for kind, cdata, clip_xform in reversed(clip_stack):
         if kind == 'rect':
-            xform = cdata['transform']
             corners = np.array([
                 [cdata['xmin'], cdata['ymin']],
                 [cdata['xmax'], cdata['ymin']],
                 [cdata['xmax'], cdata['ymax']],
                 [cdata['xmin'], cdata['ymax']],
             ])
-            world = xform.apply(corners)
-            return Polygon(world, closed=True,
-                           facecolor='none', edgecolor='none')
+            world = clip_xform.apply(corners)
+            patch = Polygon(world, closed=True,
+                            facecolor='none', edgecolor='none')
+            ax.add_patch(patch)
+            return patch
 
     return None
 
 
 # ============================================================
-# 渲染 gradient
+# 渲染 gradient（imshow）
 # ============================================================
-def draw_gradient(ax, transform, ev, clip_stack, font_path, scale, z):
+def draw_gradient(ax, transform, ev, clip_stack, font_path, scale, z,
+                  resolution=256):
     if ev['kind'] == 'radial':
         x1, y1 = ev['x1'], ev['y1']
         r0, r1 = ev['r0'], ev['r1']
@@ -286,7 +326,7 @@ def draw_gradient(ax, transform, ev, clip_stack, font_path, scale, z):
         if not stops or r1 <= 0:
             return
 
-        size = 256
+        size = resolution
         ext = max(r1, r0) * 1.05
         gx = np.linspace(-ext, ext, size) + x1
         gy = np.linspace(-ext, ext, size) + y1
@@ -298,12 +338,7 @@ def draw_gradient(ax, transform, ev, clip_stack, font_path, scale, z):
         else:
             t = np.clip((dist - r0) / (r1 - r0), 0.0, 1.0)
         rgb = eval_ramp(t, stops)
-
-        # ✅ 关键修复：超出 r1 的部分完全透明
-        # 这样 imshow 的矩形范围不会被"端点色"填满
-        outside = dist > r1
-        rgb[outside, 3] = 0.0
-
+        rgb[dist > r1, 3] = 0.0              # 超出半径透明
         extent = [x1 - ext, x1 + ext, y1 - ext, y1 + ext]
 
     elif ev['kind'] == 'linear':
@@ -322,18 +357,15 @@ def draw_gradient(ax, transform, ev, clip_stack, font_path, scale, z):
         xmax = max(x0, x1, x2) + pad
         ymin = min(y0, y1, y2) - pad
         ymax = max(y0, y1, y2) + pad
-        size = 256
+
+        size = resolution
         gx = np.linspace(xmin, xmax, size)
         gy = np.linspace(ymin, ymax, size)
         GX, GY = np.meshgrid(gx, gy)
         raw = ((GX - x0) * dx + (GY - y0) * dy) / d2
         t = np.clip(raw, 0.0, 1.0)
         rgb = eval_ramp(t, stops)
-
-        # ✅ 超出 [0, 1] 的部分透明
-        outside = (raw < 0.0) | (raw > 1.0)
-        rgb[outside, 3] = 0.0
-
+        rgb[(raw < 0.0) | (raw > 1.0), 3] = 0.0
         extent = [xmin, xmax, ymin, ymax]
     else:
         return
@@ -342,17 +374,67 @@ def draw_gradient(ax, transform, ev, clip_stack, font_path, scale, z):
                    transform=transform.to_affine2d() + ax.transData,
                    interpolation='bilinear', zorder=z)
 
-    # ✅ 应用 clip（多层栈中选最有效的）
-    patch = make_clip_patch(clip_stack, font_path, scale)
+    patch = make_clip_patch(clip_stack, font_path, scale, ax)
     if patch is not None:
-        ax.add_patch(patch)
         im.set_clip_path(patch)
+
+
+# ============================================================
+# 渲染 fill glyph outline（关键：坐标先 /scale）
+# ============================================================
+def draw_fill_outline(ax, transform, data, clip_stack, font_path, scale, z):
+    ops = data['ops']
+    color = data['color']
+
+    verts = []
+    codes = []
+    last_move = None
+
+    def to_world(px, py):
+        # outline 数据是 font unit，先除以 scale 归一化到 em，再应用 transform
+        em_p = np.array([px / scale[0], py / scale[1]])
+        return transform.apply(em_p)
+
+    for op in ops:
+        if op[0] == 'move':
+            w = to_world(op[1], op[2])
+            verts.append((w[0], w[1])); codes.append(Path.MOVETO)
+            last_move = (w[0], w[1])
+        elif op[0] == 'line':
+            w = to_world(op[1], op[2])
+            verts.append((w[0], w[1])); codes.append(Path.LINETO)
+        elif op[0] == 'quad':
+            wc = to_world(op[3], op[4])
+            w  = to_world(op[1], op[2])
+            verts.append((wc[0], wc[1])); codes.append(Path.CURVE3)
+            verts.append((w[0], w[1]));   codes.append(Path.CURVE3)
+        elif op[0] == 'cubic':
+            wc1 = to_world(op[3], op[4])
+            wc2 = to_world(op[5], op[6])
+            w   = to_world(op[1], op[2])
+            verts.append((wc1[0], wc1[1])); codes.append(Path.CURVE4)
+            verts.append((wc2[0], wc2[1])); codes.append(Path.CURVE4)
+            verts.append((w[0], w[1]));     codes.append(Path.CURVE4)
+        elif op[0] == 'close':
+            if last_move is not None:
+                verts.append(last_move); codes.append(Path.CLOSEPOLY)
+
+    if not verts:
+        return
+
+    path = Path(np.array(verts), codes)
+    patch = PathPatch(path, facecolor=color, edgecolor='none', zorder=z)
+    ax.add_patch(patch)
+
+    cp = make_clip_patch(clip_stack, font_path, scale, ax)
+    if cp is not None:
+        patch.set_clip_path(cp)
 
 
 # ============================================================
 # 主渲染
 # ============================================================
-def render(events, ax, font_path=None):
+def render(events, ax, font_path=None, resolution=256):
     transform_stack = [Transform()]
     clip_stack = []
     scale = (1024.0, 1024.0)
@@ -367,9 +449,9 @@ def render(events, ax, font_path=None):
             if len(transform_stack) > 1:
                 transform_stack.pop()
         elif ev_type == 'push_clip_rect':
-            clip_stack.append(('rect', {**data, 'transform': transform_stack[-1]}))
+            clip_stack.append(('rect', data, transform_stack[-1]))
         elif ev_type == 'push_clip_glyph':
-            clip_stack.append(('glyph', {**data, 'transform': transform_stack[-1]}))
+            clip_stack.append(('glyph', data, transform_stack[-1]))
         elif ev_type == 'pop_clip':
             if clip_stack:
                 clip_stack.pop()
@@ -377,24 +459,29 @@ def render(events, ax, font_path=None):
             d = dict(data); d['kind'] = 'radial'
             d['stops'] = build_stops(data['stops'])
             draw_gradient(ax, transform_stack[-1], d, clip_stack,
-                          font_path, scale, z)
+                          font_path, scale, z, resolution)
             z += 1
         elif ev_type == 'linear_gradient':
             d = dict(data); d['kind'] = 'linear'
             d['stops'] = build_stops(data['stops'])
             draw_gradient(ax, transform_stack[-1], d, clip_stack,
-                          font_path, scale, z)
+                          font_path, scale, z, resolution)
             z += 1
-        # fill_glyph / color_glyph：跳过
+        elif ev_type == 'fill_outline':
+            draw_fill_outline(ax, transform_stack[-1], data, clip_stack,
+                              font_path, scale, z)
+            z += 1
 
 
 # ============================================================
 # CLI
 # ============================================================
 def main():
-    p = argparse.ArgumentParser(description='Render HarfBuzz COLRv1 paint log')
+    p = argparse.ArgumentParser()
     p.add_argument('log')
-    p.add_argument('--font')
+    p.add_argument('--font', help='字体文件（用于 clip glyph 轮廓）')
+    p.add_argument('--resolution', type=int, default=256,
+                   help='imshow 纹理分辨率（默认 256）')
     p.add_argument('--xlim', nargs=2, type=float, default=[-0.2, 1.4])
     p.add_argument('--ylim', nargs=2, type=float, default=[-0.3, 1.0])
     p.add_argument('--invert-y', action='store_true')
@@ -409,7 +496,7 @@ def main():
         print(f"  {k:18s} {v}")
 
     fig, ax = plt.subplots(figsize=(8, 8))
-    render(events, ax, font_path=args.font)
+    render(events, ax, font_path=args.font, resolution=args.resolution)
     ax.set_aspect('equal')
     ax.set_xlim(args.xlim)
     ax.set_ylim(args.ylim)
@@ -419,6 +506,7 @@ def main():
     ax.set_xlabel('x (em)')
     ax.set_ylabel('y (em)')
     plt.tight_layout()
+
     if args.save:
         plt.savefig(args.save, dpi=args.dpi, bbox_inches='tight')
         print(f"[saved] {args.save}")
