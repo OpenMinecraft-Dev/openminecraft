@@ -201,12 +201,9 @@ def parse_log(path):
             kv = dict(_KV.findall(body))
             is_fg = int(float(kv['is_foreground']))
             color = int(float(kv['color']))
-            if is_fg and color == 0:
-                # ✅ is_foreground=1 且 color=0 → 透明占位，跳过渲染
-                c = (0, 0, 0, 0)
+            if is_fg:
+                c = (0, 0, 0, 1)
             else:
-                # 其他情况：用 color 的颜色
-                # （包括 is_foreground=0 或 is_foreground=1 且 color≠0）
                 c = hb_color_to_rgba(color)
             outline_ctx = ('fill', [], c)
 

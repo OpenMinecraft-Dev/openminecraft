@@ -360,7 +360,7 @@ void OMFont::buildGlyph(int charcode, bool uni)
         },
         nullptr, nullptr);
 
-    hb_font_paint_glyph(font, gly, pfuncs, nullptr, 0, 0);
+    hb_font_paint_glyph(font, gly, pfuncs, nullptr, 0, 123456);
     hb_paint_funcs_destroy(pfuncs);
 }
 
