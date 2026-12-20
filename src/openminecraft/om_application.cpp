@@ -257,23 +257,6 @@ auto OMApplication::entry() -> int
             }
             goto end;
         }
-        else if (args[1] == "font")
-        {
-            auto iff = std::make_shared<std::ifstream>(args[2]);
-            auto fnt = std::make_shared<geom::OMFont>(*iff);
-            geom::OMFontSet set;
-            set.fontList.push_back(fnt);
-            auto v = set.compile(set.shape(args[4])[0]);
-
-            std::ofstream of(args[3]);
-            for (auto vv : v)
-            {
-                of.write(reinterpret_cast<char *>(&vv), sizeof(float));
-            }
-            of.close();
-
-            goto end;
-        }
         else if (args[1] == "pfont")
         {
             auto iff = std::make_shared<std::ifstream>(args[2]);

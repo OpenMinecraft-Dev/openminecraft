@@ -1,11 +1,8 @@
 #ifndef OM_FONT_OUTLINE_HPP
 #define OM_FONT_OUTLINE_HPP
-#include "openminecraft/geom/om_font.hpp"
-#include "openminecraft/mem/om_mem_stl_allocator.hpp"
 
 #include <fmt/format.h>
 #include <glm/glm.hpp>
-#include <memory>
 #include <vector>
 
 namespace openminecraft::geom

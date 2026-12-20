@@ -5,9 +5,8 @@ visualize_hb_paint.py — HarfBuzz COLRv1 + CBDT 位图 emoji 渲染
 - scale / push|pop transform / push|pop clip (rect|glyph)
 - radial_gradient / linear_gradient (imshow)
 - fill_glyph outline
+- color (独立 PaintSolid：在当前 clip 区域内填充纯色)
 - image (CBDT 位图 emoji，RGBA 原始数据)
-
-修复：is_foreground=1 且 color=0 的 fill glyph 视为透明，跳过渲染
 """
 import re
 import argparse
@@ -63,7 +62,6 @@ _KV = re.compile(r'(\w+)=([\-\d\.eE+]+)')
 
 
 def _parse_image_bytes(line, width, height):
-    """从一行文本解析 width*height*4 个 RGBA 字节（0~255）"""
     text = line.strip()
     if text.startswith('[glyph]'):
         text = text[7:].strip()
@@ -74,7 +72,6 @@ def _parse_image_bytes(line, width, height):
         vals = np.array([], dtype=np.float32)
     expected = width * height * 4
     if vals.size != expected:
-        # fallback: 用 split 再试一次
         try:
             vals = np.array(text.split(), dtype=np.float32)
         except Exception:
@@ -202,13 +199,26 @@ def parse_log(path):
             is_fg = int(float(kv['is_foreground']))
             color = int(float(kv['color']))
             if is_fg:
-                c = (0, 0, 0, 1)
+                c = (0, 0, 0, 1)          # 前景色
             else:
                 c = hb_color_to_rgba(color)
             outline_ctx = ('fill', [], c)
 
         elif body.startswith('color glyph'):
             outline_ctx = ('color', [], None)
+
+        elif body.startswith('color,'):
+            # ✅ 独立 PaintSolid：在当前 clip 区域内填纯色
+            kv = dict(_KV.findall(body))
+            is_fg = int(float(kv['is_foreground']))
+            color = int(float(kv['color']))
+            if is_fg and color == 0:
+                c = (0, 0, 0, 0)
+            elif is_fg:
+                c = (0, 0, 0, 1)
+            else:
+                c = hb_color_to_rgba(color)
+            events.append(('color', {'color': c}))
 
         elif body.startswith('image,'):
             kv = dict(_KV.findall(body))
@@ -505,13 +515,12 @@ def draw_gradient(ax, transform, ev, clip_stack, scale, z,
 
 
 # ============================================================
-# 渲染 fill glyph outline（修复：跳过透明 fill）
+# 渲染 fill glyph outline
 # ============================================================
 def draw_fill_outline(ax, transform, data, clip_stack, scale, z,
                       font_path=None):
     ops = data['ops']
     color = data['color']
-    # ✅ 完全透明的 fill glyph（is_foreground=1 且 color=0）跳过渲染
     if color is None or color[3] <= 0:
         return
     path = outline_to_path(ops, transform, scale)
@@ -522,6 +531,36 @@ def draw_fill_outline(ax, transform, data, clip_stack, scale, z,
     cp = make_clip_patch(clip_stack, scale, ax, transform, font_path)
     if cp is not None:
         patch.set_clip_path(cp)
+
+
+# ============================================================
+# 渲染独立 color 事件（PaintSolid：在当前 clip 区域内填纯色）
+# ============================================================
+def draw_color(ax, transform, data, clip_stack, scale, z, font_path=None):
+    color = data['color']
+    if color is None or color[3] <= 0:
+        return
+
+    clip_patch = make_clip_patch(clip_stack, scale, ax, transform, font_path)
+    if clip_patch is None:
+        # 无 clip → 覆盖整个 em
+        corners = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], dtype=float)
+        world = transform.apply(corners)
+        patch = Polygon(world, closed=True,
+                        facecolor=color, edgecolor='none', zorder=z)
+        ax.add_patch(patch)
+        return
+
+    # 复用 clip 几何，clone 新建填充 patch（clip_patch 本身 facecolor=none）
+    if isinstance(clip_patch, PathPatch):
+        path = clip_patch.get_path()
+        patch = PathPatch(path, facecolor=color, edgecolor='none', zorder=z)
+        ax.add_patch(patch)
+    elif isinstance(clip_patch, Polygon):
+        xy = clip_patch.get_xy()
+        patch = Polygon(xy, closed=True,
+                        facecolor=color, edgecolor='none', zorder=z)
+        ax.add_patch(patch)
 
 
 # ============================================================
@@ -536,7 +575,6 @@ def draw_image(ax, transform, data, scale, z, image_em_box=None):
         return None
 
     if image_em_box is None:
-        # 默认：按比例填满 1em 正方形，居中
         if width >= height:
             w_em = 1.0
             h_em = 1.0 * height / width
@@ -551,7 +589,7 @@ def draw_image(ax, transform, data, scale, z, image_em_box=None):
         x0, y0, w_em, h_em = image_em_box
 
     img_f = img.astype(np.float32) / 255.0
-    img_f = np.flipud(img_f)   # 图像像素 y 向下 → 字体 y 向上
+    img_f = np.flipud(img_f)
 
     extent = [x0, x0 + w_em, y0, y0 + h_em]
     im = ax.imshow(img_f, extent=extent, origin='lower',
@@ -601,6 +639,10 @@ def render(events, ax, font_path=None, resolution=256,
             draw_fill_outline(ax, transform_stack[-1], data, clip_stack,
                               scale, z, font_path)
             z += 1
+        elif ev_type == 'color':
+            draw_color(ax, transform_stack[-1], data, clip_stack,
+                       scale, z, font_path)
+            z += 1
         elif ev_type == 'image':
             draw_image(ax, transform_stack[-1], data, scale, z,
                        image_em_box=image_em_box)
@@ -618,13 +660,10 @@ def main():
     p.add_argument('--xlim', nargs=2, type=float, default=[-0.2, 1.4])
     p.add_argument('--ylim', nargs=2, type=float, default=[-0.3, 1.0])
     p.add_argument('--invert-y', action='store_true')
-    p.add_argument('--axes', action='store_true',
-                   help='显示坐标轴与网格（默认隐藏）')
-    p.add_argument('--transparent-beyond', action='store_true',
-                   help='r > r1 的部分透明（默认遵循 HarfBuzz 用 stops[-1]）')
+    p.add_argument('--axes', action='store_true')
+    p.add_argument('--transparent-beyond', action='store_true')
     p.add_argument('--image-em-box', nargs=4, type=float,
-                   metavar=('X0', 'Y0', 'W', 'H'),
-                   help='CBDT 位图在 em 空间的位置与尺寸（默认铺满 1em，居中）')
+                   metavar=('X0', 'Y0', 'W', 'H'))
     p.add_argument('--save')
     p.add_argument('--dpi', type=int, default=120)
     args = p.parse_args()

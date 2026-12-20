@@ -1,5 +1,6 @@
 #ifndef OM_FONT_HPP
 #define OM_FONT_HPP
+#include "openminecraft/geom/om_font_glyph_description.hpp"
 #include "openminecraft/log/om_log_common.hpp"
 #include <cstdint>
 #include <iosfwd>
@@ -33,6 +34,7 @@ class OMFont
     auto shape(std::string s, bool &isRTL) -> std::vector<OMFontShapeResult>;
     auto metrics(bool) -> glm::vec4;
     void buildGlyph(int charcode, bool uni = true);
+    void buildGlyphInternal(uint32_t gly, void *desc);
 
   private:
     void *hbFont;
