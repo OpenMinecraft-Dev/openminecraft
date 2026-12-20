@@ -7,19 +7,31 @@
 #include "glm/fwd.hpp"
 #include "glm/glm.hpp"
 #include "openminecraft/geom/om_font_outline.hpp"
+#include <iostream>
 #include <variant>
 #include <vector>
 namespace openminecraft::geom
 {
+struct OMFontgGlyphStopColor
+{
+    uint32_t color;
+    bool isforeground;
+    float offset;
+};
 enum OMFontGlyphCommandType
 {
     FillGlyph,
     FillColor,
-    Image
+    Image,
+    LinearGradient,
+    SweepGradient,
+    RadialGradient
 };
 struct OMFontGlyphCommand
 {
     OMFontGlyphCommandType type;
+    std::vector<uint32_t> clips;
+    glm::mat3 transform;
     union {
         struct
         {
@@ -39,6 +51,29 @@ struct OMFontGlyphCommand
             uint32_t object;
             float slant;
         } image;
+
+        struct
+        {
+            uint32_t object;
+            float x0, y0;
+            float x1, y1;
+            float x2, y2;
+        } linearGradient;
+
+        struct
+        {
+            uint32_t object;
+            float x0, y0;
+            float startAngle, endAngle;
+        } sweepGradient;
+
+        struct
+        {
+            uint32_t object;
+            float x0, y0;
+            float x1, y1;
+            float r0x, r0y, r1x, r1y;
+        } radialGradient;
     };
 };
 
@@ -81,6 +116,12 @@ class OMFontGlyphDescription
         objects.emplace_back(imagedata);
         return id;
     }
+    auto pushObject(std::vector<OMFontgGlyphStopColor> c) -> uint32_t
+    {
+        auto id = objects.size();
+        objects.emplace_back(c);
+        return id;
+    }
     void pushClip(uint32_t id)
     {
         clipStatus.push_back(id);
@@ -90,15 +131,32 @@ class OMFontGlyphDescription
         clipStatus.pop_back();
     }
 
+    void addCommand(OMFontGlyphCommand cmd)
+    {
+        cmd.clips = clipStatus;
+        cmd.transform = currentTransform.back();
+        commands.emplace_back(cmd);
+    }
+    void pushTransform(glm::mat3 p)
+    {
+        currentTransform.push_back(currentTransform.back() * p);
+    }
+    void popTransform()
+    {
+        currentTransform.pop_back();
+    }
+
     std::vector<OMFontGlyphCommand> commands;
     // {xmin, ymin, xmax, ymax}
-    std::vector<std::variant<OMFontOutline, glm::vec4, std::vector<uint8_t>>> objects;
-    std::vector<uint32_t> clipStatus;
-
+    std::vector<std::variant<OMFontOutline, glm::vec4, std::vector<uint8_t>, std::vector<OMFontgGlyphStopColor>>>
+        objects;
     void *parent;
-    std::vector<glm::mat3> currentTransform;
-    glm::vec2 scaling;
+    const glm::vec2 scaling;
     OMFontOutline *clipStorage;
+
+  private:
+    std::vector<uint32_t> clipStatus;
+    std::vector<glm::mat3> currentTransform;
 };
 
 static auto glyphDesc(void *p) -> OMFontGlyphDescription *
