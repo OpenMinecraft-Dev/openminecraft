@@ -20,12 +20,12 @@ struct OMFontgGlyphStopColor
 };
 enum OMFontGlyphCommandType
 {
-    FillGlyph,
-    FillColor,
-    Image,
-    LinearGradient,
-    SweepGradient,
-    RadialGradient
+    FillGlyph = 0,
+    FillColor = 1,
+    Image = 2,
+    LinearGradient = 3,
+    SweepGradient = 4,
+    RadialGradient = 5
 };
 struct OMFontGlyphCommand
 {
@@ -148,6 +148,7 @@ class OMFontGlyphDescription
 
     std::vector<OMFontGlyphCommand> commands;
     // {xmin, ymin, xmax, ymax}
+    // id 0, 1, 2, 3
     std::vector<std::variant<OMFontOutline, glm::vec4, std::vector<uint8_t>, std::vector<OMFontgGlyphStopColor>>>
         objects;
     void *parent;

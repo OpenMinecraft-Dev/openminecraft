@@ -8,6 +8,8 @@
 #include "openminecraft/compiler/om_compiler_utils.hpp"
 #include "openminecraft/specs/png/om_png.hpp"
 
+#include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -147,6 +149,42 @@ auto OMFont::metrics(bool rtl) -> glm::vec4
             static_cast<float>(extents.line_gap) / s.y, 0.0f};
 }
 
+static auto rawbits(float f) -> uint32_t
+{
+    return *reinterpret_cast<uint32_t *>(&f);
+}
+
+// new glyph structure
+// [0] header, uint32_t, 0x4f4d4647
+// [1] jump table
+// uint32_t offset (for object table)
+// [2] operations, varies
+// uint32_t count
+// for each operation:
+// uint32_t flags ((clipCount & 0xffffff) | (type & 0xff) << 24)
+// uint32_t clipIds[clipCount]
+// type 0x00 (FillGlyph):
+// uint32_t object
+// uint32_t color
+// type 0x01 (FillColor):
+// uint32_t color
+// type 0x02 (Image):
+// uint32_t object
+// float slant
+// type 0x03 (LinearGradient):
+// uint32_t object
+// float x0, y0, x1, y1, x2, y2
+// type 0x04 (SweepGradient):
+// uint32_t object
+// float x0, y0
+// float startAngle, endAngle
+// type 0x05 (RadialGradient):
+// uint32_t object
+// float x0, y0, x1, y1
+// float r0x, r0y, r1x, r1y
+// [3] object table
+// uint32_t objectCounts
+// uint32_t offsets[objectCounts]
 void OMFont::buildGlyph(int charcode, bool uni)
 {
     auto font = static_cast<hb_font_t *>(hbFont);
@@ -162,22 +200,89 @@ void OMFont::buildGlyph(int charcode, bool uni)
 
     buildGlyphInternal(gly, &desc);
 
-    for (auto &cmd : desc.commands)
+    std::vector<uint32_t> compiled;
+    // [0] header, OMFG
+    compiled.push_back(0x47464d4f);
+    // [1] jump table, to be filled
+    auto jtableIndex = compiled.size();
+    compiled.push_back(0xffffffff);
+    // [2] operations
+    compiled.push_back(desc.commands.size());
+    for (const auto &cmd : desc.commands)
     {
-        for (int c = 0; c < 3; ++c)
+        compiled.push_back((cmd.clips.size() & 0xffffff) | ((cmd.type & 0xff) << 24));
+        for (auto c : cmd.clips)
         {
-            std::cout << "  [";
-            for (int r = 0; r < 3; ++r)
-            {
-                std::cout << cmd.transform[c][r];
-                if (r < 2)
-                    std::cout << ", ";
-            }
-            std::cout << "]" << std::endl;
+            compiled.push_back(c);
         }
-
-        std::cout << "-------------" << std::endl;
+        switch (cmd.type)
+        {
+        case FillGlyph:
+            compiled.push_back(cmd.fillGlyph.object);
+            compiled.push_back(cmd.fillGlyph.color);
+            break;
+        case FillColor:
+            compiled.push_back(cmd.fillColor.color);
+            break;
+        case Image:
+            compiled.push_back(cmd.image.object);
+            compiled.push_back(rawbits(cmd.image.slant));
+            break;
+        case LinearGradient:
+            compiled.push_back(cmd.linearGradient.object);
+            compiled.push_back(rawbits(cmd.linearGradient.x0));
+            compiled.push_back(rawbits(cmd.linearGradient.y0));
+            compiled.push_back(rawbits(cmd.linearGradient.x1));
+            compiled.push_back(rawbits(cmd.linearGradient.y1));
+            compiled.push_back(rawbits(cmd.linearGradient.x2));
+            compiled.push_back(rawbits(cmd.linearGradient.y2));
+            break;
+        case SweepGradient:
+            compiled.push_back(cmd.sweepGradient.object);
+            compiled.push_back(rawbits(cmd.sweepGradient.x0));
+            compiled.push_back(rawbits(cmd.sweepGradient.y0));
+            compiled.push_back(rawbits(cmd.sweepGradient.startAngle));
+            compiled.push_back(rawbits(cmd.sweepGradient.endAngle));
+            break;
+        case RadialGradient:
+            compiled.push_back(cmd.radialGradient.object);
+            compiled.push_back(rawbits(cmd.radialGradient.x0));
+            compiled.push_back(rawbits(cmd.radialGradient.y0));
+            compiled.push_back(rawbits(cmd.radialGradient.x1));
+            compiled.push_back(rawbits(cmd.radialGradient.y1));
+            compiled.push_back(rawbits(cmd.radialGradient.r0x));
+            compiled.push_back(rawbits(cmd.radialGradient.r0y));
+            compiled.push_back(rawbits(cmd.radialGradient.r1x));
+            compiled.push_back(rawbits(cmd.radialGradient.r1y));
+            break;
+        }
     }
+    // [3] object table
+    compiled[jtableIndex] = compiled.size();
+    compiled.push_back(desc.objects.size());
+    auto objmapIndex = compiled.size();
+    for (int i = 0; i < desc.objects.size(); ++i)
+    {
+        compiled.push_back(0xffffffff);
+    }
+
+    for (int i = 0; i < desc.objects.size(); ++i)
+    {
+        compiled[objmapIndex + i] = compiled.size();
+        auto rb = std::get_if<glm::vec4>(&desc.objects[i]);
+        if (rb != nullptr)
+        {
+            compiled.push_back(1);
+            compiled.push_back(rawbits(rb->x));
+            compiled.push_back(rawbits(rb->y));
+            compiled.push_back(rawbits(rb->z));
+            compiled.push_back(rawbits(rb->w));
+        }
+    }
+
+    std::ofstream of("test.out");
+    of.write(reinterpret_cast<char *>(compiled.data()), sizeof(uint32_t) * compiled.size());
+    of.close();
 }
 
 static auto parseColorStops(hb_color_line_t *color_line) -> std::vector<OMFontgGlyphStopColor>
