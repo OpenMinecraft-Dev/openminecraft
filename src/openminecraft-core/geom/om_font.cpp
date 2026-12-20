@@ -8,11 +8,14 @@
 #include "openminecraft/compiler/om_compiler_utils.hpp"
 #include "openminecraft/specs/png/om_png.hpp"
 
+#include <cstdint>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <memory>
 #include <sstream>
+#include <utility>
+#include <variant>
 #include <vector>
 
 namespace openminecraft::geom
@@ -154,6 +157,85 @@ static auto rawbits(float f) -> uint32_t
     return *reinterpret_cast<uint32_t *>(&f);
 }
 
+static auto approximateCubicToQuadratic(glm::vec2 P0, glm::vec2 P1, glm::vec2 P2, glm::vec2 P3) -> glm::vec2
+{
+    glm::vec2 startDelta = P1 - P0;
+    glm::vec2 endDelta = P3 - P2;
+    float det = startDelta.x * endDelta.y - startDelta.y * endDelta.x;
+    if (fabs(det) < 1e-6)
+    {
+        return (P1 + P2) * glm::vec2(0.5);
+    }
+    glm::vec2 diff = P3 - P0;
+    float s = (diff.x * endDelta.y - diff.y * endDelta.x) / det;
+
+    return P0 + s * startDelta;
+}
+
+static auto compileOutline(const OMFontOutline &outline, glm::vec4 bbox) -> std::vector<uint32_t>
+{
+    std::vector<glm::vec2> bufferData = {};
+    std::vector<glm::vec2> beginPoints = {};
+    std::vector<int> curves = {};
+    std::vector<uint32_t> finalData = {};
+
+    int vtxCount = 0;
+    glm::vec2 curr = {};
+    for (auto &ot : outline.operations)
+    {
+        switch (ot.type)
+
+        {
+        case geom::Move:
+            beginPoints.emplace_back(ot.target);
+            break;
+        case geom::Line:
+            bufferData.emplace_back(ot.target);
+            bufferData.emplace_back(INFINITY, INFINITY);
+            ++vtxCount;
+            break;
+        case geom::Cubic:
+            bufferData.emplace_back(ot.target);
+            bufferData.emplace_back(approximateCubicToQuadratic(curr, ot.control1, ot.control2, ot.target));
+            ++vtxCount;
+            break;
+        case geom::Quadratic:
+            bufferData.emplace_back(ot.target);
+            bufferData.emplace_back(ot.control1);
+            ++vtxCount;
+            break;
+        case geom::Close:
+            curves.push_back(vtxCount);
+            vtxCount = 0;
+            continue;
+        }
+
+        curr = ot.target;
+    }
+    // auto bbox = r.font->fetchBox(r.glyphId, false);
+    finalData.push_back(rawbits(bbox.x));
+    finalData.push_back(rawbits(bbox.y));
+    finalData.push_back(rawbits(bbox.z));
+    finalData.push_back(rawbits(bbox.w));
+    finalData.push_back(rawbits(curves.size()));
+    for (auto c : curves)
+    {
+        finalData.push_back(rawbits(c));
+    }
+    for (auto p : beginPoints)
+    {
+        finalData.push_back(rawbits(p.x));
+        finalData.push_back(rawbits(p.y));
+    }
+    for (auto chunkData : bufferData)
+    {
+        finalData.push_back(rawbits(chunkData.x));
+        finalData.push_back(rawbits(chunkData.y));
+    }
+
+    return finalData;
+}
+
 // new glyph structure
 // [0] header, uint32_t, 0x4f4d4647
 // [1] jump table
@@ -270,14 +352,51 @@ void OMFont::buildGlyph(int charcode, bool uni)
     {
         compiled[objmapIndex + i] = compiled.size();
         auto rb = std::get_if<glm::vec4>(&desc.objects[i]);
-        if (rb != nullptr)
+        if (rb)
         {
             compiled.push_back(1);
             compiled.push_back(rawbits(rb->x));
             compiled.push_back(rawbits(rb->y));
             compiled.push_back(rawbits(rb->z));
             compiled.push_back(rawbits(rb->w));
+            continue;
         }
+
+        auto img = std::get_if<std::pair<glm::ivec2, std::vector<uint8_t>>>(&desc.objects[i]);
+        if (img)
+        {
+            compiled.push_back(2);
+            compiled.push_back(img->first.x);
+            compiled.push_back(img->first.y);
+
+            for (int i = 0; i < img->second.size() / 4; ++i)
+            {
+                compiled.push_back(static_cast<uint32_t>(img->second[i * 4]) << 24 |
+                                   static_cast<uint32_t>(img->second[i * 4 + 1]) << 16 |
+                                   static_cast<uint32_t>(img->second[i * 4 + 2]) << 8 |
+                                   static_cast<uint32_t>(img->second[i * 4 + 3]));
+            }
+
+            continue;
+        }
+
+        auto clrstops = std::get_if<std::vector<OMFontgGlyphStopColor>>(&desc.objects[i]);
+        if (clrstops)
+        {
+            compiled.push_back(3);
+            compiled.push_back(clrstops->size());
+
+            for (const auto &stop : *clrstops)
+            {
+                compiled.push_back(stop.color);
+                compiled.push_back(rawbits(stop.offset));
+            }
+            continue;
+        }
+
+        auto outline = std::get_if<std::pair<glm::vec4, OMFontOutline>>(&desc.objects[i]);
+        auto result = compileOutline(outline->second, outline->first);
+        compiled.insert(compiled.end(), result.begin(), result.end());
     }
 
     std::ofstream of("test.out");
@@ -339,7 +458,10 @@ void OMFont::buildGlyphInternal(uint32_t gly, void *desc)
                 [](hb_paint_funcs_t *funcs, void *paint_data, hb_codepoint_t glyph, hb_font_t *font, void *user_data) {
                     auto outline =
                         reinterpret_cast<OMFont *>(glyphDesc(paint_data)->parent)->buildOutline(glyph, false);
-                    glyphDesc(paint_data)->pushClip(glyphDesc(paint_data)->pushObject(outline));
+                    glyphDesc(paint_data)
+                        ->pushClip(glyphDesc(paint_data)
+                                       ->pushObject(outline, reinterpret_cast<OMFont *>(glyphDesc(paint_data)->parent)
+                                                                 ->fetchBox(glyph, false)));
                 },
                 nullptr, nullptr);
             hb_paint_funcs_set_push_clip_rectangle_func(
@@ -368,7 +490,9 @@ void OMFont::buildGlyphInternal(uint32_t gly, void *desc)
                 paintfuncs,
                 [](hb_paint_funcs_t *funcs, void *paint_data, void *user_data) {
                     glyphDesc(paint_data)
-                        ->pushClip(glyphDesc(paint_data)->pushObject(*glyphDesc(paint_data)->clipStorage));
+                        ->pushClip(
+                            glyphDesc(paint_data)
+                                ->pushObject(*glyphDesc(paint_data)->clipStorage, glm::vec4{0.0, 1.0, 0.0, 1.0}));
                 },
                 nullptr, nullptr);
             hb_paint_funcs_set_pop_clip_func(
@@ -394,7 +518,8 @@ void OMFont::buildGlyphInternal(uint32_t gly, void *desc)
                     auto objid =
                         glyphDesc(paint_data)
                             ->pushObject(
-                                reinterpret_cast<OMFont *>(glyphDesc(paint_data)->parent)->buildOutline(glyph, false));
+                                reinterpret_cast<OMFont *>(glyphDesc(paint_data)->parent)->buildOutline(glyph, false),
+                                reinterpret_cast<OMFont *>(glyphDesc(paint_data)->parent)->fetchBox(glyph, false));
                     OMFontGlyphCommand cmd;
                     cmd.type = FillGlyph;
                     cmd.fillGlyph.object = objid;
