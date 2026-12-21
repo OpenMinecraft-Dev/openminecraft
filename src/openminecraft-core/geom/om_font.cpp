@@ -1,4 +1,5 @@
 #include "openminecraft/geom/om_font.hpp"
+#include "glm/ext/matrix_float3x3.hpp"
 #include "glm/ext/vector_float2.hpp"
 #include "glm/ext/vector_float4.hpp"
 #include "glm/fwd.hpp"
@@ -8,15 +9,38 @@
 #include "openminecraft/compiler/om_compiler_utils.hpp"
 #include "openminecraft/specs/png/om_png.hpp"
 
+#include <array>
 #include <cstdint>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <memory>
+#include <set>
 #include <sstream>
+#include <unordered_map>
 #include <utility>
 #include <variant>
 #include <vector>
+
+namespace std
+{
+template <> struct hash<glm::mat3>
+{
+    auto operator()(const glm::mat3 &m) const noexcept -> size_t
+    {
+        size_t h = 0;
+        for (int c = 0; c < 3; ++c)
+        {
+            for (int r = 0; r < 3; ++r)
+            {
+                size_t fh = std::hash<float>{}(m[c][r]);
+                h ^= fh + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+            }
+        }
+        return h;
+    }
+};
+} // namespace std
 
 namespace openminecraft::geom
 {
@@ -243,13 +267,16 @@ static auto compileOutline(const OMFontOutline &outline, glm::vec4 bbox) -> std:
 // [2] operations, varies
 // uint32_t count
 // for each operation:
+// uint32_t transformOffset
 // uint32_t flags ((clipCount & 0xffffff) | (type & 0xff) << 24)
 // uint32_t clipIds[clipCount]
 // type 0x00 (FillGlyph):
 // uint32_t object
 // uint32_t color
+// uint32_t isforeground
 // type 0x01 (FillColor):
 // uint32_t color
+// uint32_t isforeground
 // type 0x02 (Image):
 // uint32_t object
 // float slant
@@ -290,8 +317,12 @@ void OMFont::buildGlyph(int charcode, bool uni)
     compiled.push_back(0xffffffff);
     // [2] operations
     compiled.push_back(desc.commands.size());
+    std::unordered_map<glm::mat3, std::vector<uint32_t>> transforms;
     for (const auto &cmd : desc.commands)
     {
+        transforms[glm::inverse(cmd.transform)].push_back(compiled.size());
+        compiled.push_back(0xffffffff);
+
         compiled.push_back((cmd.clips.size() & 0xffffff) | ((cmd.type & 0xff) << 24));
         for (auto c : cmd.clips)
         {
@@ -302,9 +333,11 @@ void OMFont::buildGlyph(int charcode, bool uni)
         case FillGlyph:
             compiled.push_back(cmd.fillGlyph.object);
             compiled.push_back(cmd.fillGlyph.color);
+            compiled.push_back(cmd.fillGlyph.isforeground);
             break;
         case FillColor:
             compiled.push_back(cmd.fillColor.color);
+            compiled.push_back(cmd.fillColor.isforeground);
             break;
         case Image:
             compiled.push_back(cmd.image.object);
@@ -390,13 +423,30 @@ void OMFont::buildGlyph(int charcode, bool uni)
             {
                 compiled.push_back(stop.color);
                 compiled.push_back(rawbits(stop.offset));
+                compiled.push_back(stop.isforeground);
             }
             continue;
         }
 
         auto outline = std::get_if<std::pair<glm::vec4, OMFontOutline>>(&desc.objects[i]);
         auto result = compileOutline(outline->second, outline->first);
+        compiled.push_back(0);
         compiled.insert(compiled.end(), result.begin(), result.end());
+    }
+
+    for (const auto &p : transforms)
+    {
+        for (auto off : p.second)
+        {
+            compiled[off] = compiled.size();
+        }
+
+        compiled.push_back(rawbits(p.first[0][0]));
+        compiled.push_back(rawbits(p.first[0][1]));
+        compiled.push_back(rawbits(p.first[0][2]));
+        compiled.push_back(rawbits(p.first[1][0]));
+        compiled.push_back(rawbits(p.first[1][1]));
+        compiled.push_back(rawbits(p.first[1][2]));
     }
 
     std::ofstream of("test.out");
