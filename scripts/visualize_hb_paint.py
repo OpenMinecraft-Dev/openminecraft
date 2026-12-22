@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 """
-visualize_hb_paint.py — HarfBuzz COLRv1 + CBDT 位图 emoji 渲染
-支持事件：
-- scale / push|pop transform / push|pop clip (rect|glyph)
-- radial_gradient / linear_gradient (imshow)
-- fill_glyph outline
-- color (独立 PaintSolid：在当前 clip 区域内填充纯色)
-- image (CBDT 位图 emoji，RGBA 原始数据)
+visualize_omfg.py — OMFG 二进制格式 glyph 渲染
+
+新增：
+  --foreground R G B A    自定义前景色（默认黑 (0,0,0,1)）
+  is_foreground=1 时用此颜色替换原色（FillGlyph / FillColor / stops 全部生效）
+  --fg-zero-skip          is_foreground=1 且 color=0 时视为透明占位（跳过）
 """
-import re
 import argparse
-from collections import Counter
+import struct
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -20,9 +18,14 @@ from matplotlib.transforms import Affine2D
 
 
 # ============================================================
-# 颜色 / 变换
+# 基础工具
 # ============================================================
+def u32_to_f32(v):
+    return struct.unpack('<f', struct.pack('<I', v & 0xffffffff))[0]
+
+
 def hb_color_to_rgba(c):
+    """hb_color_t = HB_COLOR(b, g, r, a)"""
     b = (c >> 24) & 0xFF
     g = (c >> 16) & 0xFF
     r = (c >> 8) & 0xFF
@@ -30,225 +33,308 @@ def hb_color_to_rgba(c):
     return (r / 255.0, g / 255.0, b / 255.0, a / 255.0)
 
 
-class Transform:
-    def __init__(self, m=None):
-        self.m = np.eye(3) if m is None else np.array(m, dtype=float)
+def apply_mat3(m, pts):
+    pts = np.asarray(pts, dtype=float)
+    single = pts.ndim == 1
+    if single:
+        pts = pts[None, :]
+    out = np.empty_like(pts)
+    out[:, 0] = m[0, 0] * pts[:, 0] + m[0, 1] * pts[:, 1] + m[0, 2]
+    out[:, 1] = m[1, 0] * pts[:, 0] + m[1, 1] * pts[:, 1] + m[1, 2]
+    return out[0] if single else out
 
-    def compose(self, other):
-        return Transform(self.m @ other.m)
 
-    def apply(self, pts):
-        pts = np.asarray(pts, dtype=float)
-        single = pts.ndim == 1
-        if single:
-            pts = pts[None, :]
-        out = np.empty_like(pts)
-        out[:, 0] = self.m[0, 0] * pts[:, 0] + self.m[0, 1] * pts[:, 1] + self.m[0, 2]
-        out[:, 1] = self.m[1, 0] * pts[:, 0] + self.m[1, 1] * pts[:, 1] + self.m[1, 2]
-        return out[0] if single else out
-
-    def to_affine2d(self):
-        return Affine2D().from_values(
-            self.m[0, 0], self.m[1, 0],
-            self.m[0, 1], self.m[1, 1],
-            self.m[0, 2], self.m[1, 2],
-        )
+def mat3_to_affine2d(m):
+    return Affine2D().from_values(
+        m[0, 0], m[1, 0],
+        m[0, 1], m[1, 1],
+        m[0, 2], m[1, 2],
+    )
 
 
 # ============================================================
-# 日志解析
+# foreground 颜色解析（核心新逻辑）
 # ============================================================
-_KV = re.compile(r'(\w+)=([\-\d\.eE+]+)')
+class ForegroundResolver:
+    """处理 is_foreground=1 的颜色替换"""
+
+    def __init__(self, foreground=(0.0, 0.0, 0.0, 1.0), zero_skip=False):
+        self.fg = tuple(foreground)
+        self.zero_skip = zero_skip
+
+    def resolve(self, is_fg, raw_color):
+        """
+        is_fg=1 → 用自定义前景色
+        is_fg=0 → hb_color_to_rgba(raw_color)
+        zero_skip=True 且 is_fg=1 且 raw_color=0 → 返回 None（透明占位）
+        """
+        if is_fg:
+            if self.zero_skip and raw_color == 0:
+                return None
+            return self.fg
+        return hb_color_to_rgba(raw_color)
 
 
-def _parse_image_bytes(line, width, height):
-    text = line.strip()
-    if text.startswith('[glyph]'):
-        text = text[7:].strip()
-    text = text.replace(',', ' ')
-    try:
-        vals = np.fromstring(text, sep=' ', dtype=np.float32)
-    except Exception:
-        vals = np.array([], dtype=np.float32)
-    expected = width * height * 4
-    if vals.size != expected:
-        try:
-            vals = np.array(text.split(), dtype=np.float32)
-        except Exception:
-            vals = np.array([], dtype=np.float32)
-    if vals.size != expected:
-        print(f"[warn] image data size: got {vals.size}, expected {expected}")
-        return None
-    return np.clip(vals, 0, 255).astype(np.uint8).reshape(height, width, 4)
+# ============================================================
+# OMFG 解析
+# ============================================================
+class OMFGFile:
+    def __init__(self, path):
+        with open(path, 'rb') as f:
+            raw = f.read()
+        self.data = np.frombuffer(raw, dtype=np.uint32)
+        self.len = len(self.data)
+        self._parse()
 
+    def u32(self, at):
+        return int(self.data[at])
 
-def parse_log(path):
-    events = []
-    current_gradient = None
-    outline_ctx = None
+    def f32(self, at):
+        return u32_to_f32(int(self.data[at]))
 
-    def flush_outline():
-        nonlocal outline_ctx
-        if outline_ctx is not None:
-            kind, ops, extra = outline_ctx
-            if kind == 'fill' and ops:
-                events.append(('fill_outline', {'ops': ops, 'color': extra}))
-            elif kind == 'clip_glyph' and ops:
-                extra['ops'] = ops
-            outline_ctx = None
+    def _parse(self):
+        magic = self.u32(0)
+        if magic != 0x47464d4f:
+            raise ValueError(f"bad magic: {hex(magic)}")
 
-    with open(path, 'r', encoding='utf-8') as f:
-        lines = f.readlines()
+        self.jtable_offset = self.u32(1)
+        self.bbox = [self.f32(2), self.f32(3), self.f32(4), self.f32(5)]
+        self.cmd_count = self.u32(6)
 
-    i = 0
-    while i < len(lines):
-        raw = lines[i].strip()
-        i += 1
-        if not raw:
-            continue
-        body = raw[7:].strip() if raw.startswith('[glyph]') else raw
-        if not body:
-            continue
+        self.commands = []
+        pos = 7
+        for _ in range(self.cmd_count):
+            transform_offset = self.u32(pos); pos += 1
+            flags = self.u32(pos); pos += 1
+            clip_count = flags & 0xffffff
+            cmd_type = (flags >> 24) & 0xff
+            clip_ids = [self.u32(pos + i) for i in range(clip_count)]
+            pos += clip_count
 
-        if body.startswith('<outline>'):
-            if outline_ctx is not None:
-                _, ops, _ = outline_ctx
-                kv = dict(_KV.findall(body))
-                if ' move,' in body:
-                    ops.append(('move', float(kv['x']), float(kv['y'])))
-                elif ' line,' in body:
-                    ops.append(('line', float(kv['x']), float(kv['y'])))
-                elif ' quadratic,' in body:
-                    ops.append(('quad', float(kv['x']), float(kv['y']),
-                                float(kv['c1x']), float(kv['c1y'])))
-                elif ' cubic,' in body:
-                    ops.append(('cubic', float(kv['x']), float(kv['y']),
-                                float(kv['c1x']), float(kv['c1y']),
-                                float(kv['c2x']), float(kv['c2y'])))
-                elif body.endswith('close'):
-                    ops.append(('close',))
-            continue
+            d, consumed = self._parse_cmd_data(cmd_type, pos)
+            pos += consumed
 
-        flush_outline()
+            self.commands.append({
+                'transform_offset': transform_offset,
+                'type': cmd_type, 'clips': clip_ids, 'data': d,
+            })
 
-        if body.startswith('<colorstop>'):
-            if current_gradient is not None:
-                kv = dict(_KV.findall(body))
-                current_gradient['stops'].append({
-                    'is_foreground': int(float(kv['is_foreground'])),
-                    'color': int(float(kv['color'])),
-                    'offset': float(kv['offset']),
+        obj_table_start = self.jtable_offset
+        obj_count = self.u32(obj_table_start)
+        obj_offsets = [self.u32(obj_table_start + 1 + i) for i in range(obj_count)]
+        self.objects = [self._parse_object(off) for off in obj_offsets]
+
+        # transforms 存的是 M_inv（world → local），6 float column-major
+        self.transforms = {}
+        for cmd in self.commands:
+            off = cmd['transform_offset']
+            if off in self.transforms:
+                continue
+            if not (0 <= off <= self.len - 6):
+                continue
+            vals = [self.f32(off + i) for i in range(6)]
+            M_inv = np.array([
+                [vals[0], vals[1], vals[2]],
+                [vals[3], vals[4], vals[5]],
+                [0.0, 0.0, 1.0],
+            ])
+            try:
+                M = np.linalg.inv(M_inv)
+            except np.linalg.LinAlgError:
+                M = np.eye(3)
+                print(f"[warn] singular transform at offset {off}, fallback identity")
+            self.transforms[off] = M
+
+    def _parse_cmd_data(self, cmd_type, pos):
+        if cmd_type == 0:  # FillGlyph
+            return {
+                'object': self.u32(pos), 'color': self.u32(pos + 1),
+                'is_fg': self.u32(pos + 2),
+            }, 3
+        if cmd_type == 1:  # FillColor
+            return {
+                'color': self.u32(pos), 'is_fg': self.u32(pos + 1),
+            }, 2
+        if cmd_type == 2:  # Image
+            return {
+                'object': self.u32(pos), 'slant': self.f32(pos + 1),
+            }, 2
+        if cmd_type == 3:  # LinearGradient
+            return {
+                'object': self.u32(pos),
+                'x0': self.f32(pos + 1), 'y0': self.f32(pos + 2),
+                'x1': self.f32(pos + 3), 'y1': self.f32(pos + 4),
+                'x2': self.f32(pos + 5), 'y2': self.f32(pos + 6),
+            }, 7
+        if cmd_type == 4:  # SweepGradient
+            return {
+                'object': self.u32(pos),
+                'x0': self.f32(pos + 1), 'y0': self.f32(pos + 2),
+                'start_angle': self.f32(pos + 3),
+                'end_angle': self.f32(pos + 4),
+            }, 5
+        if cmd_type == 5:  # RadialGradient
+            return {
+                'object': self.u32(pos),
+                'x0': self.f32(pos + 1), 'y0': self.f32(pos + 2),
+                'x1': self.f32(pos + 3), 'y1': self.f32(pos + 4),
+                'r0x': self.f32(pos + 5), 'r0y': self.f32(pos + 6),
+                'r1x': self.f32(pos + 7), 'r1y': self.f32(pos + 8),
+            }, 9
+        print(f"[warn] unknown command type {cmd_type}")
+        return {}, 0
+
+    def _parse_object(self, off):
+        tag = self.u32(off)
+
+        if tag == 0:  # outline
+            pos = off + 1
+            bbox = [self.f32(pos + i) for i in range(4)]; pos += 4
+
+            # u32 读 curve_count / curves[]
+            curve_count = self.u32(pos); pos += 1
+            curves = [self.u32(pos + i) for i in range(curve_count)]
+            pos += curve_count
+
+            begin_points = []
+            for _ in range(curve_count):
+                begin_points.append((self.f32(pos), self.f32(pos + 1)))
+                pos += 2
+
+            total_segs = sum(curves)
+            segments = []
+            for _ in range(total_segs):
+                if pos + 4 > self.len:
+                    break
+                tx, ty = self.f32(pos), self.f32(pos + 1)
+                cx, cy = self.f32(pos + 2), self.f32(pos + 3)
+                pos += 4
+                segments.append(((tx, ty), (cx, cy)))
+
+            return {'type': 'outline', 'bbox': bbox, 'curves': curves,
+                    'begin_points': begin_points, 'segments': segments}
+
+        if tag == 1:  # rect
+            return {'type': 'rect',
+                    'bbox': [self.f32(off + 1 + i) for i in range(4)]}
+
+        if tag == 2:  # image
+            width = self.u32(off + 1)
+            height = self.u32(off + 2)
+            pos = off + 3
+            n = width * height
+            pixels = self.data[pos:pos + n]
+            img = np.zeros((height, width, 4), dtype=np.uint8)
+            for i in range(min(n, len(pixels))):
+                v = int(pixels[i])
+                img[i // width, i % width] = [
+                    (v >> 24) & 0xFF, (v >> 16) & 0xFF,
+                    (v >> 8) & 0xFF, v & 0xFF,
+                ]
+            return {'type': 'image', 'width': width, 'height': height,
+                    'pixels': img}
+
+        if tag == 3:  # stops
+            count = self.u32(off + 1)
+            pos = off + 2
+            stops = []
+            for _ in range(count):
+                stops.append({
+                    'color': self.u32(pos),
+                    'offset': self.f32(pos + 1),
+                    'is_fg': self.u32(pos + 2),
                 })
-            continue
+                pos += 3
+            return {'type': 'stops', 'stops': stops}
 
-        current_gradient = None
-
-        if body.startswith('scale:'):
-            p = body.split()
-            events.append(('scale', {'x': float(p[1]), 'y': float(p[2])}))
-
-        elif body.startswith('push transform'):
-            braces = re.findall(r'\{([^}]*)\}', body)
-            if len(braces) >= 3:
-                m = np.array([[float(x) for x in b.split()] for b in braces[:3]])
-                events.append(('push_transform', {'m': m}))
-
-        elif body.startswith('pop transform'):
-            events.append(('pop_transform', {}))
-
-        elif body.startswith('push clip rectangle'):
-            kv = dict(_KV.findall(body))
-            events.append(('push_clip_rect', {
-                'xmin': float(kv['xmin']), 'ymin': float(kv['ymin']),
-                'xmax': float(kv['xmax']), 'ymax': float(kv['ymax']),
-            }))
-
-        elif body.startswith('push clip glyph'):
-            kv = dict(_KV.findall(body))
-            ev_data = {'glyph': int(float(kv['glyph'])), 'ops': None}
-            events.append(('push_clip_glyph', ev_data))
-            outline_ctx = ('clip_glyph', [], ev_data)
-
-        elif body.startswith('pop clip'):
-            events.append(('pop_clip', {}))
-
-        elif body.startswith('radial gradient'):
-            kv = dict(_KV.findall(body))
-            ev = ('radial_gradient', {
-                'x0': float(kv['x0']), 'y0': float(kv['y0']),
-                'x1': float(kv['x1']), 'y1': float(kv['y1']),
-                'r0': float(kv['r0x']), 'r1': float(kv['r1x']),
-                'stops': [],
-            })
-            current_gradient = ev[1]
-            events.append(ev)
-
-        elif body.startswith('linear gradient'):
-            kv = dict(_KV.findall(body))
-            ev = ('linear_gradient', {
-                'x0': float(kv['x0']), 'y0': float(kv['y0']),
-                'x1': float(kv['x1']), 'y1': float(kv['y1']),
-                'x2': float(kv['x2']), 'y2': float(kv['y2']),
-                'stops': [],
-            })
-            current_gradient = ev[1]
-            events.append(ev)
-
-        elif body.startswith('fill glyph'):
-            kv = dict(_KV.findall(body))
-            is_fg = int(float(kv['is_foreground']))
-            color = int(float(kv['color']))
-            if is_fg:
-                c = (0, 0, 0, 1)          # 前景色
-            else:
-                c = hb_color_to_rgba(color)
-            outline_ctx = ('fill', [], c)
-
-        elif body.startswith('color glyph'):
-            outline_ctx = ('color', [], None)
-
-        elif body.startswith('color,'):
-            # ✅ 独立 PaintSolid：在当前 clip 区域内填纯色
-            kv = dict(_KV.findall(body))
-            is_fg = int(float(kv['is_foreground']))
-            color = int(float(kv['color']))
-            if is_fg and color == 0:
-                c = (0, 0, 0, 0)
-            elif is_fg:
-                c = (0, 0, 0, 1)
-            else:
-                c = hb_color_to_rgba(color)
-            events.append(('color', {'color': c}))
-
-        elif body.startswith('image,'):
-            kv = dict(_KV.findall(body))
-            width = int(float(kv['width']))
-            height = int(float(kv['height']))
-            fmt = int(float(kv.get('format', 0)))
-
-            img = None
-            if i < len(lines):
-                img = _parse_image_bytes(lines[i], width, height)
-                i += 1
-                if img is None:
-                    print(f"[warn] image data line skipped (line {i})")
-
-            events.append(('image', {
-                'width': width, 'height': height,
-                'format': fmt, 'data': img,
-            }))
-
-    flush_outline()
-    return events
+        return {'type': 'unknown', 'tag': tag}
 
 
 # ============================================================
-# Stops / ramp
+# outline → matplotlib Path
 # ============================================================
-def build_stops(raw):
+def outline_to_path(outline, m):
+    verts, codes = [], []
+    seg_idx = 0
+
+    for ci, curve_len in enumerate(outline['curves']):
+        if ci >= len(outline['begin_points']):
+            break
+        begin = outline['begin_points'][ci]
+        curr = np.array(begin, dtype=float)
+        first_vert = True
+
+        for _ in range(curve_len):
+            if seg_idx >= len(outline['segments']):
+                break
+            (tx, ty), (cx, cy) = outline['segments'][seg_idx]
+            seg_idx += 1
+            target = np.array([tx, ty])
+            control = np.array([cx, cy])
+
+            if first_vert:
+                w = apply_mat3(m, curr)
+                verts.append((w[0], w[1])); codes.append(Path.MOVETO)
+                first_vert = False
+
+            if np.isinf(cx) or np.isinf(cy):
+                w = apply_mat3(m, target)
+                verts.append((w[0], w[1])); codes.append(Path.LINETO)
+            else:
+                wc = apply_mat3(m, control)
+                wt = apply_mat3(m, target)
+                verts.append((wc[0], wc[1])); codes.append(Path.CURVE3)
+                verts.append((wt[0], wt[1])); codes.append(Path.CURVE3)
+
+            curr = target
+
+        if verts and not first_vert:
+            w = apply_mat3(m, begin)
+            verts.append((w[0], w[1])); codes.append(Path.CLOSEPOLY)
+
+    if not verts:
+        return None
+    return Path(np.array(verts), codes)
+
+
+def make_clip_patch(clip_ids, objects, m, ax):
+    if not clip_ids:
+        return None
+    obj_id = clip_ids[-1]
+    if obj_id >= len(objects):
+        return None
+    obj = objects[obj_id]
+
+    if obj['type'] == 'outline':
+        path = outline_to_path(obj, m)
+        if path is not None:
+            patch = PathPatch(path, facecolor='none', edgecolor='none')
+            ax.add_patch(patch)
+            return patch
+    elif obj['type'] == 'rect':
+        b = obj['bbox']
+        corners = np.array([
+            [b[0], b[1]], [b[2], b[1]],    # (xmin,ymin) (xmax,ymin)
+            [b[2], b[3]], [b[0], b[3]],    # (xmax,ymax) (xmin,ymax)
+        ])
+        world = apply_mat3(m, corners)
+        patch = Polygon(world, closed=True,
+                        facecolor='none', edgecolor='none')
+        ax.add_patch(patch)
+        return patch
+    return None
+
+
+# ============================================================
+# stops / ramp（含 foreground 支持）
+# ============================================================
+def build_stops(stops, fg_resolver):
+    """应用 foreground 替换（is_fg=1 的 stop 用 foreground 颜色）"""
     out = []
-    for s in raw:
-        col = (0.0, 0.0, 0.0, 1.0) if s['is_foreground'] else hb_color_to_rgba(s['color'])
+    for s in stops:
+        col = fg_resolver.resolve(s['is_fg'], s['color'])
+        if col is None:
+            continue
         out.append((s['offset'], col))
     out.sort(key=lambda x: x[0])
     return out
@@ -256,7 +342,7 @@ def build_stops(raw):
 
 def eval_ramp(t, stops, lut=256):
     if not stops:
-        return np.zeros(t.shape + (4,))
+        return np.zeros(np.shape(t) + (4,))
     offs = [s[0] for s in stops]
     cols = [s[1] for s in stops]
     table = np.zeros((lut, 4))
@@ -278,374 +364,218 @@ def eval_ramp(t, stops, lut=256):
 
 
 # ============================================================
-# 公共：outline → Path
+# 渲染
 # ============================================================
-def outline_to_path(ops, transform, scale):
-    verts, codes = [], []
-    last_move = None
+def render(omfg, ax, fg_resolver, resolution=256, transparent_beyond=False):
+    objects = omfg.objects
+    transforms = omfg.transforms
+    z = 1
 
-    def to_world(px, py):
-        em_p = np.array([px / scale[0], py / scale[1]])
-        return transform.apply(em_p)
+    for cmd in omfg.commands:
+        m = transforms.get(cmd['transform_offset'], np.eye(3))
+        clip_patch = make_clip_patch(cmd['clips'], objects, m, ax)
+        t = cmd['type']
+        d = cmd['data']
 
-    for op in ops:
-        if op[0] == 'move':
-            w = to_world(op[1], op[2])
-            verts.append((w[0], w[1])); codes.append(Path.MOVETO)
-            last_move = (w[0], w[1])
-        elif op[0] == 'line':
-            w = to_world(op[1], op[2])
-            verts.append((w[0], w[1])); codes.append(Path.LINETO)
-        elif op[0] == 'quad':
-            wc = to_world(op[3], op[4]); w = to_world(op[1], op[2])
-            verts.append((wc[0], wc[1])); codes.append(Path.CURVE3)
-            verts.append((w[0], w[1]));   codes.append(Path.CURVE3)
-        elif op[0] == 'cubic':
-            wc1 = to_world(op[3], op[4]); wc2 = to_world(op[5], op[6])
-            w = to_world(op[1], op[2])
-            verts.append((wc1[0], wc1[1])); codes.append(Path.CURVE4)
-            verts.append((wc2[0], wc2[1])); codes.append(Path.CURVE4)
-            verts.append((w[0], w[1]));     codes.append(Path.CURVE4)
-        elif op[0] == 'close':
-            if last_move is not None:
-                verts.append(last_move); codes.append(Path.CLOSEPOLY)
+        # ---------- FillGlyph ----------
+        if t == 0:
+            oid = d['object']
+            if oid >= len(objects):
+                continue
+            obj = objects[oid]
+            if obj['type'] != 'outline':
+                continue
 
-    if not verts:
-        return None
-    return Path(np.array(verts), codes)
+            # ✅ 用 foreground resolver
+            color = fg_resolver.resolve(d['is_fg'], d['color'])
+            if color is None or color[3] <= 0:
+                continue
 
+            path = outline_to_path(obj, m)
+            if path is None:
+                continue
+            p = PathPatch(path, facecolor=color, edgecolor='none', zorder=z)
+            ax.add_patch(p)
+            if clip_patch is not None:
+                p.set_clip_path(clip_patch)
+            z += 1
 
-# ============================================================
-# Glyph 轮廓加载（fallback）
-# ============================================================
-def load_glyph_outline(font_path, glyph_id):
-    if font_path is None:
-        return None
-    try:
-        from fontTools.ttLib import TTFont
-        from fontTools.pens.recordingPen import RecordingPen
-        font = TTFont(font_path)
-        order = font.getGlyphOrder()
-        if not (0 <= glyph_id < len(order)):
-            return None
-        pen = RecordingPen()
-        font.getGlyphSet()[order[glyph_id]].draw(pen)
-        verts, codes = [], []
-        for op, args in pen.value:
-            if op == 'moveTo':
-                verts.append(args[0]); codes.append(Path.MOVETO)
-            elif op == 'lineTo':
-                verts.append(args[0]); codes.append(Path.LINETO)
-            elif op == 'curveTo':
-                for a in args:
-                    verts.append(a); codes.append(Path.CURVE4)
-            elif op == 'qCurveTo':
-                if len(args) == 1:
-                    verts.append(args[0]); codes.append(Path.LINETO)
-                else:
-                    for i in range(len(args) - 1):
-                        ctrl = args[i]; nxt = args[i + 1]
-                        if i < len(args) - 2:
-                            mid = ((nxt[0] + ctrl[0]) / 2, (nxt[1] + ctrl[1]) / 2)
-                            verts.append(ctrl); codes.append(Path.CURVE3)
-                            verts.append(mid);  codes.append(Path.CURVE3)
-                        else:
-                            verts.append(ctrl); codes.append(Path.CURVE3)
-                            verts.append(nxt);  codes.append(Path.CURVE3)
-            elif op == 'closePath':
-                if verts:
-                    verts.append(verts[0]); codes.append(Path.CLOSEPOLY)
-        return (np.array(verts, dtype=float), codes) if verts else None
-    except ImportError:
-        pass
-    except Exception as e:
-        print(f"[warn] fontTools: {e}")
-    return None
+        # ---------- FillColor ----------
+        elif t == 1:
+            # ✅ 用 foreground resolver
+            color = fg_resolver.resolve(d['is_fg'], d['color'])
+            if color is None or color[3] <= 0:
+                continue
 
+            if clip_patch is None:
+                corners = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], dtype=float)
+                world = apply_mat3(m, corners)
+                p = Polygon(world, closed=True, facecolor=color,
+                            edgecolor='none', zorder=z)
+            elif isinstance(clip_patch, PathPatch):
+                p = PathPatch(clip_patch.get_path(), facecolor=color,
+                              edgecolor='none', zorder=z)
+            else:
+                p = Polygon(clip_patch.get_xy(), closed=True, facecolor=color,
+                            edgecolor='none', zorder=z)
+            ax.add_patch(p)
+            z += 1
 
-# ============================================================
-# Clip patch
-# ============================================================
-def make_clip_patch(clip_stack, scale, ax, current_transform, font_path=None):
-    if not clip_stack:
-        return None
+        # ---------- Image ----------
+        elif t == 2:
+            oid = d['object']
+            if oid >= len(objects):
+                continue
+            obj = objects[oid]
+            if obj['type'] != 'image':
+                continue
+            img = obj['pixels'].astype(np.float32) / 255.0
+            img = np.flipud(img)
+            w, h = obj['width'], obj['height']
+            if w >= h:
+                w_em, h_em = 1.0, h / w
+                x0, y0 = 0.0, (1.0 - h_em) / 2
+            else:
+                w_em, h_em = w / h, 1.0
+                x0, y0 = (1.0 - w_em) / 2, 0.0
+            extent = [x0, x0 + w_em, y0, y0 + h_em]
+            im = ax.imshow(img, extent=extent, origin='lower',
+                           transform=mat3_to_affine2d(m) + ax.transData,
+                           interpolation='bilinear', zorder=z)
+            if clip_patch is not None:
+                im.set_clip_path(clip_patch)
+            z += 1
 
-    for kind, cdata, clip_xform in reversed(clip_stack):
-        if kind == 'glyph':
-            ops = cdata.get('ops')
-            if ops:
-                world_path = outline_to_path(ops, current_transform, scale)
-                if world_path is not None:
-                    patch = PathPatch(world_path, facecolor='none', edgecolor='none')
-                    ax.add_patch(patch)
-                    return patch
-            if font_path is not None:
-                result = load_glyph_outline(font_path, cdata['glyph'])
-                if result:
-                    verts, codes = result
-                    em_verts = verts / np.array([scale[0], scale[1]])
-                    wv = current_transform.apply(em_verts)
-                    patch = PathPatch(Path(wv, codes), facecolor='none', edgecolor='none')
-                    ax.add_patch(patch)
-                    return patch
-
-    for kind, cdata, clip_xform in reversed(clip_stack):
-        if kind == 'rect':
+        # ---------- LinearGradient ----------
+        elif t == 3:
+            oid = d['object']
+            if oid >= len(objects):
+                continue
+            obj = objects[oid]
+            if obj['type'] != 'stops':
+                continue
+            # ✅ stops 也应用 foreground 替换
+            stops = build_stops(obj['stops'], fg_resolver)
+            if not stops:
+                continue
+            x0, y0 = d['x0'], d['y0']
+            x1, y1 = d['x1'], d['y1']
+            x2, y2 = d['x2'], d['y2']
+            dx, dy = x1 - x0, y1 - y0
+            d2 = dx * dx + dy * dy
+            if d2 < 1e-12:
+                continue
+            px, py = x2 - x0, y2 - y0
             corners = np.array([
-                [cdata['xmin'], cdata['ymin']],
-                [cdata['xmax'], cdata['ymin']],
-                [cdata['xmax'], cdata['ymax']],
-                [cdata['xmin'], cdata['ymax']],
+                [x0 - px, y0 - py], [x0 + px, y0 + py],
+                [x1 - px, y1 - py], [x1 + px, y1 + py],
             ])
-            world = clip_xform.apply(corners)
-            patch = Polygon(world, closed=True, facecolor='none', edgecolor='none')
-            ax.add_patch(patch)
-            return patch
+            pad = 0.01
+            xmin = corners[:, 0].min() - pad
+            xmax = corners[:, 0].max() + pad
+            ymin = corners[:, 1].min() - pad
+            ymax = corners[:, 1].max() + pad
 
-    return None
+            gx = np.linspace(xmin, xmax, resolution)
+            gy = np.linspace(ymin, ymax, resolution)
+            GX, GY = np.meshgrid(gx, gy)
+            raw = ((GX - x0) * dx + (GY - y0) * dy) / d2
+            tc = np.clip(raw, 0.0, 1.0)
+            rgb = eval_ramp(tc, stops)
+            if transparent_beyond:
+                rgb[(raw < 0.0) | (raw > 1.0), 3] = 0.0
+            im = ax.imshow(rgb, extent=[xmin, xmax, ymin, ymax], origin='lower',
+                           transform=mat3_to_affine2d(m) + ax.transData,
+                           interpolation='bilinear', zorder=z)
+            if clip_patch is not None:
+                im.set_clip_path(clip_patch)
+            z += 1
 
+        # ---------- SweepGradient ----------
+        elif t == 4:
+            oid = d['object']
+            if oid >= len(objects):
+                continue
+            obj = objects[oid]
+            if obj['type'] != 'stops':
+                continue
+            stops = build_stops(obj['stops'], fg_resolver)
+            if not stops:
+                continue
+            x0, y0 = d['x0'], d['y0']
+            sa, ea = d['start_angle'], d['end_angle']
+            if abs(ea - sa) < 1e-9:
+                continue
+            radius = 1.0
+            gx = np.linspace(x0 - radius, x0 + radius, resolution)
+            gy = np.linspace(y0 - radius, y0 + radius, resolution)
+            GX, GY = np.meshgrid(gx, gy)
+            dist = np.sqrt((GX - x0) ** 2 + (GY - y0) ** 2)
+            ang = np.arctan2(GY - y0, GX - x0)
+            tc = np.clip((ang - sa) / (ea - sa), 0.0, 1.0)
+            rgb = eval_ramp(tc, stops)
+            rgb[dist > radius, 3] = 0.0
+            im = ax.imshow(rgb, extent=[x0 - radius, x0 + radius,
+                                        y0 - radius, y0 + radius], origin='lower',
+                           transform=mat3_to_affine2d(m) + ax.transData,
+                           interpolation='bilinear', zorder=z)
+            if clip_patch is not None:
+                im.set_clip_path(clip_patch)
+            z += 1
 
-def _clip_bbox_local(clip_patch, transform):
-    if clip_patch is None:
-        return None
-    if isinstance(clip_patch, PathPatch):
-        verts = clip_patch.get_path().vertices
-    elif isinstance(clip_patch, Polygon):
-        verts = clip_patch.get_xy()
-    else:
-        return None
-    if verts.size == 0:
-        return None
-    try:
-        inv = np.linalg.inv(transform.m)
-    except np.linalg.LinAlgError:
-        return None
-    inv_x = inv[0, 0] * verts[:, 0] + inv[0, 1] * verts[:, 1] + inv[0, 2]
-    inv_y = inv[1, 0] * verts[:, 0] + inv[1, 1] * verts[:, 1] + inv[1, 2]
-    vals = np.array([inv_x.min(), inv_x.max(), inv_y.min(), inv_y.max()])
-    if not np.all(np.isfinite(vals)):
-        return None
-    return tuple(vals)
+        # ---------- RadialGradient ----------
+        elif t == 5:
+            oid = d['object']
+            if oid >= len(objects):
+                continue
+            obj = objects[oid]
+            if obj['type'] != 'stops':
+                continue
+            stops = build_stops(obj['stops'], fg_resolver)
+            if not stops:
+                continue
+            x1, y1 = d['x1'], d['y1']
+            r0 = d['r0x']
+            r1 = d['r1x']
+            if r1 <= 0:
+                continue
 
-
-# ============================================================
-# 渲染 gradient
-# ============================================================
-def draw_gradient(ax, transform, ev, clip_stack, scale, z,
-                  resolution=256, font_path=None, transparent_beyond=False):
-    clip_patch = make_clip_patch(clip_stack, scale, ax, transform, font_path)
-
-    if ev['kind'] == 'radial':
-        x1, y1 = ev['x1'], ev['y1']
-        r0, r1 = ev['r0'], ev['r1']
-        stops = ev['stops']
-        if not stops or r1 <= 0:
-            return
-
-        box = _clip_bbox_local(clip_patch, transform) if clip_patch else None
-        if box is not None:
-            pad = 0.02
-            xmin = min(box[0], x1 - r1) - pad
-            xmax = max(box[1], x1 + r1) + pad
-            ymin = min(box[2], y1 - r1) - pad
-            ymax = max(box[3], y1 + r1) + pad
-        else:
             ext = max(r1, r0) * 1.5
             xmin, xmax = x1 - ext, x1 + ext
             ymin, ymax = y1 - ext, y1 + ext
+            if clip_patch is not None:
+                try:
+                    inv = np.linalg.inv(m)
+                    verts = (clip_patch.get_path().vertices
+                             if isinstance(clip_patch, PathPatch)
+                             else clip_patch.get_xy())
+                    if len(verts) > 0:
+                        ix = inv[0, 0] * verts[:, 0] + inv[0, 1] * verts[:, 1] + inv[0, 2]
+                        iy = inv[1, 0] * verts[:, 0] + inv[1, 1] * verts[:, 1] + inv[1, 2]
+                        pad = 0.02
+                        xmin = min(xmin, ix.min() - pad)
+                        xmax = max(xmax, ix.max() + pad)
+                        ymin = min(ymin, iy.min() - pad)
+                        ymax = max(ymax, iy.max() + pad)
+                except np.linalg.LinAlgError:
+                    pass
 
-        size = resolution
-        gx = np.linspace(xmin, xmax, size)
-        gy = np.linspace(ymin, ymax, size)
-        GX, GY = np.meshgrid(gx, gy)
-        dist = np.sqrt((GX - x1) ** 2 + (GY - y1) ** 2)
-
-        if r1 == r0:
-            t = np.where(dist <= r1, 0.0, 1.0)
-        else:
-            t = np.clip((dist - r0) / (r1 - r0), 0.0, 1.0)
-        rgb = eval_ramp(t, stops)
-        if transparent_beyond:
-            rgb[dist > r1, 3] = 0.0
-        extent = [xmin, xmax, ymin, ymax]
-
-    elif ev['kind'] == 'linear':
-        x0, y0 = ev['x0'], ev['y0']
-        x1, y1 = ev['x1'], ev['y1']
-        x2, y2 = ev['x2'], ev['y2']
-        stops = ev['stops']
-        if not stops:
-            return
-        dx, dy = x1 - x0, y1 - y0
-        d2 = dx * dx + dy * dy
-        if d2 < 1e-12:
-            return
-
-        px, py = x2 - x0, y2 - y0
-        corners = np.array([
-            [x0 - px, y0 - py],
-            [x0 + px, y0 + py],
-            [x1 - px, y1 - py],
-            [x1 + px, y1 + py],
-        ])
-        pad = 0.01
-        xmin = corners[:, 0].min() - pad
-        xmax = corners[:, 0].max() + pad
-        ymin = corners[:, 1].min() - pad
-        ymax = corners[:, 1].max() + pad
-
-        size = resolution
-        gx = np.linspace(xmin, xmax, size)
-        gy = np.linspace(ymin, ymax, size)
-        GX, GY = np.meshgrid(gx, gy)
-        raw = ((GX - x0) * dx + (GY - y0) * dy) / d2
-        t = np.clip(raw, 0.0, 1.0)
-        rgb = eval_ramp(t, stops)
-        if transparent_beyond:
-            rgb[(raw < 0.0) | (raw > 1.0), 3] = 0.0
-        extent = [xmin, xmax, ymin, ymax]
-    else:
-        return
-
-    im = ax.imshow(rgb, extent=extent, origin='lower',
-                   transform=transform.to_affine2d() + ax.transData,
-                   interpolation='bilinear', zorder=z)
-    if clip_patch is not None:
-        im.set_clip_path(clip_patch)
-
-
-# ============================================================
-# 渲染 fill glyph outline
-# ============================================================
-def draw_fill_outline(ax, transform, data, clip_stack, scale, z,
-                      font_path=None):
-    ops = data['ops']
-    color = data['color']
-    if color is None or color[3] <= 0:
-        return
-    path = outline_to_path(ops, transform, scale)
-    if path is None:
-        return
-    patch = PathPatch(path, facecolor=color, edgecolor='none', zorder=z)
-    ax.add_patch(patch)
-    cp = make_clip_patch(clip_stack, scale, ax, transform, font_path)
-    if cp is not None:
-        patch.set_clip_path(cp)
-
-
-# ============================================================
-# 渲染独立 color 事件（PaintSolid：在当前 clip 区域内填纯色）
-# ============================================================
-def draw_color(ax, transform, data, clip_stack, scale, z, font_path=None):
-    color = data['color']
-    if color is None or color[3] <= 0:
-        return
-
-    clip_patch = make_clip_patch(clip_stack, scale, ax, transform, font_path)
-    if clip_patch is None:
-        # 无 clip → 覆盖整个 em
-        corners = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], dtype=float)
-        world = transform.apply(corners)
-        patch = Polygon(world, closed=True,
-                        facecolor=color, edgecolor='none', zorder=z)
-        ax.add_patch(patch)
-        return
-
-    # 复用 clip 几何，clone 新建填充 patch（clip_patch 本身 facecolor=none）
-    if isinstance(clip_patch, PathPatch):
-        path = clip_patch.get_path()
-        patch = PathPatch(path, facecolor=color, edgecolor='none', zorder=z)
-        ax.add_patch(patch)
-    elif isinstance(clip_patch, Polygon):
-        xy = clip_patch.get_xy()
-        patch = Polygon(xy, closed=True,
-                        facecolor=color, edgecolor='none', zorder=z)
-        ax.add_patch(patch)
-
-
-# ============================================================
-# 渲染 CBDT 位图 image
-# ============================================================
-def draw_image(ax, transform, data, scale, z, image_em_box=None):
-    width = data['width']
-    height = data['height']
-    img = data['data']
-    if img is None:
-        print("[warn] image data is None, skip")
-        return None
-
-    if image_em_box is None:
-        if width >= height:
-            w_em = 1.0
-            h_em = 1.0 * height / width
-            x0 = 0.0
-            y0 = (1.0 - h_em) / 2
-        else:
-            h_em = 1.0
-            w_em = 1.0 * width / height
-            x0 = (1.0 - w_em) / 2
-            y0 = 0.0
-    else:
-        x0, y0, w_em, h_em = image_em_box
-
-    img_f = img.astype(np.float32) / 255.0
-    img_f = np.flipud(img_f)
-
-    extent = [x0, x0 + w_em, y0, y0 + h_em]
-    im = ax.imshow(img_f, extent=extent, origin='lower',
-                   transform=transform.to_affine2d() + ax.transData,
-                   interpolation='bilinear', zorder=z)
-    return im
-
-
-# ============================================================
-# 主渲染
-# ============================================================
-def render(events, ax, font_path=None, resolution=256,
-           transparent_beyond=False, image_em_box=None):
-    transform_stack = [Transform()]
-    clip_stack = []
-    scale = (1024.0, 1024.0)
-    z = 1
-
-    for ev_type, data in events:
-        if ev_type == 'scale':
-            scale = (data['x'], data['y'])
-        elif ev_type == 'push_transform':
-            transform_stack.append(transform_stack[-1].compose(Transform(data['m'])))
-        elif ev_type == 'pop_transform':
-            if len(transform_stack) > 1:
-                transform_stack.pop()
-        elif ev_type == 'push_clip_rect':
-            clip_stack.append(('rect', data, transform_stack[-1]))
-        elif ev_type == 'push_clip_glyph':
-            clip_stack.append(('glyph', data, transform_stack[-1]))
-        elif ev_type == 'pop_clip':
-            if clip_stack:
-                clip_stack.pop()
-        elif ev_type == 'radial_gradient':
-            d = dict(data); d['kind'] = 'radial'
-            d['stops'] = build_stops(data['stops'])
-            draw_gradient(ax, transform_stack[-1], d, clip_stack,
-                          scale, z, resolution, font_path, transparent_beyond)
-            z += 1
-        elif ev_type == 'linear_gradient':
-            d = dict(data); d['kind'] = 'linear'
-            d['stops'] = build_stops(data['stops'])
-            draw_gradient(ax, transform_stack[-1], d, clip_stack,
-                          scale, z, resolution, font_path, transparent_beyond)
-            z += 1
-        elif ev_type == 'fill_outline':
-            draw_fill_outline(ax, transform_stack[-1], data, clip_stack,
-                              scale, z, font_path)
-            z += 1
-        elif ev_type == 'color':
-            draw_color(ax, transform_stack[-1], data, clip_stack,
-                       scale, z, font_path)
-            z += 1
-        elif ev_type == 'image':
-            draw_image(ax, transform_stack[-1], data, scale, z,
-                       image_em_box=image_em_box)
+            gx = np.linspace(xmin, xmax, resolution)
+            gy = np.linspace(ymin, ymax, resolution)
+            GX, GY = np.meshgrid(gx, gy)
+            dist = np.sqrt((GX - x1) ** 2 + (GY - y1) ** 2)
+            if r1 == r0:
+                tc = np.where(dist <= r1, 0.0, 1.0)
+            else:
+                tc = np.clip((dist - r0) / (r1 - r0), 0.0, 1.0)
+            rgb = eval_ramp(tc, stops)
+            if transparent_beyond:
+                rgb[dist > r1, 3] = 0.0
+            im = ax.imshow(rgb, extent=[xmin, xmax, ymin, ymax], origin='lower',
+                           transform=mat3_to_affine2d(m) + ax.transData,
+                           interpolation='bilinear', zorder=z)
+            if clip_patch is not None:
+                im.set_clip_path(clip_patch)
             z += 1
 
 
@@ -653,35 +583,77 @@ def render(events, ax, font_path=None, resolution=256,
 # CLI
 # ============================================================
 def main():
-    p = argparse.ArgumentParser()
-    p.add_argument('log')
-    p.add_argument('--font', help='字体文件（仅当 clip glyph 缺 <outline> 时用）')
+    p = argparse.ArgumentParser(description='Render OMFG glyph binary')
+    p.add_argument('file', help='OMFG binary')
     p.add_argument('--resolution', type=int, default=256)
-    p.add_argument('--xlim', nargs=2, type=float, default=[-0.2, 1.4])
-    p.add_argument('--ylim', nargs=2, type=float, default=[-0.3, 1.0])
+    p.add_argument('--xlim', nargs=2, type=float, default=None)
+    p.add_argument('--ylim', nargs=2, type=float, default=None)
     p.add_argument('--invert-y', action='store_true')
     p.add_argument('--axes', action='store_true')
     p.add_argument('--transparent-beyond', action='store_true')
-    p.add_argument('--image-em-box', nargs=4, type=float,
-                   metavar=('X0', 'Y0', 'W', 'H'))
+
+    # ✅ 新增：foreground 颜色与处理选项
+    p.add_argument('--foreground', nargs=4, type=float,
+                   metavar=('R', 'G', 'B', 'A'), default=[0.0, 0.0, 0.0, 1.0],
+                   help='自定义前景色（0~1），is_foreground=1 时使用。默认黑')
+    p.add_argument('--fg-zero-skip', action='store_true',
+                   help='is_foreground=1 且 color=0 时视为透明占位（跳过渲染）。'
+                        '用于兼容 CBDT 字体中的占位矩形')
+
+    p.add_argument('--debug', action='store_true')
     p.add_argument('--save')
     p.add_argument('--dpi', type=int, default=120)
     args = p.parse_args()
 
-    print(f"[info] reading: {args.log}")
-    events = parse_log(args.log)
-    print(f"[info] {len(events)} events:")
-    for k, v in Counter(e[0] for e in events).items():
-        print(f"  {k:18s} {v}")
+    fg_resolver = ForegroundResolver(
+        foreground=tuple(args.foreground),
+        zero_skip=args.fg_zero_skip,
+    )
+
+    print(f"[info] parsing: {args.file}")
+    omfg = OMFGFile(args.file)
+    print(f"  bbox      = {omfg.bbox}")
+    print(f"  commands  = {omfg.cmd_count}")
+    print(f"  objects   = {len(omfg.objects)}")
+    print(f"  transforms= {len(omfg.transforms)} (unique)")
+    print(f"  foreground= {fg_resolver.fg} "
+          f"(zero_skip={fg_resolver.zero_skip})")
+
+    if args.debug:
+        for i, c in enumerate(omfg.commands):
+            print(f"  cmd[{i}] type={c['type']} clips={c['clips']} "
+                  f"xform_off={c['transform_offset']} data={c['data']}")
+        for i, o in enumerate(omfg.objects):
+            if o['type'] == 'outline':
+                print(f"  obj[{i}] outline  bbox={o['bbox']} "
+                      f"curves={o['curves']} segs={len(o['segments'])}")
+            elif o['type'] == 'rect':
+                print(f"  obj[{i}] rect     bbox={o['bbox']}")
+            elif o['type'] == 'image':
+                print(f"  obj[{i}] image    {o['width']}x{o['height']}")
+            elif o['type'] == 'stops':
+                fg_count = sum(1 for s in o['stops'] if s['is_fg'])
+                print(f"  obj[{i}] stops    {len(o['stops'])} "
+                      f"(is_fg={fg_count})")
+            else:
+                print(f"  obj[{i}] {o['type']}")
 
     fig, ax = plt.subplots(figsize=(8, 8))
-    render(events, ax, font_path=args.font, resolution=args.resolution,
-           transparent_beyond=args.transparent_beyond,
-           image_em_box=tuple(args.image_em_box) if args.image_em_box else None)
+    render(omfg, ax, fg_resolver,
+           resolution=args.resolution,
+           transparent_beyond=args.transparent_beyond)
 
     ax.set_aspect('equal')
-    ax.set_xlim(args.xlim)
-    ax.set_ylim(args.ylim)
+    if args.xlim:
+        ax.set_xlim(args.xlim)
+    else:
+        b = omfg.bbox; pad = 0.1
+        ax.set_xlim(b[0] - pad, b[1] + pad)
+    if args.ylim:
+        ax.set_ylim(args.ylim)
+    else:
+        b = omfg.bbox; pad = 0.1
+        ax.set_ylim(b[2] - pad, b[3] + pad)
     if args.invert_y:
         ax.invert_yaxis()
     if args.axes:

@@ -208,7 +208,6 @@ static auto compileOutline(const OMFontOutline &outline, glm::vec4 bbox) -> std:
     for (auto &ot : outline.operations)
     {
         switch (ot.type)
-
         {
         case geom::Move:
             beginPoints.emplace_back(ot.target);
@@ -236,15 +235,14 @@ static auto compileOutline(const OMFontOutline &outline, glm::vec4 bbox) -> std:
 
         curr = ot.target;
     }
-    // auto bbox = r.font->fetchBox(r.glyphId, false);
     finalData.push_back(rawbits(bbox.x));
     finalData.push_back(rawbits(bbox.y));
     finalData.push_back(rawbits(bbox.z));
     finalData.push_back(rawbits(bbox.w));
-    finalData.push_back(rawbits(curves.size()));
+    finalData.push_back(curves.size());
     for (auto c : curves)
     {
-        finalData.push_back(rawbits(c));
+        finalData.push_back(c);
     }
     for (auto p : beginPoints)
     {
@@ -260,40 +258,166 @@ static auto compileOutline(const OMFontOutline &outline, glm::vec4 bbox) -> std:
     return finalData;
 }
 
-// new glyph structure
-// [0] header, uint32_t, 0x4f4d4647
-// [1] jump table
-// uint32_t offset (for object table)
-// [2] operations, varies
-// uint32_t count
-// for each operation:
-// uint32_t transformOffset
-// uint32_t flags ((clipCount & 0xffffff) | (type & 0xff) << 24)
-// uint32_t clipIds[clipCount]
-// type 0x00 (FillGlyph):
-// uint32_t object
-// uint32_t color
-// uint32_t isforeground
-// type 0x01 (FillColor):
-// uint32_t color
-// uint32_t isforeground
-// type 0x02 (Image):
-// uint32_t object
-// float slant
-// type 0x03 (LinearGradient):
-// uint32_t object
-// float x0, y0, x1, y1, x2, y2
-// type 0x04 (SweepGradient):
-// uint32_t object
-// float x0, y0
-// float startAngle, endAngle
-// type 0x05 (RadialGradient):
-// uint32_t object
-// float x0, y0, x1, y1
-// float r0x, r0y, r1x, r1y
-// [3] object table
-// uint32_t objectCounts
-// uint32_t offsets[objectCounts]
+// OMFG ("OpenMinecraft Font Glyph") binary format
+// All values are 32-bit (uint32_t / float via bit-reinterpretation).
+// Little-endian assumed. Float values are stored as raw IEEE 754 bits.
+//
+// Layout:
+//   [0] header + metadata
+//   [1] command table  (operations)
+//   [2] object table   (shared resources, indexed by id)
+//   [3] transform table (shared matrices, indexed by offset)
+//
+// -------------------------------------------------------------------------
+// [0] HEADER + METADATA
+// -------------------------------------------------------------------------
+//   uint32_t magic;           // "OMFG" = 0x47464d4f
+//   uint32_t objectTableOff;  // uint32 index → start of object table
+//   float    bbox[4];         // overall glyph bbox, order: [xmin, xmax, ymin, ymax]
+//                             //   (same order as HarfBuzz hb_glyph_extents_t based fetchBox)
+//   uint32_t commandCount;    // number of commands in [1]
+//
+// -------------------------------------------------------------------------
+// [1] COMMAND TABLE
+// -------------------------------------------------------------------------
+//   For each of commandCount commands:
+//
+//     uint32_t transformOffset;  // uint32 index → 6-float matrix in [3]
+//                                //   if matrix is identity, points to a stored identity
+//     uint32_t flags;
+//       bits  0..23 : clipCount    (number of clip ids that follow)
+//       bits 24..31 : cmdType      (0..5, see below)
+//     uint32_t clipIds[clipCount]; // object ids (see [2]); drawn in order
+//                                  //   last id is the "innermost" clip
+//
+//     ---- command payload (depends on cmdType) ----
+//
+//     cmdType 0x00 (FillGlyph):   // fill a glyph outline with a solid color
+//       uint32_t object;          // object id, must reference an outline (tag 0)
+//       uint32_t color;           // hb_color_t = HB_COLOR(b,g,r,a) = 0xAABBGGRR
+//       uint32_t isForeground;    // 0 = use `color`, 1 = use caller's foreground
+//                                 //   (when 1, caller substitutes RGB; keeps alpha)
+//
+//     cmdType 0x01 (FillColor):   // fill current clip region with a solid color
+//       uint32_t color;
+//       uint32_t isForeground;
+//
+//     cmdType 0x02 (Image):       // draw a bitmap (CBDT / sbix / PNG-decoded)
+//       uint32_t object;          // object id, must reference an image (tag 2)
+//       float    slant;           // HarfBuzz slant parameter (usually 0)
+//
+//     cmdType 0x03 (LinearGradient):
+//       uint32_t object;          // object id, must reference stops (tag 3)
+//       float    x0, y0;          // axis start point   (em units)
+//       float    x1, y1;          // axis end point     (em units)
+//       float    x2, y2;          // perpendicular point from p0;
+//                                 //   actual gradient vector = p1 - p0,
+//                                 //   p2 - p0 = perpendicular "height" for extend bounds
+//
+//     cmdType 0x04 (SweepGradient):
+//       uint32_t object;          // stops object id
+//       float    x0, y0;          // center
+//       float    startAngle;      // radians
+//       float    endAngle;        // radians
+//
+//     cmdType 0x05 (RadialGradient):
+//       uint32_t object;          // stops object id
+//       float    x0, y0;          // circle 0 center
+//       float    x1, y1;          // circle 1 center
+//       float    r0x, r0y;        // circle 0 radius (r0x == r0y after scaling
+//                                 //   but kept as 2 floats to allow non-uniform)
+//       float    r1x, r1y;        // circle 1 radius
+//
+// -------------------------------------------------------------------------
+// [2] OBJECT TABLE
+// -------------------------------------------------------------------------
+//   uint32_t objectCount;
+//   uint32_t offsets[objectCount]; // each is a uint32 index into the file,
+//                                  //   pointing at a tagged object payload
+//
+//   Each object starts with:
+//     uint32_t tag;
+//
+//   ---- tag 0: Outline ----
+//     float    bbox[4];         // [xmin, xmax, ymin, ymax] (same as glyph bbox)
+//     uint32_t curveCount;      // number of subpaths (contours)
+//     uint32_t curves[curveCount];   // segment count for each subpath
+//     float    beginPoints[curveCount][2]; // start point (x,y) for each subpath
+//     Segment segments[sum(curves)];       // contiguous, ordered by curve
+//       struct Segment { float tx, ty; float cx, cy; };  // 4 floats / segment
+//         - tx, ty = target endpoint of the segment
+//         - cx, cy = control point
+//         - if control is (INF, INF) → straight line (LineTo)
+//         - otherwise → quadratic Bézier (CurveTo with one control)
+//           (cubic curves are pre-converted to quadratic at compile time)
+//       The current point before the first segment of each subpath is
+//       beginPoints[i]. After each segment, current = (tx, ty).
+//
+//   ---- tag 1: Rect (clip rectangle) ----
+//     float bbox[4];            // order: [xmin, ymin, xmax, ymax]
+//                               //   (HarfBuzz push_clip_rectangle native order,
+//                               //    NOT the same as the glyph/outline bbox order!)
+//
+//   ---- tag 2: Image (RGBA8 bitmap, packed) ----
+//     uint32_t width;
+//     uint32_t height;
+//     uint32_t pixels[width*height];   // each uint32 = packed RGBA8 (one pixel):
+//                                      //   byte 3 (MSB) = R
+//                                      //   byte 2       = G
+//                                      //   byte 1       = B
+//                                      //   byte 0 (LSB) = A
+//                                      // Row-major, top-to-bottom in source image
+//                                      //   (renderers typically flip Y for em space)
+//
+//   ---- tag 3: Color Stops (for gradients) ----
+//     uint32_t count;
+//     Stop stops[count];
+//       struct Stop {
+//         uint32_t color;         // hb_color_t = HB_COLOR(b,g,r,a) = 0xAABBGGRR
+//         float    offset;        // gradient position, typically 0..1 (may exceed)
+//         uint32_t isForeground;  // 0 = use `color`, 1 = use caller's foreground
+//       };
+//
+// -------------------------------------------------------------------------
+// [3] TRANSFORM TABLE
+// -------------------------------------------------------------------------
+//   Each unique 2×3 affine matrix used by commands is stored once. Commands
+//   reference it by a uint32 index (transformOffset).
+//
+//   Layout per matrix (6 floats = 24 bytes):
+//     float xx, yx, dx, xy, yy, dy;
+//
+//   Represents the INVERSE transform (world → local), i.e. M_inv:
+//
+//       M_inv = | xx  xy  dx |
+//               | yx  yy  dy |
+//               |  0   0   1 |
+//
+//   Storage order is [xx, yx, dx, xy, yy, dy]  — column-major with the
+//   translation column inserted after the first column group.
+//
+//   NOTE: This is M_inv, not M. Shader-side rendering computes:
+//       vec2 local_p = (M_inv * vec3(world_p, 1.0)).xy;
+//   to sample SDF / gradient at the correct local coordinate.
+//
+//   Matrices are shared: identical M_inv across multiple commands stores
+//   only one entry; the command's transformOffset points to the same slot.
+//
+// -------------------------------------------------------------------------
+// Notes
+// -------------------------------------------------------------------------
+// - All `object` fields reference ids in [2].
+// - All `clipIds` reference ids in [2]; only outline (tag 0) and rect (tag 1)
+//   are valid clip shapes. Last id in clipIds is the innermost clip.
+// - Gradient coordinates are in em units (already divided by unitsPerEm by
+//   the compiler). Same for outline coordinates.
+// - `isForeground = 1` with `color = 0` is used by CBDT placeholder rects;
+//   renderers should treat this as transparent and skip drawing.
+// - bbox order differs by object type:
+//     * header bbox, outline bbox:  [xmin, xmax, ymin, ymax]
+//     * rect bbox:                  [xmin, ymin, xmax, ymax]
+//   This reflects the mixed origins (fetchBox vs push_clip_rectangle) and is
+//   a known format quirk; consumers must handle both.
 void OMFont::buildGlyph(int charcode, bool uni)
 {
     auto font = static_cast<hb_font_t *>(hbFont);
@@ -312,9 +436,14 @@ void OMFont::buildGlyph(int charcode, bool uni)
     std::vector<uint32_t> compiled;
     // [0] header, OMFG
     compiled.push_back(0x47464d4f);
-    // [1] jump table, to be filled
+    // [1] metadata
     auto jtableIndex = compiled.size();
     compiled.push_back(0xffffffff);
+    auto bbox = fetchBox(gly, false);
+    compiled.push_back(rawbits(bbox.x));
+    compiled.push_back(rawbits(bbox.y));
+    compiled.push_back(rawbits(bbox.z));
+    compiled.push_back(rawbits(bbox.w));
     // [2] operations
     compiled.push_back(desc.commands.size());
     std::unordered_map<glm::mat3, std::vector<uint32_t>> transforms;
