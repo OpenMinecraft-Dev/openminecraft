@@ -263,7 +263,11 @@ auto OMApplication::entry() -> int
             auto fnt = std::make_shared<geom::OMFont>(*iff);
 
             auto cp = std::atoi(args[3].c_str());
-            fnt->buildGlyph(cp);
+            auto data = fnt->buildGlyph(cp);
+
+            std::ofstream ss("test.out");
+            ss.write(reinterpret_cast<char *>(data.data()), sizeof(uint32_t) * data.size());
+            ss.close();
 
             goto end;
         }

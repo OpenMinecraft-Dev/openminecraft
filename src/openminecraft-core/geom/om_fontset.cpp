@@ -148,6 +148,10 @@ auto OMFontSet::bound(std::vector<OMFontSetShapeResult> shaped) -> glm::vec2
     maxb.y = globalAsc - globalDesc + globalGap;
     return {maxb.x - shaped[0].position.x, maxb.y};
 }
+auto OMFontSet::compileNew(OMFontSetShapeResult r) -> std::vector<uint32_t>
+{
+    return r.font->buildGlyph(r.glyphId, false);
+}
 
 // INFO: compiled glyph structure
 // Chunk 1: bounding box (4 floats)

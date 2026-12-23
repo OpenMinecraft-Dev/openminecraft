@@ -528,6 +528,22 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
     internal->name = "surface";
     renderer->registerHandler(internal);
 
+    {
+        auto chn = internal->fetchGlyphChannel(fontset.get());
+        auto shp = fontset->shape("R")[0];
+
+        auto gly = chn->storeGlyph(shp);
+        auto id = chn->request(5);
+
+        auto actual = chn->temporary(id);
+        actual->color = glm::vec4{1.0};
+        actual->depth = 5;
+        actual->factor = 0.01;
+        actual->glyphIndex = gly;
+        actual->position = glm::vec4{0.0, 300.0, 250.0, 250.0};
+        actual->scale = glm::vec4{1.0};
+    }
+
     offset.onAnimateFinish = [&](float v) {
         event::OMEvent e;
         e.type = event::Custom;

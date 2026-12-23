@@ -71,6 +71,10 @@ OMDemiurgeRendererHandler::~OMDemiurgeRendererHandler()
     {
         p.second->destroy();
     }
+    for (auto &p : glyphBuilders)
+    {
+        p.second->destroy();
+    }
 
     delete middleTarget;
 }
@@ -88,6 +92,22 @@ auto OMDemiurgeRendererHandler::fetchFontChannel(geom::OMFontSet *s)
     c->reserve(2048);
     c->init(uniformBuffer.getTag(), middleTarget->targetTagName());
     fonts[s] = c;
+    return c;
+}
+
+auto OMDemiurgeRendererHandler::fetchGlyphChannel(geom::OMFontSet *s)
+    -> std::shared_ptr<element::OMDemiurgeGlyphSdfChannel>
+{
+    if (glyphBuilders.count(s))
+    {
+        return glyphBuilders[s];
+    }
+
+    auto c = std::make_shared<element::OMDemiurgeGlyphSdfChannel>(this->renderer, [&]() -> void { recordTask(); }, s);
+    c->structureChanged = [this]() { structureDirty = true; };
+    c->reserve(2048);
+    c->init(uniformBuffer.getTag(), middleTarget->targetTagName());
+    glyphBuilders[s] = c;
     return c;
 }
 
@@ -125,6 +145,10 @@ auto OMDemiurgeRendererHandler::currentLayerBounds() -> LayerBounds
     {
         includeMax(*p.second);
     }
+    for (auto &p : glyphBuilders)
+    {
+        includeMax(*p.second);
+    }
 
     return bounds;
 }
@@ -154,6 +178,10 @@ void OMDemiurgeRendererHandler::recordTask(bool resize)
         {
             p.second->submitTask(task, layer);
         }
+        for (auto &p : glyphBuilders)
+        {
+            p.second->submitTask(task, layer);
+        }
     }
 
     // Overlay group: highest bit set, separate max, always after normal layers.
@@ -171,6 +199,10 @@ void OMDemiurgeRendererHandler::recordTask(bool resize)
             shaderScene.submitTask(task, overlay);
 
             for (auto &p : fonts)
+            {
+                p.second->submitTask(task, overlay);
+            }
+            for (auto &p : glyphBuilders)
             {
                 p.second->submitTask(task, overlay);
             }
@@ -251,6 +283,10 @@ void OMDemiurgeRendererHandler::beforeFrame(openminecraft::util::OMTicker &ticke
         svg.update();
         shaderScene.update();
         for (auto &p : fonts)
+        {
+            p.second->update();
+        }
+        for (auto &p : glyphBuilders)
         {
             p.second->update();
         }

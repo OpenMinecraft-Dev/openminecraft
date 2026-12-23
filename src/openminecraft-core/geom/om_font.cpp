@@ -418,7 +418,7 @@ static auto compileOutline(const OMFontOutline &outline, glm::vec4 bbox) -> std:
 //     * rect bbox:                  [xmin, ymin, xmax, ymax]
 //   This reflects the mixed origins (fetchBox vs push_clip_rectangle) and is
 //   a known format quirk; consumers must handle both.
-void OMFont::buildGlyph(int charcode, bool uni)
+auto OMFont::buildGlyph(int charcode, bool uni) -> std::vector<uint32_t>
 {
     auto font = static_cast<hb_font_t *>(hbFont);
 
@@ -578,9 +578,7 @@ void OMFont::buildGlyph(int charcode, bool uni)
         compiled.push_back(rawbits(p.first[1][2]));
     }
 
-    std::ofstream of("test.out");
-    of.write(reinterpret_cast<char *>(compiled.data()), sizeof(uint32_t) * compiled.size());
-    of.close();
+    return compiled;
 }
 
 static auto parseColorStops(hb_color_line_t *color_line) -> std::vector<OMFontgGlyphStopColor>

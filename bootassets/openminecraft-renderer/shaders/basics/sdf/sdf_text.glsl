@@ -3,7 +3,7 @@
 
 const float INF = 1.0 / 0.0;
 const float EPSILON = 1e-6;
-const float DERIVATIVE_THRESHOLD = 1e-12;
+const float DERIVATIVE_THRESHOLD = 1e-6;
 const int ITERATION = 3;
 
 float sdf_distanceToLineSegment(vec2 p, vec2 a, vec2 b)

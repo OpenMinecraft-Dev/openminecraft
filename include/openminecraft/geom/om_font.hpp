@@ -33,7 +33,7 @@ class OMFont
     auto fetchBox(int charcode, bool uni = true) -> glm::vec4;
     auto shape(std::string s, bool &isRTL) -> std::vector<OMFontShapeResult>;
     auto metrics(bool) -> glm::vec4;
-    void buildGlyph(int charcode, bool uni = true);
+    auto buildGlyph(int charcode, bool uni = true) -> std::vector<uint32_t>;
     void buildGlyphInternal(uint32_t gly, void *desc);
 
   private:
