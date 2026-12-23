@@ -530,7 +530,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
 
     {
         auto chn = internal->fetchGlyphChannel(fontset.get());
-        auto shp = fontset->shape("R")[0];
+        auto shp = fontset->shape("Q")[0];
 
         auto gly = chn->storeGlyph(shp);
         auto id = chn->request(5);

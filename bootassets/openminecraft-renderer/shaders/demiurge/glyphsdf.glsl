@@ -1,3 +1,5 @@
+precision highp float;
+
 #ifdef VERTEX_SHADER
 #include "basics/geometry.glsl"
 #include "basics/texelbuf.glsl"
@@ -75,6 +77,7 @@ uniform samplerBuffer GlyphData;
 // ============================================================
 float glyphDistance(in samplerBuffer gbuf, in OMFGOutlineHeader o, vec2 uv)
 {
+    uv.y += 1e-5;
     int segIdx = 0;
     float minDist = 1e10;
     int winding = 0;
