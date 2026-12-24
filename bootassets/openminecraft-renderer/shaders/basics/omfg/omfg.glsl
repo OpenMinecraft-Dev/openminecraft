@@ -43,9 +43,10 @@ struct OMFGImageHeader
 
 struct OMFGStopsHeader
 {
-    int count;     // number of color stops
-    int stopsBase; // texel offset of stops[]
-    int endOffset; // end texel of the stops object
+    int count;      // number of color stops
+    int stopsBase;  // texel offset of stops[]
+    int endOffset;  // end texel of the stops object
+    int extentType; // 0 for pad, 1 for repeat, 2 for reflect
 };
 
 struct OMFGStop
@@ -156,6 +157,11 @@ uint omfg_iterateCommand(in samplerBuffer gbuf, int offset, int endOffset, out O
     if (cmd.nextOffset >= endOffset)
         return 0xffffffffu;
     return uint(cmd.nextOffset);
+}
+
+int omfg_parseCmdArg0i(in samplerBuffer gbuf, OMFGCommand cmd)
+{
+    return floatBitsToInt(texelFetch(gbuf, cmd.payloadOffset).r);
 }
 
 // ============================================================
@@ -309,7 +315,8 @@ bool omfg_fetchImagePixel(in samplerBuffer gbuf, int pixelsBase, int width, int 
 OMFGStopsHeader omfg_parseStops(in samplerBuffer gbuf, int objOffset)
 {
     OMFGStopsHeader h;
-    h.count = int(floatBitsToUint(texelFetch(gbuf, objOffset + 1).r));
+    h.count = int(floatBitsToUint(texelFetch(gbuf, objOffset + 1).r)) & 0x3fffffff;
+    h.extentType = int(floatBitsToUint(texelFetch(gbuf, objOffset + 1).r)) >> 30;
     h.stopsBase = objOffset + 2;
     h.endOffset = h.stopsBase + h.count * 3;
     return h;

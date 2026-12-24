@@ -48,6 +48,9 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
 
     auto rawfile1 = vfs::fsfetch("/bootassets/openminecraft-renderer/font/MapleMono-NF-Regular.ttf");
     fontset->fontList.push_back(std::make_shared<geom::OMFont>(*rawfile1.get()));
+    auto rawfile2 = vfs::fsfetch("/bootassets/openminecraft-renderer/font/Noto-COLRv1.ttf");
+    fontset->fontList.push_back(std::make_shared<geom::OMFont>(*rawfile2.get()));
+
     node::controls::OMDemiurgeTooltip::instance().setFontSet(fontset.get());
     dialog = std::make_shared<node::controls::OMDemiurgeDialog>(fontset.get());
     dialog2 = std::make_shared<node::controls::OMDemiurgeDialog>(fontset.get());
@@ -530,13 +533,13 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
 
     {
         auto chn = internal->fetchGlyphChannel(fontset.get());
-        auto shp = fontset->shape("Q")[0];
+        auto shp = fontset->shape("☺")[0];
 
         auto gly = chn->storeGlyph(shp);
         auto id = chn->request(5);
 
         auto actual = chn->temporary(id);
-        actual->color = glm::vec4{1.0};
+        actual->color = glm::vec4{0.0, 0.0, 0.0, 1.0};
         actual->depth = 5;
         actual->factor = 0.01;
         actual->glyphIndex = gly;

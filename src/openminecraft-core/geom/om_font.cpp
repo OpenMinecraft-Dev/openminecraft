@@ -370,8 +370,8 @@ static auto compileOutline(const OMFontOutline &outline, glm::vec4 bbox) -> std:
 //                                      //   (renderers typically flip Y for em space)
 //
 //   ---- tag 3: Color Stops (for gradients) ----
-//     uint32_t count;
-//     Stop stops[count];
+//     uint32_t flags; // low 30 bits for count, high 2 bits for extend type
+//     Stop stops[flags & 0x3fffffff];
 //       struct Stop {
 //         uint32_t color;         // hb_color_t = HB_COLOR(b,g,r,a) = 0xAABBGGRR
 //         float    offset;        // gradient position, typically 0..1 (may exceed)
@@ -542,13 +542,13 @@ auto OMFont::buildGlyph(int charcode, bool uni) -> std::vector<uint32_t>
             continue;
         }
 
-        auto clrstops = std::get_if<std::vector<OMFontgGlyphStopColor>>(&desc.objects[i]);
+        auto clrstops = std::get_if<std::pair<std::vector<OMFontgGlyphStopColor>, uint32_t>>(&desc.objects[i]);
         if (clrstops)
         {
             compiled.push_back(3);
-            compiled.push_back(clrstops->size());
+            compiled.push_back(clrstops->first.size() & 0x3fffffff | (clrstops->second & 0x3) << 30);
 
-            for (const auto &stop : *clrstops)
+            for (const auto &stop : clrstops->first)
             {
                 compiled.push_back(stop.color);
                 compiled.push_back(rawbits(stop.offset));
@@ -581,7 +581,7 @@ auto OMFont::buildGlyph(int charcode, bool uni) -> std::vector<uint32_t>
     return compiled;
 }
 
-static auto parseColorStops(hb_color_line_t *color_line) -> std::vector<OMFontgGlyphStopColor>
+static auto parseColorStops(hb_color_line_t *color_line) -> std::pair<std::vector<OMFontgGlyphStopColor>, uint32_t>
 {
     unsigned int count;
     count = hb_color_line_get_color_stops(color_line, 0, &count, nullptr);
@@ -596,7 +596,7 @@ static auto parseColorStops(hb_color_line_t *color_line) -> std::vector<OMFontgG
         stopsPacked.push_back({stops[i].color, stops[i].is_foreground != 0, stops[i].offset});
     }
 
-    return stopsPacked;
+    return {stopsPacked, hb_color_line_get_extend(color_line)};
 }
 
 void OMFont::buildGlyphInternal(uint32_t gly, void *desc)

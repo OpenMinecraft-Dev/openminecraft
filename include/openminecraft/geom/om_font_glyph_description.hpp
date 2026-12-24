@@ -8,6 +8,7 @@
 #include "glm/fwd.hpp"
 #include "glm/glm.hpp"
 #include "openminecraft/geom/om_font_outline.hpp"
+#include <cstdint>
 #include <iostream>
 #include <utility>
 #include <variant>
@@ -118,7 +119,7 @@ class OMFontGlyphDescription
         objects.emplace_back(std::make_pair(glm::ivec2{width, height}, imagedata));
         return id;
     }
-    auto pushObject(std::vector<OMFontgGlyphStopColor> c) -> uint32_t
+    auto pushObject(std::pair<std::vector<OMFontgGlyphStopColor>, uint32_t> c) -> uint32_t
     {
         auto id = objects.size();
         objects.emplace_back(c);
@@ -151,8 +152,9 @@ class OMFontGlyphDescription
     std::vector<OMFontGlyphCommand> commands;
     // {xmin, ymin, xmax, ymax}
     // id 0, 1, 2, 3
-    std::vector<std::variant<std::pair<glm::vec4, OMFontOutline>, glm::vec4,
-                             std::pair<glm::ivec2, std::vector<uint8_t>>, std::vector<OMFontgGlyphStopColor>>>
+    std::vector<
+        std::variant<std::pair<glm::vec4, OMFontOutline>, glm::vec4, std::pair<glm::ivec2, std::vector<uint8_t>>,
+                     std::pair<std::vector<OMFontgGlyphStopColor>, uint32_t>>>
         objects;
     void *parent;
     const glm::vec2 scaling;

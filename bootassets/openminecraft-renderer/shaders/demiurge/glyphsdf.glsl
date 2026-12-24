@@ -76,14 +76,20 @@ void main()
 
     vec4 final = vec4(0.0);
 
-    OMFGCommand cmd;
-    omfg_iterateCommand(GlyphData, omfg_commandStart(), int(glyphCommandEnd), cmd);
-
-    if (cmd.type == 0u)
+    int cmdoffset = omfg_commandStart();
+    while (cmdoffset != 0xffffffff)
     {
-        uint outlineoff = omfg_parseObjectOffset(GlyphData, glyphId, glyphObjectTableOffset, 0);
-        OMFGOutlineHeader outh = omfg_parseOutline(GlyphData, int(outlineoff));
-        final = vec4(vec3(1.0), smoothstep(-glyphFactor, glyphFactor, omfg_glyphDistance(GlyphData, outh, glyphUv)));
+        OMFGCommand cmd;
+        cmdoffset = int(omfg_iterateCommand(GlyphData, cmdoffset, int(glyphCommandEnd), cmd));
+
+        if (cmd.type == 0u)
+        {
+            uint outlineoff =
+                omfg_parseObjectOffset(GlyphData, glyphId, glyphObjectTableOffset, omfg_parseCmdArg0i(GlyphData, cmd));
+            OMFGOutlineHeader outh = omfg_parseOutline(GlyphData, int(outlineoff));
+            final =
+                vec4(vec3(1.0), smoothstep(-glyphFactor, glyphFactor, omfg_glyphDistance(GlyphData, outh, glyphUv)));
+        }
     }
 
     outColor = final;
