@@ -17,11 +17,12 @@ ubo;
 uniform samplerBuffer GlyphData;
 
 layout(location = 0) out vec2 glyphUv;
-layout(location = 1) out vec4 glyphBbox;
+layout(location = 1) flat out vec4 glyphBbox;
 layout(location = 2) flat out float glyphFactor;
 layout(location = 3) flat out int glyphId;
 layout(location = 4) flat out uint glyphObjectTableOffset;
 layout(location = 5) flat out int glyphCommandEnd;
+layout(location = 6) flat out vec4 glyphColor;
 
 void main()
 {
@@ -39,6 +40,7 @@ void main()
     glyphId = inGlyphId;
     glyphObjectTableOffset = metadata.objectTableOffset;
     glyphCommandEnd = omfg_commandEnd(metadata);
+    glyphColor = inGlyphColor;
 }
 #endif
 
@@ -47,11 +49,12 @@ void main()
 #include "basics/omfg/omfg_outline.glsl"
 
 layout(location = 0) in vec2 glyphUv;
-layout(location = 1) in vec4 glyphBbox;
+layout(location = 1) flat in vec4 glyphBbox;
 layout(location = 2) flat in float glyphFactor;
 layout(location = 3) flat in int glyphId;
 layout(location = 4) flat in uint glyphObjectTableOffset;
 layout(location = 5) flat in int glyphCommandEnd;
+layout(location = 6) flat in vec4 glyphColor;
 
 layout(location = 0) out vec4 outColor;
 
@@ -76,19 +79,30 @@ void main()
 
     vec4 final = vec4(0.0);
 
-    int cmdoffset = omfg_commandStart();
+    int cmdoffset = omfg_commandStart(glyphId);
     while (cmdoffset != 0xffffffff)
     {
         OMFGCommand cmd;
         cmdoffset = int(omfg_iterateCommand(GlyphData, cmdoffset, int(glyphCommandEnd), cmd));
 
+        mat3 invTransform = omfg_parseTransform(GlyphData, cmd.transformOffset);
+        vec2 uv = omfg_applyInverse(invTransform, glyphUv);
+
         if (cmd.type == 0u)
         {
-            uint outlineoff =
-                omfg_parseObjectOffset(GlyphData, glyphId, glyphObjectTableOffset, omfg_parseCmdArg0i(GlyphData, cmd));
+            uint outlineoff = omfg_parseObjectOffset(GlyphData, glyphId, glyphObjectTableOffset,
+                                                     omfg_parseCmdArgi(GlyphData, cmd, 0));
             OMFGOutlineHeader outh = omfg_parseOutline(GlyphData, int(outlineoff));
-            final =
-                vec4(vec3(1.0), smoothstep(-glyphFactor, glyphFactor, omfg_glyphDistance(GlyphData, outh, glyphUv)));
+            vec4 raw = omfg_resolveColor(uint(omfg_parseCmdArgi(GlyphData, cmd, 1)),
+                                         uint(omfg_parseCmdArgi(GlyphData, cmd, 2)), glyphColor);
+            raw.x = pow(raw.x, 2.2);
+            raw.y = pow(raw.y, 2.2);
+            raw.z = pow(raw.z, 2.2);
+            raw.w = pow(raw.w, 2.2);
+            vec4 clr =
+                raw * vec4(vec3(1.0), smoothstep(-glyphFactor, glyphFactor, omfg_glyphDistance(GlyphData, outh, uv)));
+            vec4 src = vec4(clr.rgb * clr.a, clr.a);
+            final = src + final * (1.0 - src.a);
         }
     }
 

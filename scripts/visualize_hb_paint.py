@@ -377,6 +377,8 @@ def render(omfg, ax, fg_resolver, resolution=256, transparent_beyond=False):
         t = cmd['type']
         d = cmd['data']
 
+        print("Command", ["FillGlyph", "FillColor", "Image", "LinearGradient", "SweepGradient", "RadialGradient"][t])
+
         # ---------- FillGlyph ----------
         if t == 0:
             oid = d['object']
@@ -388,6 +390,7 @@ def render(omfg, ax, fg_resolver, resolution=256, transparent_beyond=False):
 
             # ✅ 用 foreground resolver
             color = fg_resolver.resolve(d['is_fg'], d['color'])
+            print(hex(d['color']))
             if color is None or color[3] <= 0:
                 continue
 

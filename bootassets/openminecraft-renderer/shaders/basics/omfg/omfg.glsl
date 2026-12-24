@@ -71,9 +71,9 @@ OMFGMetadata omfg_parseMetadata(in samplerBuffer gbuf, int glyphStartTexel)
 }
 
 // Command region start (relative to glyph start). Commands are always at texel 7.
-int omfg_commandStart()
+int omfg_commandStart(int glyphStartTexel)
 {
-    return 7;
+    return glyphStartTexel + 7;
 }
 // Command region end (relative to glyph start). Equals object table offset.
 int omfg_commandEnd(in OMFGMetadata meta)
@@ -159,9 +159,9 @@ uint omfg_iterateCommand(in samplerBuffer gbuf, int offset, int endOffset, out O
     return uint(cmd.nextOffset);
 }
 
-int omfg_parseCmdArg0i(in samplerBuffer gbuf, OMFGCommand cmd)
+int omfg_parseCmdArgi(in samplerBuffer gbuf, OMFGCommand cmd, int off)
 {
-    return floatBitsToInt(texelFetch(gbuf, cmd.payloadOffset).r);
+    return floatBitsToInt(texelFetch(gbuf, cmd.payloadOffset + off).r);
 }
 
 // ============================================================
