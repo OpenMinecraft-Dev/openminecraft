@@ -121,7 +121,7 @@ add_requires(
 	"yoga",
 	{ system = false }
 )
-add_requires("boost", { system = false, configs = { stacktrace = true, asio = true, wave = true, thread = true } })
+add_requires("boost", { system = false, configs = { stacktrace = true, asio = true, wave = true, thread = true, system = true, filesystem = true } })
 add_requires("fmt", { system = false, configs = { header_only = true } })
 add_requires("harfbuzz", { system = false, configs = { freetype = false } })
 

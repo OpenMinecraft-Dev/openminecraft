@@ -159,9 +159,33 @@ uint omfg_iterateCommand(in samplerBuffer gbuf, int offset, int endOffset, out O
     return uint(cmd.nextOffset);
 }
 
+struct OMFGCommandArgFillGlyph
+{
+    int object;
+    uint color;
+    uint isForeground;
+};
+
 int omfg_parseCmdArgi(in samplerBuffer gbuf, OMFGCommand cmd, int off)
 {
     return floatBitsToInt(texelFetch(gbuf, cmd.payloadOffset + off).r);
+}
+uint omfg_parseCmdArgui(in samplerBuffer gbuf, OMFGCommand cmd, int off)
+{
+    return floatBitsToUint(texelFetch(gbuf, cmd.payloadOffset + off).r);
+}
+float omfg_parseCmdArgf(in samplerBuffer gbuf, OMFGCommand cmd, int off)
+{
+    return texelFetch(gbuf, cmd.payloadOffset + off).r;
+}
+
+OMFGCommandArgFillGlyph omfg_parseCmdArgFillGlyph(in samplerBuffer gbuf, OMFGCommand cmd)
+{
+    OMFGCommandArgFillGlyph args;
+    args.object = omfg_parseCmdArgi(gbuf, cmd, 0);
+    args.color = omfg_parseCmdArgui(gbuf, cmd, 1);
+    args.isForeground = omfg_parseCmdArgui(gbuf, cmd, 2);
+    return args;
 }
 
 // ============================================================

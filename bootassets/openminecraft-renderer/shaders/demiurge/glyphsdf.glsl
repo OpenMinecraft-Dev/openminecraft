@@ -90,15 +90,14 @@ void main()
 
         if (cmd.type == 0u)
         {
-            uint outlineoff = omfg_parseObjectOffset(GlyphData, glyphId, glyphObjectTableOffset,
-                                                     omfg_parseCmdArgi(GlyphData, cmd, 0));
+            OMFGCommandArgFillGlyph args = omfg_parseCmdArgFillGlyph(GlyphData, cmd);
+            uint outlineoff = omfg_parseObjectOffset(GlyphData, glyphId, glyphObjectTableOffset, args.object);
             OMFGOutlineHeader outh = omfg_parseOutline(GlyphData, int(outlineoff));
-            vec4 raw = omfg_resolveColor(uint(omfg_parseCmdArgi(GlyphData, cmd, 1)),
-                                         uint(omfg_parseCmdArgi(GlyphData, cmd, 2)), glyphColor);
-            raw.x = pow(raw.x, 2.2);
-            raw.y = pow(raw.y, 2.2);
-            raw.z = pow(raw.z, 2.2);
-            raw.w = pow(raw.w, 2.2);
+            vec4 raw = omfg_resolveColor(args.color, args.isForeground, glyphColor);
+            raw.r = pow(raw.r, 2.2);
+            raw.g = pow(raw.g, 2.2);
+            raw.b = pow(raw.b, 2.2);
+            raw.a = pow(raw.a, 2.2);
             vec4 clr =
                 raw * vec4(vec3(1.0), smoothstep(-glyphFactor, glyphFactor, omfg_glyphDistance(GlyphData, outh, uv)));
             vec4 src = vec4(clr.rgb * clr.a, clr.a);
