@@ -46,6 +46,7 @@ void main()
 
 #ifdef FRAGMENT_SHADER
 #include "basics/omfg/omfg.glsl"
+#include "basics/omfg/omfg_colorstops.glsl"
 #include "basics/omfg/omfg_outline.glsl"
 
 layout(location = 0) in vec2 glyphUv;

@@ -166,6 +166,14 @@ struct OMFGCommandArgFillGlyph
     uint isForeground;
 };
 
+struct OMFGCommandArgRadialGradient
+{
+    int object;
+    float x0, y0, x1, y1;
+    float r0x, r0y;
+    float r1x, r1y;
+};
+
 int omfg_parseCmdArgi(in samplerBuffer gbuf, OMFGCommand cmd, int off)
 {
     return floatBitsToInt(texelFetch(gbuf, cmd.payloadOffset + off).r);
@@ -185,6 +193,22 @@ OMFGCommandArgFillGlyph omfg_parseCmdArgFillGlyph(in samplerBuffer gbuf, OMFGCom
     args.object = omfg_parseCmdArgi(gbuf, cmd, 0);
     args.color = omfg_parseCmdArgui(gbuf, cmd, 1);
     args.isForeground = omfg_parseCmdArgui(gbuf, cmd, 2);
+    return args;
+}
+
+OMFGCommandArgRadialGradient omfg_parseCmdArgRadialGradient(in samplerBuffer gbuf, OMFGCommand cmd)
+{
+    OMFGCommandArgRadialGradient args;
+    args.object = omfg_parseCmdArgi(gbuf, cmd, 0);
+    args.x0 = omfg_parseCmdArgf(gbuf, cmd, 1);
+    args.y0 = omfg_parseCmdArgf(gbuf, cmd, 2);
+    args.x1 = omfg_parseCmdArgf(gbuf, cmd, 3);
+    args.y1 = omfg_parseCmdArgf(gbuf, cmd, 4);
+    args.r0x = omfg_parseCmdArgf(gbuf, cmd, 5);
+    args.r0y = omfg_parseCmdArgf(gbuf, cmd, 6);
+    args.r1x = omfg_parseCmdArgf(gbuf, cmd, 7);
+    args.r1y = omfg_parseCmdArgf(gbuf, cmd, 8);
+
     return args;
 }
 
@@ -400,16 +424,6 @@ mat3 omfg_parseTransform(in samplerBuffer gbuf, int transformOffset)
 vec2 omfg_applyInverse(mat3 M_inv, vec2 world_p)
 {
     return (M_inv * vec3(world_p, 1.0)).xy;
-}
-
-// ============================================================
-// Color helpers (isForeground / placeholder semantics)
-// ============================================================
-// CBDT placeholder: isForeground=1 && color=0 should be treated as
-// fully transparent (a zero-area placeholder rect); skip drawing.
-bool omfg_isPlaceholder(uint color, uint isForeground)
-{
-    return isForeground != 0u && color == 0u;
 }
 
 // Decodes hb_color_t (0xAABBGGRR = HB_COLOR(b, g, r, a)) to vec4 RGBA.
