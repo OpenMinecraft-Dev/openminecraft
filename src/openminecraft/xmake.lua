@@ -64,5 +64,3 @@ if is_plat("windows") then
 elseif is_plat("mingw") then
 	add_links("pthread", "opengl32", "dbghelp")
 end
-
-add_links("boost_thread", "boost_filesystem")
