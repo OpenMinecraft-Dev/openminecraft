@@ -42,7 +42,7 @@ vec3 omfg_set_sat(vec3 c, float s)
         else
             outc.b = 0.0;
 
-        outc += cmax - cmin < s ? (s - (cmax - cmin)) : 0.0; // 补足到 s
+        outc += cmax - cmin < s ? (s - (cmax - cmin)) : 0.0;
         outc = clamp(outc, 0.0, 1.0);
     }
     return outc;
@@ -98,7 +98,7 @@ float omfg_blend_B_comp(float cb, float cs, int mode)
         return abs(cb - cs);
     if (mode == comp_exclusion)
         return cb + cs - 2.0 * cb * cs;
-    return cs; // 兜底
+    return cs;
 }
 
 vec3 omfg_blend_B_hsl(vec3 cb, vec3 cs, int mode)
