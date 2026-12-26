@@ -1,6 +1,7 @@
 #include "basics/omfg/omfg.glsl"
 #include "basics/omfg/omfg_colorstops.glsl"
 #include "basics/omfg/omfg_outline.glsl"
+#include "basics/omfg/omfg_composite.glsl"
 #include "basics/sdf/sdf_ellipse.glsl"
 #include "basics/sdf/sdf_rect.glsl"
 #include "basics/geometry.glsl"
@@ -81,6 +82,8 @@ void main()
     vec4 final = vec4(0.0);
 
     int cmdoffset = omfg_commandStart(glyphId);
+    int compositeMode = comp_src_over;
+
     while (cmdoffset != 0xffffffff)
     {
         OMFGCommand cmd;
@@ -139,7 +142,9 @@ void main()
             src = omfg_sampleStops(GlyphData, colorstops, offset, glyphColor);
         }
         src.a *= smoothstep(-glyphFactor, glyphFactor, clipSdf);
-        final = vec4(src.rgb * src.a, src.a) + final * (1.0 - src.a);
+        src.rgb *= src.a;
+
+        final = omfg_composite(src, final, compositeMode);
     }
 
     outColor = final;

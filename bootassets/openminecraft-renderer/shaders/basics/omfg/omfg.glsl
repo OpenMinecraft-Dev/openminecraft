@@ -485,4 +485,33 @@ vec4 omfg_resolveColor(uint color, uint isForeground, vec4 foreground)
     );
 }
 
+const int comp_clear = 0;
+const int comp_src = 1;
+const int comp_dest = 2;
+const int comp_src_over = 3;
+const int comp_dest_over = 4;
+const int comp_src_in = 5;
+const int comp_dest_in = 6;
+const int comp_src_out = 7;
+const int comp_dest_out = 8;
+const int comp_src_atop = 9;
+const int comp_dest_atop = 10;
+const int comp_xor = 11;
+const int comp_plus = 12;
+const int comp_screen = 13;
+const int comp_overlay = 14;
+const int comp_darken = 15;
+const int comp_lighten = 16;
+const int comp_color_dodge = 17;
+const int comp_color_burn = 18;
+const int comp_hard_light = 19;
+const int comp_soft_light = 20;
+const int comp_difference = 21;
+const int comp_exclusion = 22;
+const int comp_multiply = 23;
+const int comp_hsl_hue = 24;
+const int comp_hsl_sat = 25;
+const int comp_hsl_color = 26;
+const int comp_hsl_lum = 27;
+
 #endif
