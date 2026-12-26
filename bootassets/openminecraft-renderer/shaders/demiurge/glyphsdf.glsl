@@ -1,10 +1,13 @@
-precision highp float;
-
-#ifdef VERTEX_SHADER
+#include "basics/omfg/omfg.glsl"
+#include "basics/omfg/omfg_colorstops.glsl"
+#include "basics/omfg/omfg_outline.glsl"
+#include "basics/sdf/sdf_ellipse.glsl"
+#include "basics/sdf/sdf_rect.glsl"
 #include "basics/geometry.glsl"
 #include "basics/texelbuf.glsl"
+
+#ifdef VERTEX_SHADER
 #include "basics/vertexgen.glsl"
-#include "basics/omfg/omfg.glsl"
 
 #vertex
 
@@ -45,10 +48,6 @@ void main()
 #endif
 
 #ifdef FRAGMENT_SHADER
-#include "basics/omfg/omfg.glsl"
-#include "basics/omfg/omfg_colorstops.glsl"
-#include "basics/omfg/omfg_outline.glsl"
-#include "basics/sdf/sdf_ellipse.glsl"
 
 layout(location = 0) in vec2 glyphUv;
 layout(location = 1) flat in vec4 glyphBbox;
@@ -90,17 +89,39 @@ void main()
         mat3 invTransform = omfg_parseTransform(GlyphData, cmd.transformOffset);
         vec2 uv = omfg_applyInverse(invTransform, glyphUv);
 
+        float clipSdf = 1e9;
+        for (int i = 0; i < int(cmd.clipCount); ++i)
+        {
+            uint clipId;
+            omfg_iterateClipId(GlyphData, cmd.clipBaseOffset, i, int(cmd.clipCount), clipId);
+            uint clipOff = omfg_parseObjectOffset(GlyphData, glyphId, glyphObjectTableOffset, int(clipId));
+
+            if (omfg_objectType(GlyphData, int(clipOff)) == 0)
+            {
+                OMFGOutlineHeader outh = omfg_parseOutline(GlyphData, int(clipOff));
+                clipSdf = min(clipSdf, omfg_glyphDistance(GlyphData, outh, uv));
+            }
+            else
+            {
+                clipSdf = min(clipSdf, -sdf_rect_raw(uv, omfg_parseRect(GlyphData, int(clipOff))));
+            }
+        }
+
         vec4 src = vec4(0.0);
         if (cmd.type == 0u)
         {
             OMFGCommandArgFillGlyph args = omfg_parseCmdArgFillGlyph(GlyphData, cmd);
             uint outlineoff = omfg_parseObjectOffset(GlyphData, glyphId, glyphObjectTableOffset, args.object);
             OMFGOutlineHeader outh = omfg_parseOutline(GlyphData, int(outlineoff));
-            vec4 raw = omfg_resolveColor(args.color, args.isForeground, glyphColor);
-            src = raw * vec4(vec3(1.0), smoothstep(-glyphFactor, glyphFactor, omfg_glyphDistance(GlyphData, outh, uv)));
+            src = omfg_resolveColor(args.color, args.isForeground, glyphColor) *
+                  vec4(vec3(1.0), smoothstep(-glyphFactor, glyphFactor, omfg_glyphDistance(GlyphData, outh, uv)));
         }
-
-        if (cmd.type == 5u)
+        else if (cmd.type == 1u)
+        {
+            OMFGCommandArgFillColor args = omfg_parseCmdArgFillColor(GlyphData, cmd);
+            src = omfg_resolveColor(args.color, args.isForeground, glyphColor);
+        }
+        else if (cmd.type == 5u)
         {
             OMFGCommandArgRadialGradient args = omfg_parseCmdArgRadialGradient(GlyphData, cmd);
             float d0 = sdf_ellipse(uv, vec2(args.x0, args.y0), vec2(args.r0x, args.r0y));
@@ -113,6 +134,7 @@ void main()
 
             src = omfg_sampleStops(GlyphData, colorstops, offset, glyphColor);
         }
+        src.a *= smoothstep(-glyphFactor, glyphFactor, clipSdf);
         final = vec4(src.rgb * src.a, src.a) + final * (1.0 - src.a);
     }
 

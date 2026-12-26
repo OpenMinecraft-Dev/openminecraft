@@ -174,6 +174,12 @@ struct OMFGCommandArgRadialGradient
     float r1x, r1y;
 };
 
+struct OMFGCommandArgFillColor
+{
+    uint color;
+    uint isForeground;
+};
+
 int omfg_parseCmdArgi(in samplerBuffer gbuf, OMFGCommand cmd, int off)
 {
     return floatBitsToInt(texelFetch(gbuf, cmd.payloadOffset + off).r);
@@ -185,6 +191,14 @@ uint omfg_parseCmdArgui(in samplerBuffer gbuf, OMFGCommand cmd, int off)
 float omfg_parseCmdArgf(in samplerBuffer gbuf, OMFGCommand cmd, int off)
 {
     return texelFetch(gbuf, cmd.payloadOffset + off).r;
+}
+
+OMFGCommandArgFillColor omfg_parseCmdArgFillColor(in samplerBuffer gbuf, OMFGCommand cmd)
+{
+    OMFGCommandArgFillColor args;
+    args.color = omfg_parseCmdArgui(gbuf, cmd, 0);
+    args.isForeground = omfg_parseCmdArgui(gbuf, cmd, 1);
+    return args;
 }
 
 OMFGCommandArgFillGlyph omfg_parseCmdArgFillGlyph(in samplerBuffer gbuf, OMFGCommand cmd)
@@ -210,6 +224,11 @@ OMFGCommandArgRadialGradient omfg_parseCmdArgRadialGradient(in samplerBuffer gbu
     args.r1y = omfg_parseCmdArgf(gbuf, cmd, 8);
 
     return args;
+}
+
+int omfg_objectType(in samplerBuffer gbuf, int objOffset)
+{
+    return floatBitsToInt(texelFetch(gbuf, objOffset).r);
 }
 
 // ============================================================
@@ -339,7 +358,7 @@ OMFGImageHeader omfg_parseImage(in samplerBuffer gbuf, int objOffset)
 // linear index is computed as `y * width + x`.
 //
 // `width` and `height` come from OMFGImageHeader.
-bool omfg_fetchImagePixel(in samplerBuffer gbuf, int pixelsBase, int width, int height, int x, int y, out vec4 rgba)
+/*bool omfg_fetchImagePixel(in samplerBuffer gbuf, int pixelsBase, int width, int height, int x, int y, out vec4 rgba)
 {
     if (x < 0 || x >= width || y < 0 || y >= height)
     {
@@ -353,7 +372,7 @@ bool omfg_fetchImagePixel(in samplerBuffer gbuf, int pixelsBase, int width, int 
     rgba = vec4(float((packed >> 24) & 0xffu) / 255.0, float((packed >> 16) & 0xffu) / 255.0,
                 float((packed >> 8) & 0xffu) / 255.0, float(packed & 0xffu) / 255.0);
     return true;
-}
+}*/
 
 // ============================================================
 // Object: Stops (tag 3)

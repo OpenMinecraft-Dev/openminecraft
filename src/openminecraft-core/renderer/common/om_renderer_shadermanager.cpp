@@ -72,7 +72,7 @@ auto OMRendererShaderManager::preprocess(std::string name, OMShaderType type, OM
     std::string str(raw.begin(), raw.end());
 
     std::regex include_regex("^\\s*#include\\s+(?:\"([^\"]+)\"|<([^>]+)>)", std::regex::multiline);
-
+    auto inc = 0;
     while (true)
     {
         std::sregex_iterator it(str.begin(), str.end(), include_regex);
@@ -111,8 +111,10 @@ auto OMRendererShaderManager::preprocess(std::string name, OMShaderType type, OM
             auto raw = compiler::readOnce(file.get());
 
             std::string strsub(raw.begin(), raw.end());
+            strsub = fmt::format("#line 1 {}\n", inc) + strsub;
             str.replace(rit->pos, rit->length, strsub);
         }
+        ++inc;
     }
 
     if (filetype == GLSLSource)

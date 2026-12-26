@@ -370,14 +370,18 @@ def render(omfg, ax, fg_resolver, resolution=256, transparent_beyond=False):
     objects = omfg.objects
     transforms = omfg.transforms
     z = 1
-
+    i = 0
     for cmd in omfg.commands:
+        i = i + 1
+        if i > 1:
+            break
         m = transforms.get(cmd['transform_offset'], np.eye(3))
         clip_patch = make_clip_patch(cmd['clips'], objects, m, ax)
         t = cmd['type']
         d = cmd['data']
 
         print("Command", ["FillGlyph", "FillColor", "Image", "LinearGradient", "SweepGradient", "RadialGradient"][t])
+        print("Clips", cmd["clips"])
 
         # ---------- FillGlyph ----------
         if t == 0:
@@ -390,7 +394,6 @@ def render(omfg, ax, fg_resolver, resolution=256, transparent_beyond=False):
 
             # ✅ 用 foreground resolver
             color = fg_resolver.resolve(d['is_fg'], d['color'])
-            print(hex(d['color']))
             if color is None or color[3] <= 0:
                 continue
 

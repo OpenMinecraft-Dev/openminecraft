@@ -28,6 +28,7 @@
 #include "openminecraft/renderer/common/demiurge/om_demiurge_geometry.hpp"
 #include "openminecraft/renderer/common/event/om_eventbus_wrap.hpp"
 #include "openminecraft/vfs/om_vfs_base.hpp"
+#include <iostream>
 #include <memory>
 #include "openminecraft/renderer/common/demiurge/node/om_demiurge_shaderscene.hpp"
 
@@ -533,7 +534,8 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
 
     {
         auto chn = internal->fetchGlyphChannel(fontset.get());
-        auto shp = fontset->shape("☺")[0];
+        auto shpr = fontset->shape("🔴");
+        auto shp = shpr[0];
 
         auto gly = chn->storeGlyph(shp);
         auto id = chn->request(5);
