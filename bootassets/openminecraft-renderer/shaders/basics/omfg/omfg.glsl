@@ -452,8 +452,7 @@ vec4 omfg_resolveColor(uint color, uint isForeground, vec4 foreground)
 {
     if (isForeground != 0u)
     {
-        float a = float(color & 0xffu) / 255.0;
-        return vec4(foreground.rgb, a);
+        return foreground;
     }
     return vec4(pow(float((color >> 8) & 0xffu) / 255.0, 2.2),  // R
                 pow(float((color >> 16) & 0xffu) / 255.0, 2.2), // G
