@@ -534,7 +534,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
 
     {
         auto chn = internal->fetchGlyphChannel(fontset.get());
-        auto shpr = fontset->shape("🔴");
+        auto shpr = fontset->shape("Q");
         auto shp = shpr[0];
 
         auto gly = chn->storeGlyph(shp);

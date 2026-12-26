@@ -37,3 +37,4 @@ exports
 chunks/
 chunks_mapped/
 *.out
+.fuse*
