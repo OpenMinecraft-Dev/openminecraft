@@ -48,6 +48,7 @@ void main()
 #include "basics/omfg/omfg.glsl"
 #include "basics/omfg/omfg_colorstops.glsl"
 #include "basics/omfg/omfg_outline.glsl"
+#include "basics/sdf/sdf_ellipse.glsl"
 
 layout(location = 0) in vec2 glyphUv;
 layout(location = 1) flat in vec4 glyphBbox;
@@ -89,21 +90,27 @@ void main()
         mat3 invTransform = omfg_parseTransform(GlyphData, cmd.transformOffset);
         vec2 uv = omfg_applyInverse(invTransform, glyphUv);
 
+        vec4 src = vec4(0.0);
         if (cmd.type == 0u)
         {
             OMFGCommandArgFillGlyph args = omfg_parseCmdArgFillGlyph(GlyphData, cmd);
             uint outlineoff = omfg_parseObjectOffset(GlyphData, glyphId, glyphObjectTableOffset, args.object);
             OMFGOutlineHeader outh = omfg_parseOutline(GlyphData, int(outlineoff));
             vec4 raw = omfg_resolveColor(args.color, args.isForeground, glyphColor);
-            raw.r = pow(raw.r, 2.2);
-            raw.g = pow(raw.g, 2.2);
-            raw.b = pow(raw.b, 2.2);
-            raw.a = pow(raw.a, 2.2);
-            vec4 clr =
-                raw * vec4(vec3(1.0), smoothstep(-glyphFactor, glyphFactor, omfg_glyphDistance(GlyphData, outh, uv)));
-            vec4 src = vec4(clr.rgb * clr.a, clr.a);
-            final = src + final * (1.0 - src.a);
+            src = raw * vec4(vec3(1.0), smoothstep(-glyphFactor, glyphFactor, omfg_glyphDistance(GlyphData, outh, uv)));
         }
+
+        if (cmd.type == 5u)
+        {
+            OMFGCommandArgRadialGradient args = omfg_parseCmdArgRadialGradient(GlyphData, cmd);
+            // src = vec4(sdf_ellipse(vec2(args.x0, args.y0) - uv, vec2(args.r0x, args.r0y)) * 0.5 + 0.5);
+            float d0 = sdf_ellipse(vec2(args.x0, args.y0) - uv, vec2(args.r0x, args.r0y));
+            float d1 = sdf_ellipse(vec2(args.x1, args.y1) - uv, vec2(args.r1x, args.r1y));
+            float offset = d0 / (d0 - d1);
+            src.r = clamp(offset, 0.0, 1.0);
+            src.a = 1.0;
+        }
+        final = vec4(src.rgb * src.a, src.a) + final * (1.0 - src.a);
     }
 
     outColor = final;
