@@ -103,12 +103,15 @@ void main()
         if (cmd.type == 5u)
         {
             OMFGCommandArgRadialGradient args = omfg_parseCmdArgRadialGradient(GlyphData, cmd);
-            // src = vec4(sdf_ellipse(vec2(args.x0, args.y0) - uv, vec2(args.r0x, args.r0y)) * 0.5 + 0.5);
-            float d0 = sdf_ellipse(vec2(args.x0, args.y0) - uv, vec2(args.r0x, args.r0y));
-            float d1 = sdf_ellipse(vec2(args.x1, args.y1) - uv, vec2(args.r1x, args.r1y));
+            float d0 = sdf_ellipse(uv, vec2(args.x0, args.y0), vec2(args.r0x, args.r0y));
+            float d1 = sdf_ellipse(uv, vec2(args.x1, args.y1), vec2(args.r1x, args.r1y));
             float offset = d0 / (d0 - d1);
-            src.r = clamp(offset, 0.0, 1.0);
-            src.a = 1.0;
+
+            uint colorstopoff = omfg_parseObjectOffset(GlyphData, glyphId, glyphObjectTableOffset, args.object);
+            OMFGStopsHeader colorstops = omfg_parseStops(GlyphData, int(colorstopoff));
+            offset = omfg_applyExtent(offset, colorstops.extentType);
+
+            src = omfg_sampleStops(GlyphData, colorstops, offset, glyphColor);
         }
         final = vec4(src.rgb * src.a, src.a) + final * (1.0 - src.a);
     }
