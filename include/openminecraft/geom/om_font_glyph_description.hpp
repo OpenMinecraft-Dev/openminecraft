@@ -28,7 +28,9 @@ enum OMFontGlyphCommandType
     Image = 2,
     LinearGradient = 3,
     SweepGradient = 4,
-    RadialGradient = 5
+    RadialGradient = 5,
+    PushGroup = 6,
+    PopGroup = 7
 };
 struct OMFontGlyphCommand
 {
@@ -77,6 +79,11 @@ struct OMFontGlyphCommand
             float x1, y1;
             float r0x, r0y, r1x, r1y;
         } radialGradient;
+
+        struct
+        {
+            uint32_t mode;
+        } pushGroup;
     };
 };
 

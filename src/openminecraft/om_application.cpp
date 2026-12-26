@@ -259,12 +259,15 @@ auto OMApplication::entry() -> int
         }
         else if (args[1] == "pfont")
         {
+            geom::OMFontSet set;
             auto iff = std::make_shared<std::ifstream>(args[2]);
             auto fnt = std::make_shared<geom::OMFont>(*iff);
 
-            auto cp = std::atoi(args[3].c_str());
-            auto data = fnt->buildGlyph(cp);
+            set.fontList.push_back(fnt);
 
+            auto shp = set.shape(args[3]);
+
+            auto data = set.compileNew(shp[0]);
             std::ofstream ss("test.out");
             ss.write(reinterpret_cast<char *>(data.data()), sizeof(uint32_t) * data.size());
             ss.close();

@@ -499,6 +499,11 @@ auto OMFont::buildGlyph(int charcode, bool uni) -> std::vector<uint32_t>
             compiled.push_back(rawbits(cmd.radialGradient.r1x));
             compiled.push_back(rawbits(cmd.radialGradient.r1y));
             break;
+        case PushGroup:
+            compiled.push_back(cmd.pushGroup.mode);
+            break;
+        case PopGroup:
+            break;
         }
     }
     // [3] object table
@@ -795,17 +800,32 @@ void OMFont::buildGlyphInternal(uint32_t gly, void *desc)
             },
             nullptr, nullptr);
 
-        // groups, ignored
         {
             hb_paint_funcs_set_push_group_func(
-                paintfuncs, [](hb_paint_funcs_t *funcs, void *paint_data, void *user_data) {}, nullptr, nullptr);
+                paintfuncs,
+                [](hb_paint_funcs_t *funcs, void *paint_data, void *user_data) {
+                    OMFontGlyphCommand cmd;
+                    cmd.type = PushGroup;
+                    cmd.pushGroup.mode = static_cast<uint32_t>(HB_PAINT_COMPOSITE_MODE_SRC_OVER);
+                    glyphDesc(paint_data)->addCommand(cmd);
+                },
+                nullptr, nullptr);
             hb_paint_funcs_set_push_group_for_func(
                 paintfuncs,
-                [](hb_paint_funcs_t *funcs, void *paint_data, hb_paint_composite_mode_t mode, void *user_data) {},
+                [](hb_paint_funcs_t *funcs, void *paint_data, hb_paint_composite_mode_t mode, void *user_data) {
+                    OMFontGlyphCommand cmd;
+                    cmd.type = PushGroup;
+                    cmd.pushGroup.mode = static_cast<uint32_t>(mode);
+                    glyphDesc(paint_data)->addCommand(cmd);
+                },
                 nullptr, nullptr);
             hb_paint_funcs_set_pop_group_func(
                 paintfuncs,
-                [](hb_paint_funcs_t *funcs, void *paint_data, hb_paint_composite_mode_t mode, void *user_data) {},
+                [](hb_paint_funcs_t *funcs, void *paint_data, hb_paint_composite_mode_t mode, void *user_data) {
+                    OMFontGlyphCommand cmd;
+                    cmd.type = PopGroup;
+                    glyphDesc(paint_data)->addCommand(cmd);
+                },
                 nullptr, nullptr);
         }
     }

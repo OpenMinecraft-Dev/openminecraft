@@ -533,7 +533,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
 
     {
         auto chn = internal->fetchGlyphChannel(fontset.get());
-        auto shp = fontset->shape("☺")[0];
+        auto shp = fontset->shape("🇨🇳")[0];
 
         auto gly = chn->storeGlyph(shp);
         auto id = chn->request(5);
@@ -541,7 +541,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
         auto actual = chn->temporary(id);
         actual->color = glm::vec4{0.0, 0.0, 0.0, 1.0};
         actual->depth = 5;
-        actual->factor = 0.01;
+        actual->factor = 0.002;
         actual->glyphIndex = gly;
         actual->position = glm::vec4{0.0, 300.0, 250.0, 250.0};
         actual->scale = glm::vec4{1.0};

@@ -138,6 +138,8 @@ uint omfg_iterateCommand(in samplerBuffer gbuf, int offset, int endOffset, out O
     //   3: LinearGradient -> object, x0..y2                    (7)
     //   4: SweepGradient  -> object, x0, y0, startA, endA      (5)
     //   5: RadialGradient -> object, x0..y1, r0x..r1y          (9)
+    //   6: PushGroup      -> mode                              (1)
+    //   7: PopGroup       -> (none)                            (0)
     int payloadSize = 0;
     if (cmd.type == 0u)
         payloadSize = 3;
@@ -151,6 +153,8 @@ uint omfg_iterateCommand(in samplerBuffer gbuf, int offset, int endOffset, out O
         payloadSize = 5;
     else if (cmd.type == 5u)
         payloadSize = 9;
+    else if (cmd.type == 6u)
+        payloadSize = 1;
 
     cmd.nextOffset = cmd.payloadOffset + payloadSize;
 
@@ -158,6 +162,12 @@ uint omfg_iterateCommand(in samplerBuffer gbuf, int offset, int endOffset, out O
         return 0xffffffffu;
     return uint(cmd.nextOffset);
 }
+
+struct OMFGCommandArgLinearGradient
+{
+    int object;
+    float x0, y0, x1, y1, x2, y2;
+};
 
 struct OMFGCommandArgFillGlyph
 {
@@ -222,6 +232,20 @@ OMFGCommandArgRadialGradient omfg_parseCmdArgRadialGradient(in samplerBuffer gbu
     args.r0y = omfg_parseCmdArgf(gbuf, cmd, 6);
     args.r1x = omfg_parseCmdArgf(gbuf, cmd, 7);
     args.r1y = omfg_parseCmdArgf(gbuf, cmd, 8);
+
+    return args;
+}
+
+OMFGCommandArgLinearGradient omfg_parseCmdArgLinearGradient(in samplerBuffer gbuf, OMFGCommand cmd)
+{
+    OMFGCommandArgLinearGradient args;
+    args.object = omfg_parseCmdArgi(gbuf, cmd, 0);
+    args.x0 = omfg_parseCmdArgf(gbuf, cmd, 1);
+    args.y0 = omfg_parseCmdArgf(gbuf, cmd, 2);
+    args.x1 = omfg_parseCmdArgf(gbuf, cmd, 3);
+    args.y1 = omfg_parseCmdArgf(gbuf, cmd, 4);
+    args.x2 = omfg_parseCmdArgf(gbuf, cmd, 5);
+    args.y2 = omfg_parseCmdArgf(gbuf, cmd, 6);
 
     return args;
 }

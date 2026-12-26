@@ -121,6 +121,10 @@ void main()
             OMFGCommandArgFillColor args = omfg_parseCmdArgFillColor(GlyphData, cmd);
             src = omfg_resolveColor(args.color, args.isForeground, glyphColor);
         }
+        else if (cmd.type == 3u)
+        {
+            OMFGCommandArgLinearGradient args = omfg_parseCmdArgLinearGradient(GlyphData, cmd);
+        }
         else if (cmd.type == 5u)
         {
             OMFGCommandArgRadialGradient args = omfg_parseCmdArgRadialGradient(GlyphData, cmd);
