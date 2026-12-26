@@ -127,29 +127,31 @@ void main()
         else if (cmd.type == 3u)
         {
             OMFGCommandArgLinearGradient args = omfg_parseCmdArgLinearGradient(GlyphData, cmd);
+
             vec2 p0 = vec2(args.x0, args.y0);
             vec2 p1 = vec2(args.x1, args.y1);
             vec2 p2 = vec2(args.x2, args.y2);
 
-            // Projection axis p0 -> p1 (color line 0 -> 1)
-            vec2 axis = p1 - p0;
-            float L2 = dot(axis, axis);
+            // Affine frame: u-axis = P1-P0 (color line), v-axis = P2-P1 (tilt/lateral)
+            vec2 a = p1 - p0; // ax, ay
+            vec2 b = p2 - p1; // bx, by
+            float det = a.x * b.y - a.y * b.x;
 
             float offset;
-            if (L2 > 1e-8)
+            if (abs(det) > 1e-8)
             {
-                // Normal case: project (uv - p0) onto the axis
-                offset = dot(uv - p0, axis) / L2;
+                // Non-degenerate: solve X = P0 + t*a + s*b for t (uses P1 AND P2)
+                vec2 px = uv - p0;
+                offset = (px.x * b.y - px.y * b.x) / det;
             }
             else
             {
-                // Degenerate: p0 == p1, recover direction from p2
-                vec2 axis2 = p2 - p0;
-                float L22 = dot(axis2, axis2);
-                if (L22 > 1e-8)
-                    offset = dot(uv - p0, axis2) / L22;
+                // Degenerate (P0,P1,P2 collinear / P0==P1 / P1==P2): fall back to P0->P1 only
+                float L2 = dot(a, a);
+                if (L2 > 1e-8)
+                    offset = dot(uv - p0, a) / L2;
                 else
-                    offset = 0.0; // fully degenerate (p0 == p1 == p2)
+                    offset = 0.0; // fully degenerate axis (P0 == P1)
             }
 
             uint colorstopoff = omfg_parseObjectOffset(GlyphData, glyphId, glyphObjectTableOffset, args.object);
@@ -181,6 +183,7 @@ void main()
             omfg_stack_pop(st);
             continue;
         }
+
         src.a *= smoothstep(-glyphFactor, glyphFactor, clipSdf);
         src.rgb *= src.a;
 
