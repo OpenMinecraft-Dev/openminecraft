@@ -17,7 +17,7 @@ auto OMDemiurgeGlyphSdfChannel::storeGlyph(geom::OMFontSetShapeResult r) -> int
         return glyphOffsets[gid];
     }
 
-    auto gdata = fontSet->compileNew(r);
+    auto gdata = fontSet->compile(r);
     auto offset = glyphData.size();
     glyphData.insert(glyphData.end(), gdata.begin(), gdata.end());
 

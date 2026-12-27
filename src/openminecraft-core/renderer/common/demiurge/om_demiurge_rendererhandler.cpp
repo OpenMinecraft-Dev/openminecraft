@@ -1,22 +1,15 @@
 #include "openminecraft/renderer/common/demiurge/om_demiurge_rendererhandler.hpp"
 #include "openminecraft/renderer/common/demiurge/node/controls/om_demiurge_tooltip.hpp"
 #include "openminecraft/renderer/common/demiurge/om_demiurge_layer.hpp"
-#include <vector>
-#include <typeinfo>
 #include "openminecraft/geom/om_fontset.hpp"
-#include "openminecraft/geom/om_svg_structure.hpp"
 #include "openminecraft/renderer/common/basics/om_vertex_format.hpp"
-#include "openminecraft/renderer/common/demiurge/element/om_demiurge_element_channel.hpp"
 #include "openminecraft/renderer/common/demiurge/element/om_demiurge_element_roundedrect_channel.hpp"
-#include "openminecraft/renderer/common/demiurge/element/om_demiurge_element_textsdf_channel.hpp"
 #include "openminecraft/renderer/common/om_renderer_buffer.hpp"
 #include "openminecraft/renderer/common/om_renderer_pipeline.hpp"
-#include "openminecraft/renderer/common/om_renderer_shader.hpp"
 #include "openminecraft/renderer/common/om_renderer_texture.hpp"
 #include "openminecraft/renderer/common/wrap/om_renderer_temptarget.hpp"
 #include "openminecraft/renderer/om_renderer_layer.hpp"
 #include <array>
-#include <chrono>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -67,32 +60,12 @@ OMDemiurgeRendererHandler::~OMDemiurgeRendererHandler()
     sector.destroy();
     svg.destroy();
     shaderScene.destroy();
-    for (auto &p : fonts)
-    {
-        p.second->destroy();
-    }
     for (auto &p : glyphBuilders)
     {
         p.second->destroy();
     }
 
     delete middleTarget;
-}
-
-auto OMDemiurgeRendererHandler::fetchFontChannel(geom::OMFontSet *s)
-    -> std::shared_ptr<element::OMDemiurgeTextSdfChannel>
-{
-    if (fonts.count(s))
-    {
-        return fonts[s];
-    }
-
-    auto c = std::make_shared<element::OMDemiurgeTextSdfChannel>(this->renderer, [&]() -> void { recordTask(); }, s);
-    c->structureChanged = [this]() { structureDirty = true; };
-    c->reserve(2048);
-    c->init(uniformBuffer.getTag(), middleTarget->targetTagName());
-    fonts[s] = c;
-    return c;
 }
 
 auto OMDemiurgeRendererHandler::fetchGlyphChannel(geom::OMFontSet *s)
@@ -141,10 +114,6 @@ auto OMDemiurgeRendererHandler::currentLayerBounds() -> LayerBounds
     includeMax(svg);
     includeMax(shaderScene);
 
-    for (auto &p : fonts)
-    {
-        includeMax(*p.second);
-    }
     for (auto &p : glyphBuilders)
     {
         includeMax(*p.second);
@@ -178,10 +147,6 @@ void OMDemiurgeRendererHandler::recordTask(bool resize)
         svg.submitTask(task, layer);
         shaderScene.submitTask(task, layer);
 
-        for (auto &p : fonts)
-        {
-            p.second->submitTask(task, layer);
-        }
         for (auto &p : glyphBuilders)
         {
             p.second->submitTask(task, layer);
@@ -202,10 +167,6 @@ void OMDemiurgeRendererHandler::recordTask(bool resize)
             svg.submitTask(task, overlay);
             shaderScene.submitTask(task, overlay);
 
-            for (auto &p : fonts)
-            {
-                p.second->submitTask(task, overlay);
-            }
             for (auto &p : glyphBuilders)
             {
                 p.second->submitTask(task, overlay);
@@ -286,10 +247,6 @@ void OMDemiurgeRendererHandler::beforeFrame(openminecraft::util::OMTicker &ticke
         sector.update();
         svg.update();
         shaderScene.update();
-        for (auto &p : fonts)
-        {
-            p.second->update();
-        }
         for (auto &p : glyphBuilders)
         {
             p.second->update();

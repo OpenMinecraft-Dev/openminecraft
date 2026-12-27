@@ -148,81 +148,8 @@ auto OMFontSet::bound(std::vector<OMFontSetShapeResult> shaped) -> glm::vec2
     maxb.y = globalAsc - globalDesc + globalGap;
     return {maxb.x - shaped[0].position.x, maxb.y};
 }
-auto OMFontSet::compileNew(OMFontSetShapeResult r) -> std::vector<uint32_t>
+auto OMFontSet::compile(OMFontSetShapeResult r) -> std::vector<uint32_t>
 {
     return r.font->buildGlyph(r.glyphId, false);
-}
-
-// INFO: compiled glyph structure
-// Chunk 1: bounding box (4 floats)
-// Chunk 2: curve counts (n, 1 float)
-// Chunk 3: curve segment counts (n floats)
-// Chunk 4: curve begin points (2*n floats)
-// Chunk 5: curve data
-auto OMFontSet::compile(OMFontSetShapeResult r) -> std::vector<float>
-{
-    std::vector<glm::vec2> bufferData = {};
-    std::vector<glm::vec2> beginPoints = {};
-    std::vector<int> curves = {};
-    std::vector<float> finalData = {};
-
-    auto outline = r.font->buildOutline(r.glyphId, false);
-    auto ext = r.font->scale();
-
-    int vtxCount = 0;
-    glm::vec2 curr = {};
-    for (auto &ot : outline.operations)
-    {
-        switch (ot.type)
-
-        {
-        case geom::Move:
-            beginPoints.emplace_back(ot.target / ext);
-            break;
-        case geom::Line:
-            bufferData.emplace_back(ot.target / ext);
-            bufferData.emplace_back(INFINITY, INFINITY);
-            ++vtxCount;
-            break;
-        case geom::Cubic:
-            bufferData.emplace_back(ot.target / ext);
-            bufferData.emplace_back(approximateCubicToQuadratic(curr, ot.control1, ot.control2, ot.target) / ext);
-            ++vtxCount;
-            break;
-        case geom::Quadratic:
-            bufferData.emplace_back(ot.target / ext);
-            bufferData.emplace_back(ot.control1 / ext);
-            ++vtxCount;
-            break;
-        case geom::Close:
-            curves.push_back(vtxCount);
-            vtxCount = 0;
-            continue;
-        }
-
-        curr = ot.target / ext;
-    }
-    auto bbox = r.font->fetchBox(r.glyphId, false);
-    finalData.push_back(bbox.x);
-    finalData.push_back(bbox.y);
-    finalData.push_back(bbox.z);
-    finalData.push_back(bbox.w);
-    finalData.push_back(curves.size());
-    for (auto c : curves)
-    {
-        finalData.push_back(c);
-    }
-    for (auto p : beginPoints)
-    {
-        finalData.push_back(p.x);
-        finalData.push_back(p.y);
-    }
-    for (auto chunkData : bufferData)
-    {
-        finalData.push_back(chunkData.x);
-        finalData.push_back(chunkData.y);
-    }
-
-    return finalData;
 }
 } // namespace openminecraft::geom

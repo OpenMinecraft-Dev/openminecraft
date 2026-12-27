@@ -267,7 +267,7 @@ auto OMApplication::entry() -> int
 
             auto shp = set.shape(args[3]);
 
-            auto data = set.compileNew(shp[0]);
+            auto data = set.compile(shp[0]);
             std::ofstream ss("test.out");
             ss.write(reinterpret_cast<char *>(data.data()), sizeof(uint32_t) * data.size());
             ss.close();

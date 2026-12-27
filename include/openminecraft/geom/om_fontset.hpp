@@ -30,8 +30,7 @@ class OMFontSet
     // Pen advance width of the string (relative to the first glyph's ink),
     // including trailing spaces and advances that carry no visible ink.
     auto advance(std::string s) -> float;
-    auto compile(OMFontSetShapeResult) -> std::vector<float>;
-    auto compileNew(OMFontSetShapeResult) -> std::vector<uint32_t>;
+    auto compile(OMFontSetShapeResult) -> std::vector<uint32_t>;
     auto bound(std::vector<OMFontSetShapeResult>) -> glm::vec2;
 
     std::vector<std::shared_ptr<OMFont>> fontList;

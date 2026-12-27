@@ -10,7 +10,6 @@
 #include "openminecraft/renderer/common/demiurge/element/om_demiurge_element_roundedrect_channel.hpp"
 #include "openminecraft/renderer/common/demiurge/element/om_demiurge_element_sector_channel.hpp"
 #include "openminecraft/renderer/common/demiurge/element/om_demiurge_element_svg_channel.hpp"
-#include "openminecraft/renderer/common/demiurge/element/om_demiurge_element_textsdf_channel.hpp"
 #include "openminecraft/renderer/common/demiurge/om_demiurge_node.hpp"
 #include "openminecraft/renderer/common/om_renderer_buffer.hpp"
 #include "openminecraft/renderer/common/om_renderer_handler.hpp"
@@ -67,7 +66,6 @@ class OMDemiurgeRendererHandler : public OMRendererHandler
     element::OMDemiurgeSvgChannel svg;
     element::OMDemiurgeShaderSceneChannel shaderScene;
 
-    auto fetchFontChannel(geom::OMFontSet *) -> std::shared_ptr<element::OMDemiurgeTextSdfChannel>;
     auto fetchGlyphChannel(geom::OMFontSet *) -> std::shared_ptr<element::OMDemiurgeGlyphSdfChannel>;
 
     // Converts a logical (layout) clip rect into target pixels and stores it on the
@@ -109,7 +107,6 @@ class OMDemiurgeRendererHandler : public OMRendererHandler
     std::string name = "default";
 
   private:
-    std::unordered_map<geom::OMFontSet *, std::shared_ptr<element::OMDemiurgeTextSdfChannel>> fonts = {};
     std::unordered_map<geom::OMFontSet *, std::shared_ptr<element::OMDemiurgeGlyphSdfChannel>> glyphBuilders = {};
 
     log::OMLogger logger;
