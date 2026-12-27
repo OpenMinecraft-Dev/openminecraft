@@ -65,6 +65,56 @@ static auto codepointCount(const std::string &text) -> int
     return count;
 }
 
+static auto clusterBoundariesFor(const geom::OMFontSet *fontset, const std::string &text) -> std::vector<size_t>
+{
+    if (fontset != nullptr)
+    {
+        return fontset->clusterBoundaries(text);
+    }
+
+    std::vector<size_t> boundaries = {0};
+    for (size_t pos = 0; pos < text.size();)
+    {
+        pos = nextCodepoint(text, pos);
+        boundaries.push_back(pos);
+    }
+    return boundaries;
+}
+
+static auto prevCluster(const geom::OMFontSet *fontset, const std::string &text, size_t index) -> size_t
+{
+    if (index == 0)
+    {
+        return 0;
+    }
+
+    auto boundaries = clusterBoundariesFor(fontset, text);
+    auto it = std::lower_bound(boundaries.begin(), boundaries.end(), index);
+    if (it == boundaries.begin())
+    {
+        return 0;
+    }
+    return *(it - 1);
+}
+
+static auto nextCluster(const geom::OMFontSet *fontset, const std::string &text, size_t index) -> size_t
+{
+    if (index >= text.size())
+    {
+        return text.size();
+    }
+
+    auto boundaries = clusterBoundariesFor(fontset, text);
+    auto it = std::upper_bound(boundaries.begin(), boundaries.end(), index);
+    return it == boundaries.end() ? text.size() : *it;
+}
+
+static auto clusterCount(const geom::OMFontSet *fontset, const std::string &text) -> int
+{
+    auto boundaries = clusterBoundariesFor(fontset, text);
+    return static_cast<int>(boundaries.size() - 1);
+}
+
 OMDemiurgeTextInput::OMDemiurgeTextInput(geom::OMFontSet *fontset)
     : focusAmount(0.0f), disabledAmount(0.0f), backgroundColor(glm::vec4(0.12f, 0.12f, 0.15f, 0.6f)),
       textColor(glm::vec4(1.0f, 1.0f, 1.0f, 1.0f)), caretColor(glm::vec4(0.0f, 0.831f, 1.0f, 1.0f)),
@@ -161,14 +211,7 @@ auto OMDemiurgeTextInput::caretFromX(float x) -> size_t
         return 0;
     }
 
-    std::vector<size_t> boundaries;
-    boundaries.push_back(0);
-
-    for (size_t pos = 0; pos < text.size();)
-    {
-        pos = nextCodepoint(text, pos);
-        boundaries.push_back(pos);
-    }
+    const auto boundaries = clusterBoundariesFor(fontset, text);
 
     size_t best = 0;
     float bestDistance = std::abs(x);
@@ -212,8 +255,8 @@ auto OMDemiurgeTextInput::insertText(const std::string &value) -> bool
         return false;
     }
 
-    const int current = codepointCount(text);
-    const int incoming = codepointCount(filtered);
+    const int current = clusterCount(fontset, text);
+    const int incoming = clusterCount(fontset, filtered);
 
     if (current + incoming > maxLength)
     {
@@ -327,15 +370,6 @@ void OMDemiurgeTextInput::update()
     // Glyph advance positions, used for scrolling, culling and caret placement.
     // Must follow the composed display string (text + IME preview), otherwise the
     // culling slice indexes get out of sync and the composition disappears.
-    std::vector<size_t> boundaries;
-    boundaries.push_back(0);
-
-    for (size_t pos = 0; pos < display.size();)
-    {
-        pos = nextCodepoint(display, pos);
-        boundaries.push_back(pos);
-    }
-
     std::vector<float> glyphX;
     float textWidth = 0.0f;
     std::vector<geom::OMFontSetShapeResult> shaped;
@@ -405,15 +439,15 @@ void OMDemiurgeTextInput::update()
         first = std::min(first, shaped.size() - 1);
         last = std::min(last, shaped.size());
 
-        if (last <= first || first >= boundaries.size() - 1)
+        if (last <= first)
         {
             visible.clear();
         }
         else
         {
-            const size_t begin = boundaries[first];
-            const size_t end = boundaries[std::min(last, boundaries.size() - 1)];
-            visible = display.substr(begin, end - begin);
+            const size_t begin = std::min<size_t>(shaped[first].clusterBegin, visible.size());
+            const size_t end = std::min<size_t>(shaped[std::min(last, shaped.size()) - 1].clusterEnd, visible.size());
+            visible = end > begin ? display.substr(begin, end - begin) : std::string();
         }
 
         textOffset = glyphX[std::min(first, glyphX.size() - 1)] - scroll;
@@ -685,7 +719,7 @@ auto OMDemiurgeTextInput::processKeyDown(const OMDemiurgeEvent &event) -> OMDemi
                 }
                 else if (caret > 0)
                 {
-                    const size_t previous = prevCodepoint(text, caret);
+                    const size_t previous = prevCluster(fontset, text, caret);
                     text.erase(previous, caret - previous);
                     caret = previous;
                     selectionAnchor = caret;
@@ -702,7 +736,7 @@ auto OMDemiurgeTextInput::processKeyDown(const OMDemiurgeEvent &event) -> OMDemi
                 }
                 else if (caret < text.size())
                 {
-                    const size_t next = nextCodepoint(text, caret);
+                    const size_t next = nextCluster(fontset, text, caret);
                     text.erase(caret, next - caret);
                     blinkStart = std::chrono::steady_clock::now();
                     changed = true;
@@ -723,7 +757,7 @@ auto OMDemiurgeTextInput::processKeyDown(const OMDemiurgeEvent &event) -> OMDemi
                         selectionAnchor = caret;
                     }
 
-                    caret = prevCodepoint(text, caret);
+                    caret = prevCluster(fontset, text, caret);
                 }
 
                 if (!shift)
@@ -746,7 +780,7 @@ auto OMDemiurgeTextInput::processKeyDown(const OMDemiurgeEvent &event) -> OMDemi
                         selectionAnchor = caret;
                     }
 
-                    caret = nextCodepoint(text, caret);
+                    caret = nextCluster(fontset, text, caret);
                 }
 
                 if (!shift)

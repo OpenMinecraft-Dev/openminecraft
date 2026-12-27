@@ -46,6 +46,23 @@ auto OMFontSet::shape(std::string s) -> std::vector<OMFontSetShapeResult>
     bool rtl = false;
     std::vector<OMFontSetShapeResult> result;
 
+    std::vector<uint32_t> clusterStarts;
+    clusterStarts.reserve(glyphs.size());
+    for (const auto &g : glyphs)
+    {
+        if (g.cluster <= s.size())
+        {
+            clusterStarts.push_back(g.cluster);
+        }
+    }
+    std::sort(clusterStarts.begin(), clusterStarts.end());
+    clusterStarts.erase(std::unique(clusterStarts.begin(), clusterStarts.end()), clusterStarts.end());
+
+    auto clusterEndFor = [&](uint32_t begin) -> uint32_t {
+        auto it = std::upper_bound(clusterStarts.begin(), clusterStarts.end(), begin);
+        return it == clusterStarts.end() ? static_cast<uint32_t>(s.size()) : *it;
+    };
+
     glm::vec2 penpos(0.0f);
     for (auto &g : glyphs)
     {
@@ -66,13 +83,78 @@ auto OMFontSet::shape(std::string s) -> std::vector<OMFontSetShapeResult>
         float w = right - left;
         float h = bottom - top;
 
-        result.emplace_back(OMFontSetShapeResult{g.font, g.fontId, g.glyphId, glm::vec2(x, y), glm::vec2(w, h)});
+        const uint32_t clusterBegin = std::min<uint32_t>(g.cluster, static_cast<uint32_t>(s.size()));
+        const uint32_t clusterEnd = clusterEndFor(clusterBegin);
+        result.emplace_back(OMFontSetShapeResult{g.font, g.fontId, g.glyphId, glm::vec2(x, y), glm::vec2(w, h),
+                                                 clusterBegin, clusterEnd});
 
         penpos.x += g.advancex;
         penpos.y += g.advancey;
     }
 
     return result;
+}
+
+auto OMFontSet::clusterBoundaries(const std::string &s) const -> std::vector<size_t>
+{
+    std::vector<size_t> boundaries = {0};
+    if (s.empty())
+    {
+        return boundaries;
+    }
+
+    auto glyphs = resolveGlyphs(fontList, s);
+    std::vector<uint32_t> clusters;
+    clusters.reserve(glyphs.size());
+    for (const auto &g : glyphs)
+    {
+        if (g.cluster <= s.size())
+        {
+            clusters.push_back(g.cluster);
+        }
+    }
+    std::sort(clusters.begin(), clusters.end());
+    clusters.erase(std::unique(clusters.begin(), clusters.end()), clusters.end());
+
+    if (clusters.empty())
+    {
+        // No shaped glyphs at all: keep editing usable at UTF-8 codepoint
+        // boundaries instead of collapsing the whole string into one cluster.
+        for (size_t pos = 0; pos < s.size();)
+        {
+            ++pos;
+            while (pos < s.size() && (static_cast<unsigned char>(s[pos]) & 0xC0) == 0x80)
+            {
+                ++pos;
+            }
+            boundaries.push_back(pos);
+        }
+        return boundaries;
+    }
+
+    for (auto c : clusters)
+    {
+        if (c > 0 && c < s.size())
+        {
+            boundaries.push_back(c);
+        }
+    }
+    boundaries.push_back(s.size());
+
+    // Text editors treat a newline as an independently removable character
+    // even if a font returns no glyph/cluster for it.
+    for (size_t i = 0; i < s.size(); ++i)
+    {
+        if (s[i] == '\n')
+        {
+            boundaries.push_back(i);
+            boundaries.push_back(i + 1);
+        }
+    }
+
+    std::sort(boundaries.begin(), boundaries.end());
+    boundaries.erase(std::unique(boundaries.begin(), boundaries.end()), boundaries.end());
+    return boundaries;
 }
 
 auto OMFontSet::advance(std::string s) -> float

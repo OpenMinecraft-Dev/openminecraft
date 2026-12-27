@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iostream>
 #include <limits>
 
 using namespace openminecraft::renderer::common::animation;
@@ -65,6 +66,56 @@ static auto codepointCount(const std::string &text) -> int
     }
 
     return count;
+}
+
+static auto clusterBoundariesFor(const geom::OMFontSet *fontset, const std::string &text) -> std::vector<size_t>
+{
+    if (fontset != nullptr)
+    {
+        return fontset->clusterBoundaries(text);
+    }
+
+    std::vector<size_t> boundaries = {0};
+    for (size_t pos = 0; pos < text.size();)
+    {
+        pos = nextCodepoint(text, pos);
+        boundaries.push_back(pos);
+    }
+    return boundaries;
+}
+
+static auto prevCluster(const geom::OMFontSet *fontset, const std::string &text, size_t index) -> size_t
+{
+    if (index == 0)
+    {
+        return 0;
+    }
+
+    auto boundaries = clusterBoundariesFor(fontset, text);
+    auto it = std::lower_bound(boundaries.begin(), boundaries.end(), index);
+    if (it == boundaries.begin())
+    {
+        return 0;
+    }
+    return *(it - 1);
+}
+
+static auto nextCluster(const geom::OMFontSet *fontset, const std::string &text, size_t index) -> size_t
+{
+    if (index >= text.size())
+    {
+        return text.size();
+    }
+
+    auto boundaries = clusterBoundariesFor(fontset, text);
+    auto it = std::upper_bound(boundaries.begin(), boundaries.end(), index);
+    return it == boundaries.end() ? text.size() : *it;
+}
+
+static auto clusterCount(const geom::OMFontSet *fontset, const std::string &text) -> int
+{
+    auto boundaries = clusterBoundariesFor(fontset, text);
+    return static_cast<int>(boundaries.size() - 1);
 }
 
 static constexpr int LinePoolSize = 32;
@@ -261,8 +312,13 @@ auto OMDemiurgeTextEdit::moveVertical(int direction) -> void
     size_t best = start;
     float bestDistance = std::abs(targetX);
 
-    for (size_t pos = start; pos <= end; pos = nextCodepoint(text, pos))
+    const auto boundaries = clusterBoundariesFor(fontset, text);
+    for (size_t pos : boundaries)
     {
+        if (pos < start || pos > end)
+        {
+            continue;
+        }
         const float x = fontset->advance(text.substr(start, pos - start)) * static_cast<float>(textHeight);
         const float distance = std::abs(targetX - x);
 
@@ -270,11 +326,6 @@ auto OMDemiurgeTextEdit::moveVertical(int direction) -> void
         {
             bestDistance = distance;
             best = pos;
-        }
-
-        if (pos == end)
-        {
-            break;
         }
     }
 
@@ -308,8 +359,13 @@ auto OMDemiurgeTextEdit::caretFromPointer(float x, float y) -> size_t
     size_t best = start;
     float bestDistance = std::abs(x);
 
-    for (size_t pos = start; pos <= end; pos = nextCodepoint(text, pos))
+    const auto boundaries = clusterBoundariesFor(fontset, text);
+    for (size_t pos : boundaries)
     {
+        if (pos < start || pos > end)
+        {
+            continue;
+        }
         const float posX = fontset->advance(text.substr(start, pos - start)) * static_cast<float>(textHeight);
         const float distance = std::abs(x - posX);
 
@@ -317,11 +373,6 @@ auto OMDemiurgeTextEdit::caretFromPointer(float x, float y) -> size_t
         {
             bestDistance = distance;
             best = pos;
-        }
-
-        if (pos == end)
-        {
-            break;
         }
     }
 
@@ -345,7 +396,7 @@ auto OMDemiurgeTextEdit::insertText(const std::string &value) -> bool
         return false;
     }
 
-    if (codepointCount(text) + codepointCount(filtered) > maxLength)
+    if (clusterCount(fontset, text) + clusterCount(fontset, filtered) > maxLength)
     {
         return false;
     }
@@ -666,20 +717,12 @@ void OMDemiurgeTextEdit::update()
             first = std::min(first, shaped.size() - 1);
             last = std::min(last, shaped.size());
 
-            std::vector<size_t> boundaries;
-            boundaries.push_back(0);
-
-            for (size_t pos = 0; pos < lineText.size();)
-            {
-                pos = nextCodepoint(lineText, pos);
-                boundaries.push_back(pos);
-            }
-
             if (last > first)
             {
-                const size_t begin = boundaries[std::min(first, boundaries.size() - 1)];
-                const size_t end = boundaries[std::min(last, boundaries.size() - 1)];
-                visible = lineText.substr(begin, end - begin);
+                const size_t begin = std::min<size_t>(shaped[first].clusterBegin, lineText.size());
+                const size_t end =
+                    std::min<size_t>(shaped[std::min(last, shaped.size()) - 1].clusterEnd, lineText.size());
+                visible = end > begin ? lineText.substr(begin, end - begin) : std::string();
                 offsetX = glyphX[std::min(first, glyphX.size() - 1)] - scrollX;
             }
             else
@@ -861,7 +904,7 @@ auto OMDemiurgeTextEdit::processKeyDown(const OMDemiurgeEvent &event) -> OMDemiu
                 }
                 else if (caret > 0)
                 {
-                    const size_t previous = prevCodepoint(text, caret);
+                    const size_t previous = prevCluster(fontset, text, caret);
                     text.erase(previous, caret - previous);
                     caret = previous;
                     selectionAnchor = caret;
@@ -876,7 +919,7 @@ auto OMDemiurgeTextEdit::processKeyDown(const OMDemiurgeEvent &event) -> OMDemiu
                 }
                 else if (caret < text.size())
                 {
-                    const size_t next = nextCodepoint(text, caret);
+                    const size_t next = nextCluster(fontset, text, caret);
                     text.erase(caret, next - caret);
                     blinkStart = std::chrono::steady_clock::now();
                     changed = true;
@@ -895,7 +938,7 @@ auto OMDemiurgeTextEdit::processKeyDown(const OMDemiurgeEvent &event) -> OMDemiu
                         selectionAnchor = caret;
                     }
 
-                    caret = prevCodepoint(text, caret);
+                    caret = prevCluster(fontset, text, caret);
                 }
 
                 if (!shift)
@@ -918,7 +961,7 @@ auto OMDemiurgeTextEdit::processKeyDown(const OMDemiurgeEvent &event) -> OMDemiu
                         selectionAnchor = caret;
                     }
 
-                    caret = nextCodepoint(text, caret);
+                    caret = nextCluster(fontset, text, caret);
                 }
 
                 if (!shift)
@@ -998,7 +1041,7 @@ auto OMDemiurgeTextEdit::processKeyDown(const OMDemiurgeEvent &event) -> OMDemiu
                 break;
             case SDLK_RETURN:
             case SDLK_KP_ENTER: {
-                if (deleteSelection() || codepointCount(text) < maxLength)
+                if (deleteSelection() || clusterCount(fontset, text) < maxLength)
                 {
                     text.insert(caret, "\n");
                     ++caret;
