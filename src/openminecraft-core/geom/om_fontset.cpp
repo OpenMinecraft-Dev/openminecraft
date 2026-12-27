@@ -63,6 +63,12 @@ auto OMFontSet::shape(std::string s) -> std::vector<OMFontSetShapeResult>
         return it == clusterStarts.end() ? static_cast<uint32_t>(s.size()) : *it;
     };
 
+    float lineAscender = 0.0f;
+    for (const auto &f : fontList)
+    {
+        lineAscender = std::max(lineAscender, f->metrics(rtl).x);
+    }
+
     glm::vec2 penpos(0.0f);
     for (auto &g : glyphs)
     {
@@ -78,10 +84,18 @@ auto OMFontSet::shape(std::string s) -> std::vector<OMFontSetShapeResult>
 
         auto mes = g.font->metrics(rtl);
 
+        const float emH = mes.x - mes.y;
+        const float bboxH = bottom - top;
+        const bool fillEmbox = (bboxH >= emH - 0.02f) && (top >= 0.0f);
+        const float originY = fillEmbox ? mes.y : 0.0f;
+        const float inkTop = bottom + originY;
+        const float inkBot = top + originY;
+
+        const float baseline = penpos.y + lineAscender;
         float x = penpos.x + g.offsetx + left;
-        float y = penpos.y + g.offsety - bottom + mes.x;
+        float y = baseline + g.offsety - inkTop;
         float w = right - left;
-        float h = bottom - top;
+        float h = inkTop - inkBot;
 
         const uint32_t clusterBegin = std::min<uint32_t>(g.cluster, static_cast<uint32_t>(s.size()));
         const uint32_t clusterEnd = clusterEndFor(clusterBegin);

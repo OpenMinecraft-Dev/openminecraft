@@ -49,23 +49,8 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
 
     auto rawfile1 = vfs::fsfetch("/bootassets/openminecraft-renderer/font/MapleMono-NF-Regular.ttf");
     fontset->fontList.push_back(std::make_shared<geom::OMFont>(*rawfile1.get()));
-    auto rawfile2 = vfs::fsfetch("/bootassets/openminecraft-renderer/font/Noto-COLRv1.ttf");
+    auto rawfile2 = vfs::fsfetch("/bootassets/openminecraft-renderer/font/Noto-3D-192.ttf");
     fontset->fontList.push_back(std::make_shared<geom::OMFont>(*rawfile2.get()));
-
-    {
-        for (const char *probe : {"A\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7",
-                                  "\xF0\x9F\x87\xA8\xF0\x9F\x87\xA6", "e\xCC\x81x", "hello"})
-        {
-            std::string ps(probe);
-            auto b = fontset->clusterBoundaries(ps);
-            std::fprintf(stderr, "[cluster] len=%zu boundaries=", ps.size());
-            for (auto v : b) std::fprintf(stderr, "%zu,", v);
-            auto sh = fontset->shape(ps);
-            std::fprintf(stderr, " glyphs=%zu ranges=", sh.size());
-            for (auto &g : sh) std::fprintf(stderr, "[%u,%u],", g.clusterBegin, g.clusterEnd);
-            std::fprintf(stderr, "\n");
-        }
-    }
 
     node::controls::OMDemiurgeTooltip::instance().setFontSet(fontset.get());
     dialog = std::make_shared<node::controls::OMDemiurgeDialog>(fontset.get());
