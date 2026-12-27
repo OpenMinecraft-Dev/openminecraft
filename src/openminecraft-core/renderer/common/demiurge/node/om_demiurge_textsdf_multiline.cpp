@@ -252,7 +252,7 @@ auto OMDemiurgeTextSdfMultilineNode::submit(OMDemiurgeRendererHandler *handler, 
     if (stylesStorage.isModified())
     {
         const auto layoutBound = stylesStorage.get<OMDemiurgeRect>("layoutBound", OMDemiurgeRect{});
-        const auto ch = handler->fetchFontChannel(set);
+        const auto ch = handler->fetchGlyphChannel(set);
         const auto th = static_cast<float>(stylesStorage.get<int>("textHeight", 12));
 
         size_t total = 0;
@@ -312,7 +312,7 @@ auto OMDemiurgeTextSdfMultilineNode::submit(OMDemiurgeRendererHandler *handler, 
     if (!glyphIds.empty())
     {
         auto clip = resolveClipBound();
-        auto ch = handler->fetchFontChannel(set);
+        auto ch = handler->fetchGlyphChannel(set);
 
         for (auto id : glyphIds)
         {
@@ -332,7 +332,7 @@ auto OMDemiurgeTextSdfMultilineNode::remove() -> void
     {
         for (auto r : glyphIds)
         {
-            handler->fetchFontChannel(set)->remove(r);
+            handler->fetchGlyphChannel(set)->remove(r);
         }
     }
 

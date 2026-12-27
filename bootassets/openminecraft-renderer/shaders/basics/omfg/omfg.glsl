@@ -75,10 +75,9 @@ int omfg_commandStart(int glyphStartTexel)
 {
     return glyphStartTexel + 7;
 }
-// Command region end (relative to glyph start). Equals object table offset.
-int omfg_commandEnd(in OMFGMetadata meta)
+int omfg_commandEnd(in OMFGMetadata meta, int glyphStartTexel)
 {
-    return int(meta.objectTableOffset);
+    return glyphStartTexel + int(meta.objectTableOffset);
 }
 
 // ============================================================
@@ -99,7 +98,7 @@ uint omfg_parseObjectOffset(in samplerBuffer gbuf, int glyphStartTexel, uint obj
     if (uint(objid) >= count)
         return 0xffffffffu;
 
-    return floatBitsToUint(texelFetch(gbuf, baseOffset + 1 + objid).r);
+    return uint(glyphStartTexel) + floatBitsToUint(texelFetch(gbuf, baseOffset + 1 + objid).r);
 }
 
 // ============================================================
@@ -445,14 +444,16 @@ bool omfg_iterateStop(in samplerBuffer gbuf, int stopsBase, int idx, int count, 
 // This is the INVERSE of the cumulative local->world transform, so that
 // shader code can sample SDF / gradient at the correct local coordinate:
 //     vec2 local_p = (M_inv * vec3(world_p, 1.0)).xy;
-mat3 omfg_parseTransform(in samplerBuffer gbuf, int transformOffset)
+mat3 omfg_parseTransform(in samplerBuffer gbuf, int glyphStartTexel, int transformOffset)
 {
-    float xx = texelFetch(gbuf, transformOffset + 0).r;
-    float yx = texelFetch(gbuf, transformOffset + 1).r;
-    float dx = texelFetch(gbuf, transformOffset + 2).r;
-    float xy = texelFetch(gbuf, transformOffset + 3).r;
-    float yy = texelFetch(gbuf, transformOffset + 4).r;
-    float dy = texelFetch(gbuf, transformOffset + 5).r;
+    // Transform offsets in the command table are relative to the glyph start.
+    int base = glyphStartTexel + transformOffset;
+    float xx = texelFetch(gbuf, base + 0).r;
+    float yx = texelFetch(gbuf, base + 1).r;
+    float dx = texelFetch(gbuf, base + 2).r;
+    float xy = texelFetch(gbuf, base + 3).r;
+    float yy = texelFetch(gbuf, base + 4).r;
+    float dy = texelFetch(gbuf, base + 5).r;
 
     // mat3() takes column-major args:
     //   col0 = (xx, yx, 0)

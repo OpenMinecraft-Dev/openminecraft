@@ -39,12 +39,16 @@ void main()
     gl_Position = vec4(geom_toNdc(screenPos, ubo.width, ubo.height), geom_zOrderDepth(inGlyphDepth), 1.0);
 
     OMFGMetadata metadata = omfg_parseMetadata(GlyphData, inGlyphId);
-    glyphUv = vec2(inPosition.x, 1 - inPosition.y);
     glyphBbox = metadata.bbox;
+    // OMFG outlines are stored in glyph-bbox coordinates, not in 0..1 quad UV.
+    // Mapping the quad through the bbox (as textsdf.vert does) is required;
+    // otherwise only a glyph whose bbox happens to cover most of 0..1 works
+    // and every other glyph samples the wrong SDF region.
+    glyphUv = metadata.bbox.xz + vec2(inPosition.x, 1 - inPosition.y) * (metadata.bbox.yw - metadata.bbox.xz);
     glyphFactor = inGlyphFactor;
     glyphId = inGlyphId;
     glyphObjectTableOffset = metadata.objectTableOffset;
-    glyphCommandEnd = omfg_commandEnd(metadata);
+    glyphCommandEnd = omfg_commandEnd(metadata, inGlyphId);
     glyphColor = inGlyphColor;
 }
 #endif
@@ -89,7 +93,7 @@ void main()
         OMFGCommand cmd;
         cmdoffset = int(omfg_iterateCommand(GlyphData, cmdoffset, int(glyphCommandEnd), cmd));
 
-        mat3 invTransform = omfg_parseTransform(GlyphData, cmd.transformOffset);
+        mat3 invTransform = omfg_parseTransform(GlyphData, glyphId, cmd.transformOffset);
         vec2 uv = omfg_applyInverse(invTransform, glyphUv);
 
         float clipSdf = 1e9;

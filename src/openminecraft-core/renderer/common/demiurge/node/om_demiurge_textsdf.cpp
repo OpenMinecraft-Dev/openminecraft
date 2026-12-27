@@ -1,6 +1,7 @@
 #include <utility>
 #include <cmath>
 #include <algorithm>
+#include <cstdio>
 
 #include "openminecraft/renderer/common/demiurge/node/om_demiurge_textsdf.hpp"
 #include "glm/common.hpp"
@@ -38,7 +39,7 @@ auto OMDemiurgeTextSdfNode::submit(OMDemiurgeRendererHandler *handler, uint32_t 
 
         auto text = stylesStorage.get<std::string>("text", "");
         auto &s = shapeResult;
-        auto ch = handler->fetchFontChannel(set);
+        auto ch = handler->fetchGlyphChannel(set);
 
         if (s.size() > glyphIds.size())
         {
@@ -85,7 +86,7 @@ auto OMDemiurgeTextSdfNode::submit(OMDemiurgeRendererHandler *handler, uint32_t 
     if (!glyphIds.empty())
     {
         auto clip = resolveClipBound();
-        auto ch = handler->fetchFontChannel(set);
+        auto ch = handler->fetchGlyphChannel(set);
 
         for (auto id : glyphIds)
         {
@@ -105,7 +106,7 @@ auto OMDemiurgeTextSdfNode::remove() -> void
     {
         for (auto r : glyphIds)
         {
-            handler->fetchFontChannel(set)->remove(r);
+            handler->fetchGlyphChannel(set)->remove(r);
         }
     }
 

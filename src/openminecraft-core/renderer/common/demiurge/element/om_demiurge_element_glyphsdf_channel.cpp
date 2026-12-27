@@ -5,6 +5,7 @@
 #include "openminecraft/renderer/common/om_renderer_shader.hpp"
 #include <ios>
 #include <iostream>
+#include <cstdio>
 
 namespace openminecraft::renderer::common::demiurge::element
 {
