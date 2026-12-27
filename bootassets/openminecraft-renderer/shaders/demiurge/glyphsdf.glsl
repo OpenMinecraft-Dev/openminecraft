@@ -130,7 +130,9 @@ void main()
         }
         else if (cmd.type == 2u)
         {
-            src = vec4(vec3(uv, 0.0), 1.0);
+            src = vec4(vec3(uv - vec2(0.0, glyphBbox.z), 0.0), 1.0);
+            src.r = pow(src.r, 2.2);
+            src.g = pow(src.g, 2.2);
             clipSdf = 1.0;
         }
         else if (cmd.type == 3u)

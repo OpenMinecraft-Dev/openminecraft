@@ -69,29 +69,51 @@ auto OMFontSet::shape(std::string s) -> std::vector<OMFontSetShapeResult>
         lineAscender = std::max(lineAscender, f->metrics(rtl).x);
     }
 
-    glm::vec2 penpos(0.0f);
-    for (auto &g : glyphs)
+    std::vector<glm::vec4> boxes(glyphs.size(), glm::vec4(0.0f));
+    std::vector<float> originYs(glyphs.size(), 0.0f);
+    float baseline = lineAscender;
+
+    for (size_t i = 0; i < glyphs.size(); ++i)
     {
+        auto &g = glyphs[i];
         if (g.glyphId == 0x0)
         {
             continue;
         }
-        auto bbox = g.font->fetchBox(g.glyphId, false);
-        float left = bbox.x;
-        float right = bbox.y;
-        float top = bbox.z;
-        float bottom = bbox.w;
 
+        auto bbox = g.font->fetchBox(g.glyphId, false);
         auto mes = g.font->metrics(rtl);
 
         const float emH = mes.x - mes.y;
-        const float bboxH = bottom - top;
-        const bool fillEmbox = (bboxH >= emH - 0.02f) && (top >= 0.0f);
+        const float bboxH = bbox.w - bbox.z;
+        const bool fillEmbox = (bboxH >= emH - 0.02f) && (bbox.z >= 0.0f);
         const float originY = fillEmbox ? mes.y : 0.0f;
+        const float inkTop = bbox.w + originY;
+
+        boxes[i] = bbox;
+        originYs[i] = originY;
+        baseline = std::max(baseline, inkTop);
+    }
+
+    glm::vec2 penpos(0.0f);
+    for (size_t i = 0; i < glyphs.size(); ++i)
+    {
+        auto &g = glyphs[i];
+        if (g.glyphId == 0x0)
+        {
+            continue;
+        }
+
+        const glm::vec4 bbox = boxes[i];
+        const float left = bbox.x;
+        const float right = bbox.y;
+        const float top = bbox.z;
+        const float bottom = bbox.w;
+
+        const float originY = originYs[i];
         const float inkTop = bottom + originY;
         const float inkBot = top + originY;
 
-        const float baseline = penpos.y + lineAscender;
         float x = penpos.x + g.offsetx + left;
         float y = baseline + g.offsety - inkTop;
         float w = right - left;
@@ -236,14 +258,16 @@ auto OMFontSet::bound(std::vector<OMFontSetShapeResult> shaped) -> glm::vec2
     float globalGap = 0.0f;
     for (auto &f : fontList)
     {
-        auto met = fontList[0]->metrics(false);
+        auto met = f->metrics(false);
         globalAsc = std::max(globalAsc, met.x);
         globalDesc = std::max(globalDesc, met.y);
         globalGap = std::max(globalGap, met.z);
     }
-    maxb.y = globalAsc - globalDesc + globalGap;
+
+    maxb.y = std::max(maxb.y, globalAsc - globalDesc + globalGap);
     return {maxb.x - shaped[0].position.x, maxb.y};
 }
+
 auto OMFontSet::compile(OMFontSetShapeResult r) -> std::vector<uint32_t>
 {
     return r.font->buildGlyph(r.glyphId, false);
