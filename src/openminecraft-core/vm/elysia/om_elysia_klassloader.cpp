@@ -30,7 +30,7 @@ OMElysiaKlassloader::OMElysiaKlassloader(OMElysium *elysium) : elysium(elysium),
 {
     loadedClasses = std::make_shared<std::map<binary::hash::hash_t, OMElysiaKlass *>>();
 
-    constexpr auto path = "/home/coder2/Downloads/jdk8u482-b08-jre/lib/rt_compressed.jar";
+    constexpr auto path = "/Users/coder2/rt.jar";
     if (std::filesystem::exists(std::filesystem::path(path)))
     {
         vfs::fsmountZipArchive(std::make_shared<std::ifstream>(path, std::ios::binary), "/jvm");
