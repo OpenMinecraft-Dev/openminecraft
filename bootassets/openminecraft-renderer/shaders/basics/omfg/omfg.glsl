@@ -381,7 +381,7 @@ OMFGImageHeader omfg_parseImage(in samplerBuffer gbuf, int objOffset)
 // linear index is computed as `y * width + x`.
 //
 // `width` and `height` come from OMFGImageHeader.
-/*bool omfg_fetchImagePixel(in samplerBuffer gbuf, int pixelsBase, int width, int height, int x, int y, out vec4 rgba)
+bool omfg_fetchImagePixel(in samplerBuffer gbuf, int pixelsBase, int width, int height, int x, int y, out vec4 rgba)
 {
     if (x < 0 || x >= width || y < 0 || y >= height)
     {
@@ -390,12 +390,38 @@ OMFGImageHeader omfg_parseImage(in samplerBuffer gbuf, int objOffset)
     }
 
     int idx = y * width + x;
-    uint packed = floatBitsToUint(texelFetch(gbuf, pixelsBase + idx).r);
+    uint raw = floatBitsToUint(texelFetch(gbuf, pixelsBase + idx).r);
 
-    rgba = vec4(float((packed >> 24) & 0xffu) / 255.0, float((packed >> 16) & 0xffu) / 255.0,
-                float((packed >> 8) & 0xffu) / 255.0, float(packed & 0xffu) / 255.0);
+    rgba = vec4(float((raw >> 24) & 0xffu) / 255.0, float((raw >> 16) & 0xffu) / 255.0,
+                float((raw >> 8) & 0xffu) / 255.0, float(raw & 0xffu) / 255.0);
     return true;
-}*/
+}
+
+vec4 omfg_sampleImage(in samplerBuffer gbuf, int pixelsBase, int width, int height, vec2 uv)
+{
+    if (width <= 0 || height <= 0)
+        return vec4(0.0);
+
+    vec2 p = uv * vec2(float(width), float(height)) - vec2(0.5);
+
+    p = clamp(p, vec2(0.0), vec2(float(width - 1), float(height - 1)));
+
+    vec2 base = floor(p);
+    vec2 f = p - base;
+
+    int x0 = int(base.x);
+    int y0 = int(base.y);
+
+    vec4 c00, c10, c01, c11;
+    omfg_fetchImagePixel(gbuf, pixelsBase, width, height, x0, y0, c00);
+    omfg_fetchImagePixel(gbuf, pixelsBase, width, height, x0 + 1, y0, c10);
+    omfg_fetchImagePixel(gbuf, pixelsBase, width, height, x0, y0 + 1, c01);
+    omfg_fetchImagePixel(gbuf, pixelsBase, width, height, x0 + 1, y0 + 1, c11);
+
+    vec4 topRow = mix(c00, c10, f.x);
+    vec4 botRow = mix(c01, c11, f.x);
+    return mix(topRow, botRow, f.y);
+}
 
 // ============================================================
 // Object: Stops (tag 3)

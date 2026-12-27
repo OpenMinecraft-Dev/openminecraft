@@ -130,10 +130,14 @@ void main()
         }
         else if (cmd.type == 2u)
         {
-            src = vec4(vec3(uv - vec2(0.0, glyphBbox.z), 0.0), 1.0);
-            src.r = pow(src.r, 2.2);
-            src.g = pow(src.g, 2.2);
-            clipSdf = 1.0;
+            int object = omfg_parseCmdArgi(GlyphData, cmd, 0);
+            uint imgoff = omfg_parseObjectOffset(GlyphData, glyphId, glyphObjectTableOffset, object);
+
+            OMFGImageHeader img = omfg_parseImage(GlyphData, int(imgoff));
+
+            vec2 uva = (uv - vec2(0.0, glyphBbox.z));
+            uva.y = 1.0 - uva.y;
+            src = omfg_sampleImage(GlyphData, img.pixelsBase, img.width, img.height, uva);
         }
         else if (cmd.type == 3u)
         {
