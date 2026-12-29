@@ -73,6 +73,47 @@ uniform ScreenData
 ubo;
 uniform samplerBuffer GlyphData;
 
+// ---------------------------------------------------------------------------
+// 子像素 AA —— 仅用于 cmd.type == 0u（outline / fill glyph）
+// ---------------------------------------------------------------------------
+
+// 单个 SDF 距离 -> 覆盖率
+float omfg_coverage1(float dist, float halfWidth)
+{
+    return smoothstep(-halfWidth, halfWidth, dist);
+}
+
+// 子像素覆盖率：R / G / B 对应屏幕 x 方向三个子像素位置。
+// dFdx(dist) = 沿屏幕 x 每前进 1 像素，距离场变化量，
+// 所以 1/3 像素偏移 = dFdx(dist) / 3，一次 SDF 求值即得三个覆盖率。
+vec3 omfg_subpixelCoverage(float dist, float minHalfWidth)
+{
+    float gx = dFdx(dist);
+    float gy = dFdy(dist);
+    float g = length(vec2(gx, gy));       // 每像素距离变化量的模
+    float w = max(0.5 * g, minHalfWidth); // 半过渡带 ≈ 0.5 像素，minHalfWidth 兜底
+    float third = (g > 1e-8) ? gx * (1.0 / 3.0) : 0.0;
+
+    float cL = omfg_coverage1(dist + third, w); // 左侧子像素
+    float cM = omfg_coverage1(dist, w);         // 中间子像素
+    float cR = omfg_coverage1(dist - third, w); // 右侧子像素
+
+#ifndef OMFG_SUBPIXEL_ORDER
+#define OMFG_SUBPIXEL_ORDER 0
+#endif
+#if OMFG_SUBPIXEL_ORDER == 1
+    return vec3(cR, cM, cL); // BGR 面板
+#else
+    return vec3(cL, cM, cR); // RGB 面板
+#endif
+}
+
+// 灰度覆盖率（其余命令与 clip 仍用它，保持原行为）
+float omfg_grayCoverage(float dist, float halfWidth)
+{
+    return smoothstep(-halfWidth, halfWidth, dist);
+}
+
 void main()
 {
     float unused = ubo.width;
@@ -96,6 +137,9 @@ void main()
         mat3 invTransform = omfg_parseTransform(GlyphData, glyphId, cmd.transformOffset);
         vec2 uv = omfg_applyInverse(invTransform, glyphUv);
 
+        // AA 半宽：由 uv 的屏幕空间导数换算 1 像素，glyphFactor 兜底
+        float aaWidth = max(max(fwidth(uv.x), fwidth(uv.y)) * 0.5, glyphFactor);
+
         float clipSdf = 1e9;
         for (int i = 0; i < int(cmd.clipCount); ++i)
         {
@@ -115,13 +159,18 @@ void main()
         }
 
         vec4 src = vec4(0.0);
+        bool isOutline = (cmd.type == 0u);
+
         if (cmd.type == 0u)
         {
             OMFGCommandArgFillGlyph args = omfg_parseCmdArgFillGlyph(GlyphData, cmd);
             uint outlineoff = omfg_parseObjectOffset(GlyphData, glyphId, glyphObjectTableOffset, args.object);
             OMFGOutlineHeader outh = omfg_parseOutline(GlyphData, int(outlineoff));
-            src = omfg_resolveColor(args.color, args.isForeground, glyphColor) *
-                  vec4(vec3(1.0), smoothstep(-glyphFactor, glyphFactor, omfg_glyphDistance(GlyphData, outh, uv)));
+
+            vec3 cov = omfg_subpixelCoverage(omfg_glyphDistance(GlyphData, outh, uv), aaWidth);
+            vec4 base = omfg_resolveColor(args.color, args.isForeground, glyphColor);
+            float a = (cov.r + cov.g + cov.b) * (1.0 / 3.0);
+            src = vec4(base.rgb * cov, a);
         }
         else if (cmd.type == 1u)
         {
@@ -199,8 +248,17 @@ void main()
             continue;
         }
 
-        src.a *= smoothstep(-glyphFactor, glyphFactor, clipSdf);
-        src.rgb *= src.a;
+        if (isOutline)
+        {
+            vec3 clipCov = omfg_subpixelCoverage(clipSdf, aaWidth);
+            src.rgb *= clipCov;
+            src.a *= (clipCov.r + clipCov.g + clipCov.b) * (1.0 / 3.0);
+        }
+        else
+        {
+            src.a *= omfg_grayCoverage(clipSdf, aaWidth);
+            src.rgb *= src.a;
+        }
 
         omfg_stack_update(st, src, comp_src_over);
     }
