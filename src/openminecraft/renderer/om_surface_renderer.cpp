@@ -202,7 +202,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
         button->style("width", OMDemiurgeSize::pixels(84.0f));
         button->style("height", OMDemiurgeSize::pixels(22.0f));
         button->findChildById("text")->style(
-            {{"textHeight", 11}, {"margin", std::array<OMDemiurgeSize, 4>{2_px, 2_px, 6_px, 6_px}}});
+            {{"textHeight", 14}, {"margin", std::array<OMDemiurgeSize, 4>{2_px, 2_px, 6_px, 6_px}}});
         button->findChildById("background")->style("radius", glm::vec4(4.0f));
         button->setBackgroundColor({0.17f, 0.17f, 0.20f, 1.0f});
     };
@@ -220,7 +220,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
     scrollBarVertical->style("height", OMDemiurgeSize::pixels(80.0f));
     scrollBarVertical->setMetrics(80.0f, 320.0f);
     auto scrollLabelVertical = std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get());
-    scrollLabelVertical->style({{"color", (int)0xffffff8c}, {"text", "V: 0.0"}, {"textHeight", 11}});
+    scrollLabelVertical->style({{"color", (int)0xffffff8c}, {"text", "V: 0.0"}, {"textHeight", 14}});
     scrollBarVertical->setOnScroll(
         [scrollLabelVertical](float value) { scrollLabelVertical->style("text", fmt::format("V: {:.1f}", value)); });
     auto scrollRowVertical = std::make_shared<node::OMDemiurgePane>();
@@ -237,7 +237,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
     scrollBarHorizontal->style("height", OMDemiurgeSize::pixels(4.0f));
     scrollBarHorizontal->setMetrics(120.0f, 400.0f);
     auto scrollLabelHorizontal = std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get());
-    scrollLabelHorizontal->style({{"color", (int)0xffffff8c}, {"text", "H: 0.0"}, {"textHeight", 11}});
+    scrollLabelHorizontal->style({{"color", (int)0xffffff8c}, {"text", "H: 0.0"}, {"textHeight", 14}});
     scrollBarHorizontal->setOnScroll([scrollLabelHorizontal](float value) {
         scrollLabelHorizontal->style("text", fmt::format("H: {:.1f}", value));
     });
@@ -274,7 +274,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
         section->mountDirect(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                                  ->style({{"color", (int)0xffffffdd},
                                           {"text", description},
-                                          {"textHeight", 12},
+                                          {"textHeight", 14},
                                           {"alignSelf", OMDemiurgeAlign::FlexStart}}));
 
         auto bodyWrap = std::make_shared<node::OMDemiurgePane>();
@@ -310,11 +310,11 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
     labelDemo->setColor(glm::vec4(0.0f, 0.831f, 1.0f, 1.0f));
 
     auto multilineDemo = std::make_shared<node::controls::OMDemiurgeMultilineLabel>(fontset.get());
-    multilineDemo->style({{"textHeight", 13},
+    multilineDemo->style({{"textHeight", 14},
                           {"textLineHeight", 17.0f},
                           {"color", (int)0xffffffff},
                           {"alignSelf", OMDemiurgeAlign::FlexStart}});
-    multilineDemo->setText("MultilineLabel\nSecond line of text.\nThird line demonstrates \\n handling.");
+    multilineDemo->setText("MultilineLabel\nSecond line of text.\nThird line demonstrates '\\n' handling.");
 
     auto labelContent = std::make_shared<node::OMDemiurgePane>();
     labelContent->style({{"flexDirection", OMDemiurgeDirection::Column},
@@ -328,7 +328,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
     collapsibleDemo->style("width", OMDemiurgeSize::fill());
     collapsibleDemo->setTitle("Details");
     auto collapsibleText = std::make_shared<node::controls::OMDemiurgeMultilineLabel>(fontset.get());
-    collapsibleText->style({{"textHeight", 12}, {"textLineHeight", 16.0f}, {"color", (int)0xffffffcc}});
+    collapsibleText->style({{"textHeight", 14}, {"textLineHeight", 16.0f}, {"color", (int)0xffffffcc}});
     collapsibleText->setText("Collapsible content.\nClick the header to expand or collapse.");
     collapsibleDemo->setContentNode(collapsibleText);
     addGallerySection("DropDownPane", "Collapsible panel for secondary content.", collapsibleDemo);
@@ -389,7 +389,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
     pageMain->mountDirect(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
                               ->style({{"color", (int)0xffffffff},
                                        {"text", fmt::format("Version {}-{}", OM_VERSION, OM_VERSION_CHANNEL)},
-                                       {"textHeight", 12},
+                                       {"textHeight", 14},
                                        {"border", OMDemiurgeEdgeInsets{0, 60, 0, 0}}}));
     pageMain->mountDirect(button->style("animationSpeed", 1.0f)->style("label", "Demo Test"));
     pageMain->mountDirect(button2->style("animationSpeed", 1.0f)->style("label", "Quit"));
@@ -424,7 +424,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
     auto debugTreeButton = std::make_shared<node::controls::OMDemiurgeButton>(fontset.get());
     debugTreeButton->style("animationSpeed", 1.0f)->style("label", "Debug UI Tree");
     debugTreeButton->style("width", OMDemiurgeSize::pixels(200.0f));
-    debugTreeButton->style("textHeight", 11);
+    debugTreeButton->style("textHeight", 14);
     debugTreeButton->style("alignSelf", OMDemiurgeAlign::FlexStart);
     debugTreeButton->setBackgroundColor({0.17f, 0.17f, 0.20f, 1.0f});
     debugTreeButton->setOnClick([this]() {
@@ -437,7 +437,7 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
 
     auto deviceInfoLabel = std::make_shared<node::controls::OMDemiurgeMultilineLabel>(fontset.get());
     deviceInfoLabel->setText(renderer->deviceInfos());
-    deviceInfoLabel->style("textHeight", 13);
+    deviceInfoLabel->style("textHeight", 14);
     deviceInfoLabel->style("color", (int)0xffffffff);
     deviceInfoLabel->style("margin", std::array<OMDemiurgeSize, 4>{8_px, 8_px, 8_px, 8_px});
     deviceInfoLabel->style("wrap", true);
