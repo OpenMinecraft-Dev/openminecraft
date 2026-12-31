@@ -773,3 +773,176 @@ void anyHitMain(inout RayPayload payload, HitAttr attr)
 | 后端条件分支 | `#if GSL_BACKEND_VULKAN / METAL / ...` |
 
 > 原则：**不新增关键字，一切元信息走 `[[...]]` 属性**。这保证了语言核心小巧，同时具备向未来阶段（如 mesh / task shader）平滑扩展的能力。
+
+---
+
+## 附录 A：后端兼容性矩阵（Backend Compatibility Matrix）
+
+GSL 的设计目标是“一份源码编译到多后端”，但各后端的**能力下限差异极大**。本附录以“GSL 特性 → 各后端最早支持版本”的方式，标明把 GSL 编译到目标后端时，某项特性从哪个版本起可用；标 `—` 表示该后端**永远无法支持**（架构性缺失，非版本问题）。
+
+> 阅读方式：如果一条 GSL shader 用到了 `[[stage(geometry)]]`，那么它无法降级到 GLSL 1.20（OpenGL 2.1）、无法到 SM1.x/2.0/3.0（vs/ps only）、也无法到最早的 Metal——编译器应在 capability 检查阶段报错，而不是静默产出错误代码。这与第 3 节的 `[[require]]` 机制配合，可在编译前端就拦截不兼容组合。
+
+### A.1 GLSL / OpenGL（含极端下限 OpenGL 2.0 / GLSL 1.10）
+
+OpenGL 版本与 GLSL 版本的对应：GL 2.0→GLSL 1.10、2.1→1.20、3.0→1.30、3.1→1.40、3.2→1.50、3.3→3.30，之后 GLSL 版本与 GL 版本号对齐（4.1→4.10）。**OpenGL 2.0（GLSL 1.10）是可用着色器的绝对下限**——再往上（1.x 之前的 ARB 汇编、或者根本没有着色器的 GL 1.x）GSL 完全无能为力。
+
+| GSL 特性 / 语法 | GLSL 最早版本 | 对应 OpenGL | 备注 |
+|---|---|---|---|
+| 顶点/片元着色器、`gl_Position`、`gl_FragColor` | 1.10 | 2.0 | 下限。此版本**整数仅是“编程辅助”**，硬件不保证真整数（16 位 + 符号位，可回退用 float 模拟，无可靠溢出语义） |
+| `in` / `out` / `inout` 函数参数限定 | 1.10 | 2.0 | 支持 |
+| `mat2/3/4`、`vec2/3/4` 等基础类型 | 1.10 | 2.0 | 支持 |
+| `[[location(n)]]` 显式属性/输出绑定 | 1.30（in/out）/ 3.30（layout） | 3.0 / 3.3 | GLSL 1.20 只能用 `glBindAttribLocation` 或 `gl_FragData[]`，**无 `layout(location=)`** |
+| `[[binding(n)]]` UBO（uniform block） | 1.40 | 3.1 | **GLSL 1.20 无 uniform block**，只能散装 `uniform` 单个设置 |
+| 纹理数组 `sampler2DArray` | 1.30 | 3.0 | 1.20 无纹理数组、无采样器对象 |
+| 整数类型真正可用（位运算、`uint`） | 1.30（受限）/ 4.00（完整） | 3.0 / 4.0 | 1.10–1.20 整数不可移植，见上 |
+| `[[stage(geometry)]]` 几何着色器 | 1.40（核心）/ 1.20（扩展） | 3.2 / 2.1+ext | GLSL 1.10 无 |
+| `[[stage(tessellation)]]` 曲面细分 | 4.00 | 4.0 | 更早无 |
+| `[[stage(compute)]]` 计算着色器 | 4.30 | 4.3 | **GLSL < 4.30 完全没有 compute** |
+| SSBO（`RWStructuredBuffer` 等价物） | 4.30 | 4.3 | 4.1 无，只能退回纹理/UBO 模拟 |
+| 32 位原子操作 | 4.30 | 4.3 | 更早无 |
+| 显式 `layout(binding=)`（描述符槽） | 4.20 | 4.2 | 4.1 需 `GL_ARB_shading_language_420pack` 扩展 |
+| `[[stage(mesh/task)]]` Mesh 着色 | —（需扩展） | 需 `GL_NV_mesh_shader` 等 | 无跨厂商核心支持，OpenGL 基本不可移植 |
+| `[[stage(raygen/closest_hit/...)]` 光追 | — | 无 | OpenGL 无光追管线，需走 Vulkan |
+| `RWTexture2D` / image load-store | 4.20 | 4.2 | 更早无 |
+
+> ⚠️ **OpenGL 2.0 / GLSL 1.10 的硬伤清单**（GSL 降级到此档会被拒或需大量 fallback）：无 UBO、无整数保证、无纹理数组、无几何/细分/计算阶段、无 layout 绑定、无 FBO（依赖扩展）、最大纹理尺寸不保证超过 64×64。**结论：GSL 面向 GL 2.0 只能跑最朴素的顶点+片元 + 单个纹理采样**，任何稍复杂的现代特性都要么报错要么手写降级路径。建议最低抬到 GL 3.3（GLSL 3.30）或至少 4.1（macOS 上限）。
+
+### A.2 DirectX / HLSL（追溯到 Shader Model 1.0）
+
+Shader Model（SM）随 DirectX 版本演进，是 GSL 后端最重要的“分级标尺”之一。SM1 从 DirectX 8 起，限制极多；SM2/3（DX9）扩展指令与寄存器；SM4（DX10）统一架构、几何着色器、无限指令；SM5（DX11）曲面细分 + 计算 + 结构化缓冲；SM6（DX12）wave 内建、光追、mesh。
+
+| GSL 特性 / 语法 | SM 最早版本 | DirectX | 备注 |
+|---|---|---|---|
+| 顶点着色器 | vs_1_1 (SM1.0) | 8.0 | 绝对下限。**最多 ~128 条指令**，无流程控制、无整数、无纹理采样（vs模型早期） |
+| 像素着色器 | ps_1_1 ~ ps_1_4 (SM1.x) | 8.0 / 8.1 | 极强限制：指令数极少、依赖纹理坐标数量受限、无动态分支 |
+| 静态流程控制（分支/循环）、256 指令 | SM2.0 | 9.0 | vs_2_0/ps_2_0。仍无真整数、无动态分支 |
+| 动态分支、顶点纹理采样（VTF）、32 位浮点、动态流控 | SM3.0 | 9.0c | vs_3_0/ps_3_0。这是“feature level 9_3”的能力上限 |
+| 几何着色器、统一着色核心、完整整数与位运算、`ConstantBuffer`、128 资源绑定 | SM4.0 | 10.0 | **GSL 的 UBO（`[[binding]]`）与几何阶段从这里开始可用** |
+| SM4.1 | 4.1 | 10.1 | 小幅扩展（数组、实例化相关） |
+| 曲面细分（Hull/Domain）、计算着色器、结构化/字节地址缓冲 | SM5.0 | 11.0 | `StructuredBuffer`、compute、tessellation 从此可用 |
+| 描述符数组索引（资源动态索引） | SM5.1 | 11.3 / 12 | 更灵活的资源绑定 |
+| Wave/Warp 内建（wave 级并行原语）、几何实例化 | SM6.0 | 12 | wave 内建从 6.0 起 |
+| 光线追踪（Raygen/ClosestHit/AnyHit/Miss/Intersection） | SM6.3 / 6.5 | 12 | `[[stage(raygen/...)]]` 需 SM6.5（DXR 1.1）才完整 |
+| Mesh / Amplification（Task）Shader | SM6.5 | 12 | `[[stage(mesh/task)]]` 需 SM6.5 + DXR/ Mesh Shader 硬件 |
+
+> 说明：feature level 9_x（9_1/9_2/9_3）在 D3D11 里用 `*_4_0_level_9_x` profile 编译，实际落到 SM2.x 能力，比原生 SM4 弱很多。GSL 若标 `[[require(sm_4_0)]]` 却又跑在 9_3 设备上会被拒。
+
+### A.3 Metal / MSL（追溯到 Metal 1.0）
+
+Metal 于 2014 WWDC 随 iOS 8 / A7 GPU 发布，MSL 基于 C++11（后 C++14 / Metal 2、C++17 / Metal 4）。**最早可编译目标是 Metal 1.0（iOS 8 / macOS 10.11 为 1.1）**——注意 iOS 8 的 1.0 现已弃用，实际最早支持下限常按 1.1 算。几乎所有核心图形特性在 MSL 1.0/1.1 就已具备，Metal 的主要短板是**早期版本完全没有光追和 mesh**。
+
+Metal 语言版本与 OS 对应（iOS + macOS）：
+
+| Metal | iOS | macOS | 备注 |
+|---|---|---|---|
+| 1.0 | iOS 8 | — | 仅 iOS，从未登陆 macOS |
+| 1.1 | iOS 9 | macOS 10.11 (El Capitan) | 首个跨平台 Metal；实际下限 |
+| 1.2 | iOS 10 | macOS 10.12 | — |
+| 2.0 | iOS 11 | macOS 10.13 | MSL 转 C++14 |
+| 2.1 | iOS 12 | macOS 10.14 | — |
+| 2.2 | iOS 13 | macOS 10.15 | — |
+| 2.3 | iOS 14 | macOS 11.0 | — |
+| 2.4 | iOS 14 / 15 | macOS 11 / 12 | — |
+| 3.0 | iOS 16 | macOS 13 (Ventura) | 统一版本号；mesh + 光追 |
+| 3.1 | iOS 17 | macOS 14 | 更完整的移动光追管线 |
+| 3.2 | iOS 18 | macOS 15 | 仅 Apple Silicon |
+| 4.0 | iOS 26 | macOS 26 | MSL 转 C++17 |
+
+| GSL 特性 / 语法 | MSL 最早版本 | iOS | macOS | 备注 |
+|---|---|---|---|---|
+| 顶点/片元/计算着色器、线程组、纹理采样（`sample`） | 1.0 / 1.1 | iOS 8 / 9 | macOS 10.11 | 下限。核心渲染/计算从第一天就完整 |
+| `[[vposition]]`（`[[position]]`）、`[[location(n)]]`（`[[user(locn)]]`） | 1.0 | iOS 8 | —（macOS 从 1.1 / 10.11 起） | 支持 |
+| `[[binding(n)]]`（`[[buffer(n)]]` / `[[texture(n)]]` / `[[sampler(n)]]`） | 1.0 | iOS 8 | macOS 10.11 | 支持，从一开始就有显式绑定 |
+| 几何着色器 / 曲面细分 | — | — | — | **Metal 没有 GS / 独立细分阶段**。GSL 的 `[[stage(geometry)]]` 无法直接映射 |
+| `RWTexture2D`（`texture2d<T, access::write>` + `write()`） | 1.0 | iOS 8 | macOS 10.11 | 支持，UAV 从早期即有 |
+| 函数常量 / 可见性、间接参数缓冲 | 2.0 | iOS 11 | macOS 10.13 | 部分现代特性 |
+| Mesh / Task 着色（`[[stage(mesh/task)]]`） | 3.0 | iOS 16 | macOS 13 | mesh shading 从 Metal 3 起 |
+| 光线追踪（Intersection/AnyHit/ClosestHit/raygen、`acceleration_structure`） | 3.0（Apple Silicon） | iOS 16 | macOS 13 | **光追仅 Apple GPU（A13+/M 系列），Metal 3 起** |
+| 光追移动管线（fast path / 更完整 DXR 对齐） | 3.1 | iOS 17 | macOS 14 | 更完整 |
+
+> ⚠️ Metal 两个先天缺失要注意：① **没有几何着色器也没有传统 tessellation 阶段**——GSL 里 `[[stage(geometry)]]` 编到 Metal 必须用其它途径（如 mesh shader 或预展开）替代，SM4/GL 的几何着色器语义无法 1:1 映射；② **光追与 mesh 只在 Metal 3 + 特定 Apple Silicon GPU 上可用**，老设备（A7~A14 等）即便系统升级也无硬件光追。
+
+### A.4 Vulkan / SPIR-V（基本无影响）
+
+Vulkan 是 GSL 的“首选原生后端”——Slang 的 SPIR-V 后端最成熟，功能最完整。只要使用核心 Vulkan 1.0 + 标准扩展，几乎所有 GSL 特性都有对应：光追（`SPV_KHR_ray_tracing` / Vulkan 1.2 + `VK_KHR_acceleration_structure`/`ray_tracing_pipeline`）、mesh（`VK_EXT_mesh_shader`）、几何/细分/compute 全支持。**唯一的版本约束来自 SPIR-V 版本与设备扩展，而非语言本身。**
+
+| GSL 特性 | Vulkan / SPIR-V 要求 | 备注 |
+|---|---|---|
+| 顶点/片元/几何/细分/计算 | Vulkan 1.0 + SPIR-V 1.0 | 全部原生支持，无门槛 |
+| `[[binding]]` / descriptor set | Vulkan 1.0 | 原生映射 descriptor |
+| 整数/64 位/原子/SSBO | Vulkan 1.0（部分需 `Vulkan 1.1`/`1.2` 或扩展） | 基本可用 |
+| 光追全家桶 | Vulkan 1.2 + `VK_KHR_ray_tracing_pipeline` + `VK_KHR_acceleration_structure`（或 1.3） | 需设备扩展，主流独显/较新移动 GPU 支持 |
+| Mesh / Task | `VK_EXT_mesh_shader`（或 NV 专有 `VK_NV_mesh_shader`） | 需扩展 |
+| `RWTexture2D` → storage image | Vulkan 1.0 | 需写格式限定符（如 `rgba32f`），GSL 已抽象掉 |
+
+> 结论：**Vulkan 后端对 GSL 几乎没有版本降级压力**。真正需要 `[[require]]` 声明的是设备扩展（光追、mesh），而非 GLSL/SM/MSL 那种“阶段本身不存在”的硬缺失。这也是为什么推荐把 Vulkan/SPIR-V 作为“金标准”后端，其它后端由它转译（如经 SPIRV-Cross 到 GLSL 410，见附录 A.1 前的说明）。
+
+### A.5 跨后端最低公共子集速查
+
+若一份 GSL shader 要“跑遍所有后端直到各自的最低下限”（GL 2.0 / SM1.x / Metal 1.0），可用的**最大公约数**极小：
+
+- ✅ 可用：顶点 + 片元、基础 `vec/mat` 类型、纹理 2D 采样、简单分支、`gl_Position`/`gl_FragColor` 级 I/O
+- ❌ 不可用：UBO/`[[binding]]`（GL 2.0、SM1.x 无）、整数保证（GL 1.x、SM1/2）、几何/细分/计算/光追/mesh 任一现代阶段（几乎所有最低档都缺）、显式 layout 绑定、SSBO、原子
+
+> 实践建议：不要追求“一份 shader 跑遍 GL 2.0 + SM1 + Metal 1.0”，那等于退回固定功能时代。**合理的降级目标是 GL 3.3 / SM4.0 / Metal 1.1**——这条线上，UBO、几何着色器、整数、显式绑定基本都齐；若还要 compute/SSBO，则抬到 GL 4.3 / SM5.0 / Metal 1.1（compute 从 MSL 1.0 即有）；光追与 mesh 则统一要求 Vulkan 1.2+ / SM6.5 / Metal 3.0。
+
+---
+
+## 附录 B：OpenGL / OpenGL ES 版本 → 最低系统要求矩阵
+
+本附录把 **OpenGL / OpenGL ES 版本映射到「首次原生暴露该版本的最低 OS」**——**不考虑任何兼容层/翻译层**（不含 ANGLE、不含 MoltenVK 之类的转译、不含 Mesa-on-Windows、不含纯软光栅）。“支持”指该 OS 在**至少部分硬件**上由原生驱动/框架暴露了该版本；具体某块老 GPU 仍可能更低。
+
+> 阅读提示：OS 能暴露某 GL 版本，前提是 GPU 驱动支持。下表给的是 **OS 级下限**，实际可用性还取决于厂商驱动。Apple 的策略最陡：macOS 把 OpenGL **冻结在 4.1**（从无 4.2+），并自 10.14 Mojave 起**弃用** OpenGL（框架仍在，但永远停在 4.1）。
+
+### B.1 OpenGL（桌面）→ 最低 OS
+
+| OpenGL | GLSL | Windows（原生 WGL/ICD） | macOS（原生） | Linux（Mesa / 专有驱动） | 备注 |
+|---|---|---|---|---|---|
+| 1.1 ~ 1.5 | — | Win95 OSR2 / NT 4.0 起（随驱动） | 10.0 ~ 10.4（随驱动） | X11 + Mesa | 固定功能；非 GSL 目标。1.5 引入缓冲对象 |
+| 2.0 | 1.10 | WinXP（驱动；Vista 的 ICD 更完善） | 10.5 (Leopard) | Mesa 6.x+ | **GSL 下限**：顶点+片元着色器 |
+| 2.1 | 1.20 | WinXP / Vista | 10.5 / 10.6 | Mesa | — |
+| 3.0 | 1.30 | WinXP/Vista/7（驱动） | —（从未原生） | Mesa 10.x（core） | 移除固定功能 |
+| 3.1 | 1.40 | Win7+（驱动） | — | Mesa | UBO（uniform block） |
+| 3.2 | 1.50 | Win7+（驱动） | —（Apple 从未暴露 3.2+ core） | Mesa | 几何着色器入 core |
+| 3.3 | 3.30 | Win7+（驱动） | — | Mesa | **推荐 GSL 下限** |
+| 4.0 | 4.0 | Win7+（驱动） | — | Mesa | 曲面细分 |
+| 4.1 | 4.1 | Win7+（驱动） | **10.7 (Lion) — macOS 天花板** | Mesa | **macOS 最高；10.14 起弃用** |
+| 4.2 | 4.2 | Win7+（驱动） | —（macOS 永无） | Mesa | `layout(binding=)`、image load-store、原子 |
+| 4.3 | 4.3 | Win7+（驱动） | — | Mesa | 计算着色器、SSBO |
+| 4.4 / 4.5 | 4.4 / 4.5 | Win7/8/8.1/10+（驱动） | — | Mesa | 4.5 为**推荐现代桌面下限** |
+| 4.6 | 4.6 | Win10+（驱动） | — | Mesa 18+ | SPIR-V 接入、最新 |
+
+> ⚠️ macOS 要点：原生 OpenGL **最高 4.1（macOS 10.7+）**，且 Apple 自 **10.14 Mojave 起弃用** OpenGL/OpenCL——框架仍在，但冻结在 4.1，不再有新特性。**任何 macOS 版本都没有原生 OpenGL 4.2+**。Apple 平台做现代 GPU 工作请用 **Metal**（或经转译的 MoltenVK/Vulkan，本文范围外）。
+
+### B.2 OpenGL ES → 最低 OS（移动 + 嵌入式）
+
+| OpenGL ES | GLSL ES | iOS（原生） | Android（原生） | 备注 |
+|---|---|---|---|---|
+| 1.0 / 1.1 | —（固定功能） | —（iOS 从未有 ES 1.x） | Android 1.0+（ES 1.0）、1.6+（ES 1.1） | 前着色器 ES；非 GSL 目标 |
+| 2.0 | 1.00 | **iOS 5.0**（A5+） | **Android 2.1（API 7）** | **GSL 移动下限**：顶点+片元，核心无 UBO/整数保证 |
+| 3.0 | 3.00 | **iOS 7.0**（64 位，A7+） | **Android 4.3（API 18）** | UBO、整数、纹理数组、多渲染目标 |
+| 3.1 | 3.10 | **iOS 8.0**（A7+） | **Android 5.0（API 21）** | 计算着色器、SSBO、原子、间接绘制 |
+| 3.2 | 3.20 | **iOS 9.0**（A8+/部分） | **Android 8.0（API 26）** | 几何/曲面细分着色器、ASTC |
+| — | — | iOS 13 起弃用 OpenGL ES | Android 9 (API 28) 弃用 ES；Android 15 (API 35) 移除平台非-ANGLE ES | **ES 在两大移动 OS 均已弃用**；改用 Metal(iOS) / Vulkan(Android) |
+
+> ⚠️ 移动端要点：
+> - **Apple**：OpenGL ES 自 **iOS 12 起弃用、iOS 13 起强烈不推荐**；ES 3.0 需 64 位（A7+/iOS 7）；ES 3.1/3.2 仅较新 A 系列。新应用必须用 **Metal**。
+> - **Android**：ES 2.0（API 7）历史下限，ES 3.0（API 18）实用下限，ES 3.1（API 21）起有 compute。**Android 7（API 24）** 起可用 Vulkan；**Android 15（API 35）** 对平台新用途移除非 ANGLE 的 OpenGL ES。
+> - **GSL 降级**：面向 ES 2.0（GLSL ES 1.00）会撞上与桌面 GL 2.0 同一面墙——无 UBO、无整数保证、无 layout 绑定。优先 **ES 3.0（GLSL ES 3.00）** 或更高。
+
+### B.3 速查：GSL 阶段 → 最低 ES / GL 版本
+
+| GSL 特性 | 最低 OpenGL (GLSL) | 最低 OpenGL ES (GLSL ES) |
+|---|---|---|
+| 顶点 + 片元 | 2.0 (1.10) | 2.0 (1.00) |
+| `[[binding]]` UBO | 3.1 (1.40) | 3.0 (3.00) |
+| `[[location]]` layout | 3.3 (3.30) | 3.0 (3.00) |
+| 整数 / 位运算 | 4.0 (4.00，完整) | 3.0 (3.00) |
+| `[[stage(geometry)]]` | 3.2 (1.50) | 3.2 (3.20) |
+| `[[stage(tessellation)]]` | 4.0 (4.00) | 3.2 (3.20) |
+| `[[stage(compute)]]` | 4.3 (4.30) | 3.1 (3.10) |
+| SSBO / `RWTexture2D` image | 4.3 / 4.2 | 3.1 / 3.1 |
+| mesh / task | 仅扩展 | 仅扩展 |
+| 光追 | —（改用 Vulkan） | —（改用 Vulkan） |
+
+> GSL 后端结论：**桌面下限 GL 3.3（GLSL 3.30）、移动下限 ES 3.0（GLSL ES 3.00）** 才能拿到功能完整的着色器；GL 2.0 / ES 2.0 只有“顶点+片元+单纹理”。Apple 平台上**桌面 GL 冻结在 4.1、ES 已弃用**，Metal 是唯一面向未来的路径。
