@@ -1,0 +1,310 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "GSL",
+  "scopeName": "source.gsl",
+  "fileTypes": [
+    "gsl"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#preprocessor"
+    },
+    {
+      "include": "#attribute"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#function-declaration"
+    },
+    {
+      "include": "#types"
+    },
+    {
+      "include": "#qualifiers"
+    },
+    {
+      "include": "#control"
+    },
+    {
+      "include": "#builtins"
+    },
+    {
+      "include": "#constants"
+    },
+    {
+      "include": "#macro"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.gsl",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.gsl",
+          "begin": "/\\*",
+          "end": "\\*/",
+          "patterns": [
+            {
+              "name": "keyword.other.documentation.task.gsl",
+              "match": "\\b(TODO|FIXME|NOTE|HACK|XXX)\\b"
+            }
+          ]
+        }
+      ]
+    },
+    "preprocessor": {
+      "patterns": [
+        {
+          "name": "meta.preprocessor.include.gsl",
+          "begin": "^\\s*(#)\\s*(include)\\b",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.directive.gsl"
+            },
+            "2": {
+              "name": "keyword.control.import.include.gsl"
+            }
+          },
+          "end": "(?=$)",
+          "patterns": [
+            {
+              "include": "#strings"
+            },
+            {
+              "name": "punctuation.definition.string.begin.gsl",
+              "match": "<"
+            },
+            {
+              "name": "punctuation.definition.string.end.gsl",
+              "match": ">"
+            }
+          ]
+        },
+        {
+          "name": "meta.preprocessor.gsl",
+          "begin": "^\\s*(#)\\s*(if|ifdef|ifndef|elif|else|endif|undef|define|error|warning|pragma|line)\\b",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.directive.gsl"
+            },
+            "2": {
+              "name": "keyword.control.directive.$2.gsl"
+            }
+          },
+          "end": "(?=$)",
+          "patterns": [
+            {
+              "name": "string.quoted.double.gsl",
+              "begin": "\"",
+              "end": "\"",
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.definition.string.end.gsl"
+                }
+              },
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.definition.string.begin.gsl"
+                }
+              }
+            },
+            {
+              "include": "#numbers"
+            },
+            {
+              "include": "#operators"
+            },
+            {
+              "name": "entity.name.function.macro.gsl",
+              "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b"
+            }
+          ]
+        }
+      ]
+    },
+    "attribute": {
+      "name": "meta.annotation.gsl",
+      "begin": "\\[\\[",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.annotation.begin.gsl"
+        }
+      },
+      "end": "\\]\\]",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.annotation.end.gsl"
+        }
+      },
+      "patterns": [
+        {
+          "name": "meta.annotation.argument.gsl",
+          "begin": "([A-Za-z_][A-Za-z0-9_]*)\\s*(\\()",
+          "beginCaptures": {
+            "1": {
+              "name": "entity.other.attribute-name.gsl keyword.other.gsl"
+            },
+            "2": {
+              "name": "punctuation.definition.arguments.begin.gsl"
+            }
+          },
+          "end": "\\)",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.arguments.end.gsl"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#numbers"
+            },
+            {
+              "name": "variable.parameter.gsl",
+              "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b"
+            }
+          ]
+        },
+        {
+          "name": "entity.other.attribute-name.gsl keyword.other.gsl",
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b"
+        },
+        {
+          "name": "punctuation.separator.gsl",
+          "match": ","
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.gsl",
+      "begin": "\"",
+      "end": "\"",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.gsl"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.gsl"
+        }
+      },
+      "patterns": [
+        {
+          "name": "constant.character.escape.gsl",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "function-declaration": {
+      "name": "meta.function.gsl",
+      "begin": "\\b(void|float|int|uint|bool|mat[234](?:x[234])?|vec[234]|ivec[234]|uvec[234]|bvec[234])\\b\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(\\()",
+      "beginCaptures": {
+        "1": {
+          "name": "support.type.gsl entity.name.type.gsl"
+        },
+        "2": {
+          "name": "entity.name.function.gsl"
+        },
+        "3": {
+          "name": "punctuation.definition.parameters.begin.gsl"
+        }
+      },
+      "end": "\\)",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.parameters.end.gsl"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#types"
+        },
+        {
+          "include": "#qualifiers"
+        },
+        {
+          "name": "variable.parameter.gsl",
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.struct.gsl entity.name.type.gsl",
+          "match": "\\bstruct\\b"
+        },
+        {
+          "name": "support.type.gsl entity.name.type.gsl",
+          "match": "\\b(void|bool|int|uint|float|double)\\b"
+        },
+        {
+          "name": "support.type.vector.gsl entity.name.type.gsl",
+          "match": "\\b(vec[234]|ivec[234]|uvec[234]|bvec[234]|dvec[234])\\b"
+        },
+        {
+          "name": "support.type.matrix.gsl entity.name.type.gsl",
+          "match": "\\b(mat[234](?:x[234])?|dmat[234](?:x[234])?)\\b"
+        },
+        {
+          "name": "support.type.texture.gsl entity.name.type.gsl",
+          "match": "\\b(sampler[12]D|sampler[23]D|sampler2DArray|samplerCube|samplerCubeArray|sampler3D|texture[12]D|texture2DArray|textureCube|image[12]D|image2DArray|sampler|samplerShadow)\\b"
+        }
+      ]
+    },
+    "qualifiers": {
+      "name": "storage.modifier.gsl",
+      "match": "\\b(in|out|inout|transfer|vposition|vnormal|vinstance|const|static|uniform|shared|precision|highp|mediump|lowp|flat|smooth|noperspective|centroid|sample|patch|attribute|varying|buffer|row_major|column_major|location|binding|set|push_constant|descriptor|stage|vertex_struct|fragment|compute|entry|require)\\b"
+    },
+    "control": {
+      "name": "keyword.control.gsl",
+      "match": "\\b(if|else|for|while|do|return|break|continue|discard|switch|case|default)\\b"
+    },
+    "builtins": {
+      "name": "support.function.builtin.gsl",
+      "match": "\\b(normalize|dot|cross|length|distance|reflect|refract|faceforward|max|min|clamp|mix|step|smoothstep|abs|sign|floor|ceil|fract|mod|pow|exp|exp2|log|log2|sqrt|inversesqrt|sin|cos|tan|asin|acos|atan|radians|degrees|transpose|inverse|determinant|texture|textureLod|texelFetch|sample|atomicAdd|atomicCounter|barrier|fma|mad|lerp|saturate)\\b(?=\\s*\\()"
+    },
+    "constants": {
+      "name": "constant.language.gsl",
+      "match": "\\b(true|false|gl_Position|gl_PointSize|gl_VertexID|gl_InstanceID|gl_FragCoord|gl_FrontFacing|gl_FragDepth|gl_WorkGroupID|gl_LocalInvocationID|gl_GlobalInvocationID)\\b"
+    },
+    "macro": {
+      "name": "entity.name.function.preprocessor.gsl",
+      "match": "\\b[A-Z][A-Z0-9_]{2,}\\b"
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.gsl",
+          "match": "\\b0[xX][0-9a-fA-F]+[uU]?\\b"
+        },
+        {
+          "name": "constant.numeric.float.gsl",
+          "match": "\\b\\d+\\.\\d+(?:[eE][+-]?\\d+)?[fFlL]?\\b|\\b\\d+(?:[eE][+-]?\\d+)[fFlL]?\\b|\\b\\d+[fFlL]\\b"
+        },
+        {
+          "name": "constant.numeric.integer.gsl",
+          "match": "\\b\\d+[uU]?\\b"
+        }
+      ]
+    },
+    "operators": {
+      "name": "keyword.operator.gsl",
+      "match": "->|\\+\\+|--|&&|\\|\\||<=|>=|==|!=|\\+=|-=|\\*=|/=|=|\\+|-|\\*|/|<|>|!|\\?|:|~|\\^|%|&|\\|"
+    }
+  }
+}

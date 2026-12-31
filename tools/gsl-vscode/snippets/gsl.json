@@ -1,0 +1,57 @@
+{
+  "Vertex Stage Function": {
+    "prefix": "vert",
+    "body": [
+      "[[stage(vertex)]]",
+      "void ${1:vertMain}(${2:ObjectVertex} v)",
+      "{",
+      "\t${0}",
+      "}"
+    ],
+    "description": "A vertex stage entry function"
+  },
+  "Fragment Stage Function": {
+    "prefix": "frag",
+    "body": [
+      "[[stage(fragment)]]",
+      "void ${1:fragMain}()",
+      "{",
+      "\t${0}",
+      "}"
+    ],
+    "description": "A fragment stage entry function"
+  },
+  "Binding Attribute": {
+    "prefix": "bind",
+    "body": "[[binding(${1:0})]] ${2:Camera} ${3:camera};",
+    "description": "A resource binding declaration"
+  },
+  "Location Attribute": {
+    "prefix": "loc",
+    "body": "[[location(${1:0}), ${2:transfer}]] ${3:vec2} ${4:objTexCoord};",
+    "description": "A location-qualified varying/IO variable"
+  },
+  "Struct": {
+    "prefix": "struct",
+    "body": [
+      "struct ${1:ObjectInfo} {",
+      "\t${2:mat4} ${3:model};",
+      "};"
+    ],
+    "description": "A struct definition"
+  },
+  "Include": {
+    "prefix": "inc",
+    "body": "#include \"${1:basics/structs/${2:camera}.gsl}\"",
+    "description": "Include another GSL file"
+  },
+  "Backend Ifdef": {
+    "prefix": "ifdef",
+    "body": [
+      "#if ${1|GSL_BACKEND_VULKAN,GSL_BACKEND_METAL,GSL_BACKEND_D3D11,GSL_BACKEND_D3D12,GSL_BACKEND_OPENGL|}",
+      "\t${0}",
+      "#endif"
+    ],
+    "description": "Backend-specific compilation guard"
+  }
+}

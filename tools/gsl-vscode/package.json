@@ -1,0 +1,49 @@
+{
+  "name": "gsl-language",
+  "displayName": "GSL Shading Language",
+  "description": "Highlight for the GSL shading language (.gsl)",
+  "version": "0.0.1",
+  "publisher": "OpenMinecraft-Dev",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "gsl",
+    "shader",
+    "graphics",
+    "slang"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "gsl",
+        "aliases": [
+          "GSL",
+          "gsl",
+          "GSL Shader"
+        ],
+        "extensions": [
+          ".gsl"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "gsl",
+        "scopeName": "source.gsl",
+        "path": "./syntaxes/gsl.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "gsl",
+        "path": "./snippets/gsl.json"
+      }
+    ]
+  }
+}
