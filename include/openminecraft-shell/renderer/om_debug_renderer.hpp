@@ -4,6 +4,7 @@
 #include "openminecraft/geom/om_fontset.hpp"
 #include "openminecraft/renderer/common/animation/om_animation_value.hpp"
 #include "openminecraft/renderer/common/basics/om_camera.hpp"
+#include "openminecraft/renderer/common/demiurge/node/controls/om_demiurge_textinput.hpp"
 #include "openminecraft/renderer/common/demiurge/om_demiurge_node.hpp"
 #include "openminecraft/renderer/common/demiurge/node/om_demiurge_svg.hpp"
 #include "openminecraft/renderer/common/om_renderer_handler.hpp"
@@ -14,6 +15,8 @@
 #include <cmath>
 #include <chrono>
 #include <functional>
+#include <string>
+#include <vector>
 
 namespace openminecraft::shell::renderer
 {
@@ -29,6 +32,8 @@ class OMDebugRenderer : public openminecraft::renderer::common::OMRendererHandle
     OMDebugRenderer(openminecraft::renderer::OMRenderer *renderer,
                     openminecraft::renderer::common::event::OMEventBusWrap &);
     virtual ~OMDebugRenderer() override;
+
+    void execute(std::string cmd);
 
     void submitTasks() override;
     void beforeFrame(openminecraft::util::OMTicker &ticker) override;
@@ -58,7 +63,7 @@ class OMDebugRenderer : public openminecraft::renderer::common::OMRendererHandle
     }
 
     std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode> node, fpsTextNode, posTextNode,
-        povTextNode, precisionNode, precisionNode2, tickNode, chunkInfoNode, compilerQueueNode;
+        povTextNode, tickNode, chunkInfoNode, compilerQueueNode;
     std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode> vState, vcState, vfState, vtState,
         vtcState, vtfState;
     std::array<std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode>, 6> layerPercentNodes;
@@ -66,6 +71,7 @@ class OMDebugRenderer : public openminecraft::renderer::common::OMRendererHandle
     std::shared_ptr<openminecraft::geom::OMFontSet> fontset;
     std::vector<std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode>> sectorNodes = {},
                                                                                             textNodes = {};
+    std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode> commandInput, logText;
     std::vector<float> frameTimes = {};
     uint64_t lastCompiledChunks = 0;
     uint64_t compiledChunksPerSecond = 0;
@@ -84,6 +90,11 @@ class OMDebugRenderer : public openminecraft::renderer::common::OMRendererHandle
     {
         return internal->middleTarget->colorTexture();
     }
+
+    std::vector<std::string> logBuffer;
+    bool logDirty = false;
+    void addLog(std::string);
+    openminecraft::renderer::common::event::OMEventBusWrap &bus;
 };
 } // namespace openminecraft::shell::renderer
 
