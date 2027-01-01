@@ -47,6 +47,8 @@ OMWindow::OMWindow(OMVersionRequirement requirement, OMWindowConfig config, std:
     default:
         break;
     }
+
+    renderer->init();
 }
 void OMWindow::applyTextInputState()
 {

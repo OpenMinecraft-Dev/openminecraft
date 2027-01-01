@@ -29,6 +29,7 @@
 #include <system_error>
 #include <thread>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #ifdef OM_VULKAN_DYNAMIC
@@ -86,9 +87,7 @@ VKAPI_ATTR void VKAPI_CALL vkDestroyDebugReportCallbackEXT(VkInstance instance, 
 using namespace vk;
 using namespace openminecraft::util;
 using openminecraft::i18n::res::translate;
-#define VkErrLogAndThrow(err, id)                                                                                      \
-    logger->error(VkErrorTranslate(err, id));                                                                          \
-    throw OMRendererException(VkErrorTranslate(err, id));
+
 namespace openminecraft::renderer::vk
 {
 #ifdef OM_VULKAN_DYNAMIC
@@ -96,7 +95,7 @@ detail::DynamicLoader loader;
 #endif
 OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::string>)> dev, void *window,
                            std::string shaderPath, bool vsync)
-    : OMRenderer(info, window, shaderPath)
+    : OMRenderer(info, window, shaderPath), vsync(vsync), dev(dev)
 {
     logger = std::make_shared<log::OMLogger>("OMRendererVk", this);
 
@@ -113,7 +112,10 @@ OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::stri
         VULKAN_HPP_DEFAULT_DISPATCHER.init(vkGetInstanceProcAddr);
 #endif
     }
+}
 
+auto OMRendererVk::init() -> util::OMResult<std::monostate, OMRendererException>
+{
     auto extResult = fetchRequiredExtensions();
     std::vector<const char *> exts;
 
@@ -124,7 +126,7 @@ OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::stri
         break;
     }
     case Err: {
-        throw OMRendererException(extResult.unwrap_err());
+        return extResult.unwrap_err();
     }
     }
 
@@ -136,7 +138,7 @@ OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::stri
         break;
     }
     case Err: {
-        throw OMRendererException(instanceResult.unwrap_err());
+        return instanceResult.unwrap_err();
     }
     }
 
@@ -147,7 +149,7 @@ OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::stri
         break;
     }
     case Err: {
-        throw OMRendererException(sdlLoadingResult.unwrap_err());
+        return sdlLoadingResult.unwrap_err();
     }
     }
 
@@ -159,7 +161,7 @@ OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::stri
         break;
     }
     case Err: {
-        throw OMRendererException(phydevResult.unwrap_err());
+        return phydevResult.unwrap_err();
     }
     }
 
@@ -171,7 +173,7 @@ OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::stri
         break;
     }
     case Err: {
-        throw OMRendererException(deviceCreationResult.unwrap_err());
+        return deviceCreationResult.unwrap_err();
     }
     }
 
@@ -182,7 +184,7 @@ OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::stri
         break;
     }
     case Err: {
-        throw OMRendererException(queuefetch.unwrap_err());
+        return queuefetch.unwrap_err();
     }
     }
 
@@ -196,7 +198,7 @@ OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::stri
     }
     catch (SystemError &e)
     {
-        throw OMRendererException(VkErrorTranslate(e, "openminecraft.renderer.vk.err.swp"));
+        return OMRendererException(VkErrorTranslate(e, "openminecraft.renderer.vk.err.swp"));
     }
 
     memProps = physicalDevice.getMemoryProperties();
@@ -221,15 +223,10 @@ OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::stri
     }
     catch (SystemError &e)
     {
-        throw OMRendererException(VkErrorTranslate(e, "openminecraft.renderer.vk.err.renderer"));
+        return OMRendererException(VkErrorTranslate(e, "openminecraft.renderer.vk.err.renderer"));
     }
 
-    scheThr = new std::thread([&]() {
-        while (active)
-        {
-            runSchedules();
-        }
-    });
+    return std::monostate{};
 }
 
 void OMRendererVk::rebuildDefaults()
@@ -733,7 +730,7 @@ auto OMRendererVk::getSwapchainCap() -> swapchain::OMSwapchainCap
     }
 }
 
-auto OMRendererVk::deviceQueueFetch() -> OMResult<std::any, std::string>
+auto OMRendererVk::deviceQueueFetch() -> OMResult<std::monostate, std::string>
 {
     try
     {
@@ -748,10 +745,10 @@ auto OMRendererVk::deviceQueueFetch() -> OMResult<std::any, std::string>
     catch (SystemError &e)
     {
         logger->error(VkErrorTranslate(e, "openminecraft.renderer.vk.err.devqueue"));
-        return OMResult<std::any, std::string>::err(VkErrorTranslate(e, "openminecraft.renderer.vk.err.devqueue"));
+        return VkErrorTranslate(e, "openminecraft.renderer.vk.err.devqueue");
     }
 
-    return OMResult<std::any, std::string>::ok(0);
+    return std::monostate{};
 }
 
 auto OMRendererVk::deviceCreation() -> OMResult<Device, std::string>
@@ -791,21 +788,20 @@ auto OMRendererVk::deviceCreation() -> OMResult<Device, std::string>
         auto fea = physicalDevice.getFeatures();
 
         std::vector ext{VK_KHR_SWAPCHAIN_EXTENSION_NAME};
-        return OMResult<Device, std::string>::ok(
-            physicalDevice.createDevice(DeviceCreateInfo({}, qis, {}, ext, &fea), allocator));
+        return physicalDevice.createDevice(DeviceCreateInfo({}, qis, {}, ext, &fea), allocator);
     }
     catch (SystemError &e)
     {
         logger->error(VkErrorTranslate(e, "openminecraft.renderer.vk.err.dev"));
-        return OMResult<Device, std::string>::err(VkErrorTranslate(e, "openminecraft.renderer.vk.err.dev"));
+        return VkErrorTranslate(e, "openminecraft.renderer.vk.err.dev");
     }
 }
 
-auto OMRendererVk::sdlVulkanLoading() -> OMResult<std::any, std::string>
+auto OMRendererVk::sdlVulkanLoading() -> OMResult<std::monostate, std::string>
 {
 #define errRet(a)                                                                                                      \
     logger->error("{}", a);                                                                                            \
-    return util::OMResult<std::any, std::string>::err(translate("openminecraft.renderer.vk.sdl.err", a));
+    return translate("openminecraft.renderer.vk.sdl.err", a);
 
     auto d0 = SDL_GetError();
     if (strlen(d0))
@@ -825,7 +821,7 @@ auto OMRendererVk::sdlVulkanLoading() -> OMResult<std::any, std::string>
                              reinterpret_cast<VkAllocationCallbacks *>(&allocator), &sf);
     surface = SurfaceKHR(sf);
 
-    return OMResult<std::any, std::string>::ok(nullptr);
+    return std::monostate{};
 }
 auto OMRendererVk::deviceSelection(std::function<int(std::vector<std::string>)> dev)
     -> OMResult<PhysicalDevice, std::string>
@@ -900,7 +896,7 @@ auto OMRendererVk::deviceSelection(std::function<int(std::vector<std::string>)> 
 
         if (graphics < 0)
         {
-            return OMResult<PhysicalDevice, std::string>::err(translate("openminecraft.renderer.vk.err.family"));
+            return translate("openminecraft.renderer.vk.err.family");
         }
 
         int32_t present = -1;
@@ -1036,12 +1032,12 @@ auto OMRendererVk::deviceSelection(std::function<int(std::vector<std::string>)> 
         logger->info("queue families: graphics={} (queue {}), present={} (queue {}), transfer={} (queue {})", gfam,
                      graphicsQueueIndex, pfam, presentQueueIndex, tfam, transferQueueIndex);
 
-        return OMResult<PhysicalDevice, std::string>::ok(devtarget);
+        return devtarget;
     }
     catch (SystemError &e)
     {
         logger->error(VkErrorTranslate(e, "openminecraft.renderer.vk.err.phydev"));
-        return OMResult<PhysicalDevice, std::string>::err(VkErrorTranslate(e, "openminecraft.renderer.vk.err.phydev"));
+        return VkErrorTranslate(e, "openminecraft.renderer.vk.err.phydev");
     }
 }
 auto OMRendererVk::instanceCreation(AppInfo info, std::vector<const char *> exts) -> OMResult<Instance, std::string>
@@ -1067,12 +1063,12 @@ auto OMRendererVk::instanceCreation(AppInfo info, std::vector<const char *> exts
             }
         });
 
-        return OMResult<Instance, std::string>::ok(i);
+        return i;
     }
     catch (SystemError &e)
     {
         logger->error(VkErrorTranslate(e, "openminecraft.renderer.vk.err.instance"));
-        return OMResult<Instance, std::string>::err(VkErrorTranslate(e, "openminecraft.renderer.vk.err.instance"));
+        return VkErrorTranslate(e, "openminecraft.renderer.vk.err.instance");
     }
 }
 auto OMRendererVk::fetchRequiredExtensions() -> OMResult<std::vector<const char *>, std::string>
@@ -1098,13 +1094,12 @@ auto OMRendererVk::fetchRequiredExtensions() -> OMResult<std::vector<const char 
         }
         validationLayer = std::make_shared<validation::OMRendererVkValidation>(layers);
         validationLayer->attachExts(&exts);
-        return OMResult<std::vector<const char *>, std::string>::ok(exts);
+        return exts;
     }
     catch (SystemError &e)
     {
         logger->error(VkErrorTranslate(e, "openminecraft.renderer.vk.err.preinstance"));
-        return OMResult<std::vector<const char *>, std::string>::err(
-            VkErrorTranslate(e, "openminecraft.renderer.vk.err.preinstance"));
+        return VkErrorTranslate(e, "openminecraft.renderer.vk.err.preinstance");
     }
 }
 auto vkAlloc(void *, size_t size, size_t align, VkSystemAllocationScope s) -> void *
@@ -1152,10 +1147,6 @@ OMRendererVk::~OMRendererVk()
         compiler.stop();
 
         logicalDevice.waitIdle();
-
-        active = false;
-        scheThr->join();
-        delete scheThr;
 
         frameContexts.clear();
         for (auto *sem : imageRenderFinished)

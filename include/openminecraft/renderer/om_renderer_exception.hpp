@@ -9,6 +9,9 @@ namespace openminecraft::renderer
 class OMRendererException : public std::exception
 {
   public:
+    OMRendererException() : msg("unknown error")
+    {
+    }
     OMRendererException(std::string s) : msg(std::move(s))
     {
     }

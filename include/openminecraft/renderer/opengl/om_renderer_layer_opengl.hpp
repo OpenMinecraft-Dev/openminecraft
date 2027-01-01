@@ -21,6 +21,7 @@ class OMRendererOpenGL : public OMRenderer
   public:
     OMRendererOpenGL(AppInfo info, void *window, std::string shaderPath);
     ~OMRendererOpenGL() override;
+    auto init() -> util::OMResult<std::monostate, OMRendererException> override;
 
     auto driver() -> std::string override;
     auto deviceInfos() -> std::string override;

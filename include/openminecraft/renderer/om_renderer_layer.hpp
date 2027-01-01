@@ -9,6 +9,8 @@
 #include "openminecraft/renderer/common/om_renderer_shadercompiler.hpp"
 #include "openminecraft/renderer/common/om_renderer_shadermanager.hpp"
 #include "openminecraft/renderer/common/om_renderer_task.hpp"
+#include "openminecraft/renderer/om_renderer_exception.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #include "openminecraft/util/om_util_ticker.hpp"
 #include "openminecraft/util/om_util_version.hpp"
 #include <functional>
@@ -17,6 +19,7 @@
 #include <mutex>
 #include <stdexcept>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace openminecraft::renderer::common
@@ -50,6 +53,8 @@ class OMRenderer
         // Fallback: derived classes normally call clearRegistry() before destroying the device
         clearRegistry();
     }
+
+    virtual auto init() -> util::OMResult<std::monostate, OMRendererException> = 0;
 
     // ---- Object registry: all buffers / textures / render targets are owned by the renderer and accessed by string
     // tag ----
@@ -361,12 +366,6 @@ class OMRenderer
     std::vector<std::vector<common::OMRendererTask *>> layeredTasks;
     common::OMRendererShaderManager shaderManager;
 
-    void addSchedule(std::function<void()> f)
-    {
-        std::lock_guard g(scheduleMutex);
-        scheduleQueue.push_back(f);
-    }
-
   protected:
     std::unique_ptr<common::OMRendererLifeCycle> lifeCycle;
     void *window;
@@ -374,21 +373,11 @@ class OMRenderer
     std::unordered_map<std::string, common::OMRendererTask *> tasks;
     std::vector<std::shared_ptr<common::OMRendererHandler>> handlers;
 
-    std::vector<std::function<void()>> scheduleQueue;
-
     std::unordered_map<std::string, common::OMRendererBuffer *> bufferRegistry;
     std::unordered_map<std::string, common::OMRendererTexture *> textureRegistry;
     std::unordered_map<std::string, common::OMRendererRenderTarget *> renderTargetRegistry;
-    void runSchedules()
-    {
-        std::lock_guard g(scheduleMutex);
-        for (auto &p : scheduleQueue)
-        {
-            p();
-        }
-    }
 
-  private:
+  protected:
     const AppInfo info;
 };
 } // namespace openminecraft::renderer

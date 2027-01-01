@@ -18,6 +18,7 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <variant>
 #include <vector>
 #ifdef OM_VULKAN_DYNAMIC
 #define VULKAN_HPP_DISPATCH_LOADER_DYNAMIC 1
@@ -49,13 +50,15 @@ class OMRendererVk : public OMRenderer
                  bool vsync = false);
     ~OMRendererVk() override;
 
+    auto init() -> util::OMResult<std::monostate, OMRendererException> override;
+
     auto fetchRequiredExtensions() -> util::OMResult<std::vector<const char *>, std::string>;
     auto instanceCreation(AppInfo info, std::vector<const char *> exts) -> util::OMResult<::vk::Instance, std::string>;
     auto deviceSelection(std::function<int(std::vector<std::string>)> dev)
         -> util::OMResult<::vk::PhysicalDevice, std::string>;
-    auto sdlVulkanLoading() -> util::OMResult<std::any, std::string>;
+    auto sdlVulkanLoading() -> util::OMResult<std::monostate, std::string>;
     auto deviceCreation() -> util::OMResult<::vk::Device, std::string>;
-    auto deviceQueueFetch() -> util::OMResult<std::any, std::string>;
+    auto deviceQueueFetch() -> util::OMResult<std::monostate, std::string>;
     auto getSwapchainCap() -> swapchain::OMSwapchainCap;
 
     auto driver() -> std::string override;
@@ -134,8 +137,6 @@ class OMRendererVk : public OMRenderer
   private:
     void recordBufferSyncCommand();
     friend class OMRendererFrameContextVk;
-    bool active = true;
-    std::thread *scheThr = nullptr;
     void rebuildDefaults();
     void updateSyncObjects();
     void resetFrameSynchronization();
@@ -143,6 +144,9 @@ class OMRendererVk : public OMRenderer
 
     std::shared_ptr<log::OMLogger> logger;
     ::vk::PhysicalDeviceMemoryProperties memProps;
+
+    bool vsync;
+    std::function<int(std::vector<std::string>)> dev;
 };
 }; // namespace openminecraft::renderer::vk
 

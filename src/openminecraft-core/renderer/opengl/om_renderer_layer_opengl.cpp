@@ -12,9 +12,8 @@
 #include "openminecraft/renderer/opengl/om_renderer_layer_opengl_texture.hpp"
 #include "openminecraft/renderer/common/om_renderer_handler.hpp"
 #include "openminecraft/util/om_util_ticker.hpp"
-#include <array>
-#include <fstream>
 #include <cstdlib>
+#include <variant>
 #include <vector>
 
 namespace openminecraft::renderer::opengl
@@ -44,6 +43,10 @@ void APIENTRY debugCallback(GLenum source, GLenum type, GLuint id, GLenum severi
 OMRendererOpenGL::OMRendererOpenGL(AppInfo info, void *window, std::string shaderPath)
     : OMRenderer(info, window, shaderPath), logger("OMRendererOpenGL", this)
 {
+}
+
+auto OMRendererOpenGL::init() -> util::OMResult<std::monostate, OMRendererException>
+{
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, info.minApiVersion.majorVersion);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, info.minApiVersion.minorVersion);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
@@ -57,7 +60,7 @@ OMRendererOpenGL::OMRendererOpenGL(AppInfo info, void *window, std::string shade
     defaultTarget = createRenderTarget();
     defaultTarget->build();
 
-    if (false)
+    if (gl.glDebugMessageCallback && gl.glDebugMessageControl)
     {
         gl.glEnable(GL_DEBUG_OUTPUT);
         gl.glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
@@ -66,6 +69,8 @@ OMRendererOpenGL::OMRendererOpenGL(AppInfo info, void *window, std::string shade
 
         gl.glDebugMessageControl(GL_DONT_CARE, GL_DONT_CARE, GL_DONT_CARE, 0, nullptr, GL_TRUE);
     }
+
+    return std::monostate{};
 }
 
 template <typename T> inline auto fetchGlFunc(const char *name) -> T
@@ -238,8 +243,8 @@ auto OMRendererOpenGL::driver() -> std::string
     }
     return "<unknown>";
 }
-auto OMRendererOpenGL::allocateBuffer(common::OMBufferUsage usage, uint64_t length,
-                                      common::OMBufferLocation location) -> common::OMRendererBuffer *
+auto OMRendererOpenGL::allocateBuffer(common::OMBufferUsage usage, uint64_t length, common::OMBufferLocation location)
+    -> common::OMRendererBuffer *
 {
     return new OMRendererBufferOpenGL(usage, length, this, location);
 }
@@ -357,11 +362,10 @@ void OMRendererOpenGL::render(util::OMTicker &t)
     t.pop();
 
     t.push("gl_pretasks");
-    runSchedules();
-    for (size_t i = 0; i < handlers.size(); ++i)
+    for (const auto &handler : handlers)
     {
-        t.push(fmt::format("gl_before_frame/{}", handlers[i]->tag));
-        handlers[i]->beforeFrame(t);
+        t.push(fmt::format("gl_before_frame/{}", handler->tag));
+        handler->beforeFrame(t);
         t.pop();
     }
     t.pop();
