@@ -95,6 +95,23 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
                                {"left", 0_px},
                                {"width", OMDemiurgeSize::fill()},
                                {"height", OMDemiurgeSize::fill()},
+                               {"justifyContent", OMDemiurgeAlign::FlexEnd},
+                               {"alignItems", OMDemiurgeAlign::FlexEnd},
+                           })
+                           ->mount(std::make_shared<node::controls::OMDemiurgeTextInput>(fontset.get())
+                                       ->style({
+                                           {"width", OMDemiurgeSize::fill()},
+                                           {"height", OMDemiurgeSize::pixels(30)},
+                                           {"color", (int)0xffffffff},
+                                           {"factor", 0.08f},
+                                       })))
+               ->mount(std::make_shared<node::OMDemiurgePane>()
+                           ->style({
+                               {"position", OMDemiurgePosition::Absolute},
+                               {"top", 0_px},
+                               {"left", 0_px},
+                               {"width", OMDemiurgeSize::fill()},
+                               {"height", OMDemiurgeSize::fill()},
                                {"justifyContent", OMDemiurgeAlign::Center},
                                {"alignItems", OMDemiurgeAlign::Center},
                            })

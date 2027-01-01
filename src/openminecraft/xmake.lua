@@ -65,8 +65,8 @@ elseif is_plat("mingw") then
 end
 
 if is_plat("windows", "mingw") then
-    add_links("dnsapi")
+    add_syslinks("dnsapi")
 end
 if not is_plat("windows", "mingw", "bsd", "android") then
-	add_links("resolv")
+	add_syslinks("resolv")
 end
