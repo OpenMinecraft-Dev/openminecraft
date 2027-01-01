@@ -1,9 +1,11 @@
 #ifndef OM_WORLD_REGISTRY_HPP
 #define OM_WORLD_REGISTRY_HPP
 
+#include "openminecraft/util/om_util_result.hpp"
 #include <stdexcept>
 #include <unordered_map>
 #include <cstdint>
+#include <string>
 namespace openminecraft::world
 {
 template <typename K, typename T> class OMWorldRegistry
@@ -20,7 +22,7 @@ template <typename K, typename T> class OMWorldRegistry
 
         return idToRegistry[nextId - 1];
     }
-    auto id(K name) -> uint32_t
+    auto id(K name) -> util::OMResult<uint32_t, std::string>
     {
         if (nameToId.count(name))
         {
@@ -28,18 +30,18 @@ template <typename K, typename T> class OMWorldRegistry
         }
         else
         {
-            throw std::logic_error("key not found!");
+            return std::string("key not found");
         }
     }
-    auto getRegistry(K name) -> T &
+    auto getRegistry(K name) -> util::OMResult<T *, std::string>
     {
         if (nameToId.count(name))
         {
-            return idToRegistry[nameToId[std::move(name)]];
+            return &idToRegistry[nameToId[std::move(name)]];
         }
         else
         {
-            throw std::logic_error("key not found!");
+            return std::string("key not found");
         }
     }
     auto nameFromId(uint32_t t) -> K &

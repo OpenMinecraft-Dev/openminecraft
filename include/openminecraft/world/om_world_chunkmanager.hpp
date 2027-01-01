@@ -1,6 +1,7 @@
 #ifndef OM_WORLD_CHUNKMANAGER_HPP
 #define OM_WORLD_CHUNKMANAGER_HPP
 
+#include "openminecraft/util/om_util_result.hpp"
 #include "openminecraft/world/om_world_chunk.hpp"
 #include <atomic>
 #include <functional>
@@ -9,6 +10,7 @@
 #include <shared_mutex>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 namespace openminecraft::world
 {
@@ -106,16 +108,17 @@ template <int Cs> class OMChunkManager
         markIfExists({idx.x, idx.y, idx.z - 1});
     }
 
-    auto getChunk(const OMChunkIndex &idx) const -> std::shared_ptr<const OMChunk<Cs>>
+    auto getChunk(const OMChunkIndex &idx) const -> util::OMResult<std::shared_ptr<const OMChunk<Cs>>, std::string>
     {
         std::shared_lock<std::shared_mutex> lock(chunkMutex);
         auto it = chunkMap.find(idx);
         if (it == chunkMap.end())
-            throw std::runtime_error("Chunk not loaded");
+        {
+            return std::string("chunk not loaded!");
+        }
         return chunks[it->second];
     }
 
-    // Non-throwing variant (used by worker threads for neighbor queries)
     auto tryGetChunk(const OMChunkIndex &idx) const -> std::shared_ptr<const OMChunk<Cs>>
     {
         std::shared_lock<std::shared_mutex> lock(chunkMutex);
@@ -133,12 +136,14 @@ template <int Cs> class OMChunkManager
         return chunks[i];
     }
 
-    auto getChunkMutable(const OMChunkIndex &idx) -> std::shared_ptr<OMChunk<Cs>>
+    auto getChunkMutable(const OMChunkIndex &idx) -> util::OMResult<std::shared_ptr<OMChunk<Cs>>, std::string>
     {
         std::unique_lock<std::shared_mutex> lock(chunkMutex);
         auto it = chunkMap.find(idx);
         if (it == chunkMap.end())
-            throw std::runtime_error("Chunk not loaded");
+        {
+            return std::string("chunk not loaded!");
+        }
 
         markIfExists({idx.x + 1, idx.y, idx.z});
         markIfExists({idx.x - 1, idx.y, idx.z});

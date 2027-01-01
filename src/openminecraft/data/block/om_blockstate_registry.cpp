@@ -2,6 +2,7 @@
 #include "openminecraft-shell/data/block/om_block_registry.hpp"
 #include "openminecraft-shell/data/om_identifier.hpp"
 #include "openminecraft/log/om_log_common.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 
 namespace openminecraft::shell::data::block
 {
@@ -17,7 +18,13 @@ void registerBlockStates()
         std::vector<OMBlockState> states = {};
         states.emplace_back("");
 
-        for (const auto &property : blockRegistry.getRegistry(l.first)->properties)
+        auto block = blockRegistry.getRegistry(l.first);
+        if (block.type == util::Err)
+        {
+            continue;
+        }
+
+        for (const auto &property : block.unwrap()->get()->properties)
         {
             auto oldStates = states;
             std::vector<OMBlockState> newStates;

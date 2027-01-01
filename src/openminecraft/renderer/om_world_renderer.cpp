@@ -1,13 +1,7 @@
 #include "openminecraft-shell/renderer/om_world_renderer.hpp"
-#include <set>
 #include <cstdlib>
-#include <initializer_list>
-#include <typeinfo>
-#include <fstream>
 
 #include "glm/ext/matrix_float4x4.hpp"
-#include "glm/ext/matrix_transform.hpp"
-#include "glm/ext/quaternion_common.hpp"
 #include "glm/ext/vector_float3.hpp"
 #include "glm/fwd.hpp"
 #include "openminecraft-shell/data/biome/om_biome_registry.hpp"
@@ -290,7 +284,18 @@ class OMWorldPaletteProvider : public wrap::voxel::OMChunkPaletteProvider
         const float temperature = biome ? biome->temperature : 0.8f;
         const float downfall = biome ? biome->downfall : 0.4f;
 
-        switch (data::block::blockRegistry.getRegistry(c.block)->colorSource)
+        auto block = data::block::blockRegistry.getRegistry(c.block);
+        auto source = data::block::None;
+
+        switch (block.type)
+        {
+        case util::Ok:
+            source = block.unwrap()->get()->colorSource;
+        case util::Err:
+            break;
+        }
+
+        switch (source)
         {
         default:
         case data::block::None:
@@ -322,7 +327,14 @@ class OMWorldPaletteProvider : public wrap::voxel::OMChunkPaletteProvider
 
     static auto biomeFor(const world::OMChunk<16> &, int x, int y, int z) -> data::biome::OMBiome *
     {
-        return data::biome::biomeRegistry.getRegistry(data::OMIdentifier("minecraft:plains")).get();
+        auto biome = data::biome::biomeRegistry.getRegistry(data::OMIdentifier("minecraft:plains"));
+        switch (biome.type)
+        {
+        case util::Ok:
+            return biome.unwrap()->get();
+        case util::Err:
+            return nullptr;
+        }
     }
 
     const std::array<glm::u8vec3, 256 * 256> &grass;
@@ -335,7 +347,16 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
     : OMRendererHandler(renderer), camera(std::move(camera)), logger("OMWorldRenderer", this), renderer(renderer)
 {
     tag = "world";
-    const uint32_t airId = data::block::blockStateRegistry.id(data::block::makeBlockState("minecraft:air[]"));
+    const auto airId0 = data::block::blockStateRegistry.id(data::block::makeBlockState("minecraft:air[]"));
+    uint32_t airId = 0;
+    switch (airId0.type)
+    {
+    case util::Ok:
+        airId = airId0.unwrap();
+        break;
+    case util::Err:
+        break;
+    }
 
     format.nextGroup()->decideStruct();
 
@@ -435,8 +456,14 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
 
     for (auto &p : data::block::blockStateRegistry.nameToId)
     {
-        auto &reg = data::block::blockStateRegistry.getRegistry(p.first);
-        blockStateResolver->buildModel(reg.block, reg.state);
+        auto reg = data::block::blockStateRegistry.getRegistry(p.first);
+        switch (reg.type)
+        {
+        case util::Ok:
+            blockStateResolver->buildModel(reg.unwrap()->block, reg.unwrap()->state);
+        case util::Err:
+            break;
+        }
     }
     textureAtlas->build();
 

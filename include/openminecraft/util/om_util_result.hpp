@@ -29,11 +29,11 @@ template <typename R, typename E> class OMResult
         return r;
     }
 
-    auto unwrap() -> R
+    auto unwrap() const -> R
     {
         return result;
     }
-    auto unwrap_err() -> E
+    auto unwrap_err() const -> E
     {
         return error;
     }

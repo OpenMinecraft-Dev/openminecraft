@@ -72,7 +72,14 @@ auto OMModelPrecompiler::querySkipsRendering(int modelId, int tgmodelId,
 {
     const auto &b = block::blockStateRegistry.idToRegistry[modelId];
     const auto &tb = block::blockStateRegistry.idToRegistry[tgmodelId];
-    return block::blockRegistry.getRegistry(b.block)->skipsRendering(b, tb, d);
+    auto block = block::blockRegistry.getRegistry(b.block);
+    switch (block.type)
+    {
+    case util::Ok:
+        return block.unwrap()->get()->skipsRendering(b, tb, d);
+    case util::Err:
+        return false;
+    }
 }
 auto OMModelPrecompiler::queryTranslucent(int modelId) -> bool
 {
@@ -400,7 +407,14 @@ auto OMModelPrecompiler::queryBlockstateShape(int bsid,
         return {};
     }
     const auto &b = block::blockStateRegistry.idToRegistry[bsid];
-    return block::blockRegistry.getRegistry(b.block)->fetchShape(b.state, shape);
+    auto block = block::blockRegistry.getRegistry(b.block);
+    switch (block.type)
+    {
+    case util::Ok:
+        return block.unwrap()->get()->fetchShape(b.state, shape);
+    case util::Err:
+        return {};
+    }
 }
 
 auto OMModelPrecompiler::loadModelPart(OMIdentifier i) -> int

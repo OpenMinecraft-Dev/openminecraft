@@ -34,9 +34,20 @@ void OMBlockStateResolver::resolveModel(OMIdentifier id, std::shared_ptr<compile
 }
 void OMBlockStateResolver::resolve(OMIdentifier ident)
 {
-    auto &blk = blockRegistry.getRegistry(ident);
+    auto blk0 = blockRegistry.getRegistry(ident);
     states[ident].clear();
     requiredModels[ident].clear();
+
+    std::shared_ptr<OMBlock> blk = nullptr;
+
+    switch (blk0.type)
+    {
+    case util::Ok:
+        blk = *blk0.unwrap();
+        break;
+    case util::Err:
+        return;
+    }
 
     if (blk->fluid)
     {
@@ -197,7 +208,19 @@ auto OMBlockStateResolver::fetchModelVariantCount(OMIdentifier ident, OMBlockSta
 
 void OMBlockStateResolver::buildModel(OMIdentifier ident, OMBlockState state)
 {
-    auto &blk = blockRegistry.getRegistry(ident);
+    auto blk0 = blockRegistry.getRegistry(ident);
+
+    std::shared_ptr<OMBlock> blk = nullptr;
+
+    switch (blk0.type)
+    {
+    case util::Ok:
+        blk = *blk0.unwrap();
+        break;
+    case util::Err:
+        return;
+    }
+
     auto &st = state;
     const bool isSolidRender = blk->isSolidRender && ident.path.find("leaves") == std::string::npos;
 
@@ -233,7 +256,8 @@ void OMBlockStateResolver::buildModel(OMIdentifier ident, OMBlockState state)
                 {
                     auto i = compiler.composeModel(
                         {requiredModels[ident][identFrom(var.second)]}, blk->soild, blk->translucent,
-                        st.properties.count("waterlogged") ? st.properties["waterlogged"] == "true" : false, isSolidRender);
+                        st.properties.count("waterlogged") ? st.properties["waterlogged"] == "true" : false,
+                        isSolidRender);
                     states[ident][st].emplace_back(i);
                     return;
                 }
@@ -243,7 +267,8 @@ void OMBlockStateResolver::buildModel(OMIdentifier ident, OMBlockState state)
                     {
                         auto i = compiler.composeModel(
                             {requiredModels[ident][identFrom(lp)]}, blk->soild, blk->translucent,
-                            st.properties.count("waterlogged") ? st.properties["waterlogged"] == "true" : false, isSolidRender);
+                            st.properties.count("waterlogged") ? st.properties["waterlogged"] == "true" : false,
+                            isSolidRender);
                         states[ident][st].emplace_back(i);
                     }
                     return;
@@ -277,9 +302,9 @@ void OMBlockStateResolver::buildModel(OMIdentifier ident, OMBlockState state)
             }
         }
 
-        auto i =
-            compiler.composeModel(ids, blk->soild, blk->translucent,
-                                  st.properties.count("waterlogged") ? st.properties["waterlogged"] == "true" : false, isSolidRender);
+        auto i = compiler.composeModel(
+            ids, blk->soild, blk->translucent,
+            st.properties.count("waterlogged") ? st.properties["waterlogged"] == "true" : false, isSolidRender);
         states[ident][st].emplace_back(i);
         return;
     }

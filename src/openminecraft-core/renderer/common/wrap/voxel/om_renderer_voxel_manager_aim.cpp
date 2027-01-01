@@ -132,15 +132,16 @@ void OMVoxelManager::updateCameraAim(basics::OMCamera &camera)
             auto blockStateIt = blockStateRegistryRef.idToRegistry.find(blockStateId);
             if (blockStateIt != blockStateRegistryRef.idToRegistry.end())
             {
-                try
+                const auto &block =
+                    ::openminecraft::shell::data::block::blockRegistry.getRegistry(blockStateIt->second.block);
+                switch (block.type)
                 {
-                    const auto &block =
-                        ::openminecraft::shell::data::block::blockRegistry.getRegistry(blockStateIt->second.block);
-                    selectable = block->selectable;
-                }
-                catch (const std::exception &)
-                {
+                case util::Ok:
+                    selectable = block.unwrap()->get()->selectable;
+                    break;
+                case util::Err:
                     selectable = false;
+                    break;
                 }
             }
 

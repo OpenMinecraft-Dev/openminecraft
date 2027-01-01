@@ -238,7 +238,18 @@ static void preloadChunks(world::OMChunkManager<16> &manager, std::function<void
         return;
     }
 
-    const uint32_t airId = data::block::blockStateRegistry.id(data::block::makeBlockState("minecraft:air[]"));
+    auto airId0 = data::block::blockStateRegistry.id(data::block::makeBlockState("minecraft:air[]"));
+    uint32_t airId;
+
+    switch (airId0.type)
+    {
+    case util::Ok:
+        airId = airId0.unwrap();
+        break;
+    case util::Err:
+        return;
+    }
+
     std::vector<uint32_t> lut;
 
     for (auto &p : tempToName)
@@ -248,19 +259,17 @@ static void preloadChunks(world::OMChunkManager<16> &manager, std::function<void
             lut.resize(p.first + 1, airId);
         }
 
-        try
+        auto block = data::block::blockStateRegistry.id(data::block::makeBlockState(p.second));
+        switch (block.type)
         {
-            lut[p.first] = data::block::blockStateRegistry.id(data::block::makeBlockState(p.second));
-        }
-        catch (std::exception &)
-        {
-            // An unregistered block must not fall back to stone (id 0); replace it
-            // with air so a missing model never appears as a solid stone block.
-            // Log it instead of failing silently: otherwise a missing registration
-            // only shows up later as unexplained holes in the world.
+        case util::Ok:
+            lut[p.first] = block.unwrap();
+            break;
+        case util::Err:
             std::fprintf(stderr, "[preload] unregistered block state '%s' (tempId=%d) -> air\n", p.second.c_str(),
                          p.first);
             lut[p.first] = airId;
+            break;
         }
     }
 
@@ -427,8 +436,8 @@ void schedulePreloadCamera(const std::shared_ptr<::openminecraft::renderer::comm
 
         if (envEnabled("OM_CAMERA_BELOW_BEDROCK"))
         {
-            camera->setChunkPosition(camera->getPosRaw().getChunkX(), -5, camera->getPosRaw().getChunkZ(), 8.0f,
-                                     14.0f, 8.0f);
+            camera->setChunkPosition(camera->getPosRaw().getChunkX(), -5, camera->getPosRaw().getChunkZ(), 8.0f, 14.0f,
+                                     8.0f);
             camera->setAngles(45.0f, 85.0f);
         }
     }).detach();
@@ -440,14 +449,14 @@ static void runChunkTestGeneration(world::OMChunkManager<16> &manager, std::func
     using data::block::makeBlockState;
 
     auto stateId = [&](const std::string &raw) -> uint32_t {
-        try
+        auto block = blockStateRegistry.id(makeBlockState(raw));
+        switch (block.type)
         {
-            return blockStateRegistry.id(makeBlockState(raw));
-        }
-        catch (const std::exception &)
-        {
+        case util::Ok:
+            return block.unwrap();
+        case util::Err:
             std::fprintf(stderr, "OM_CHUNK_TEST missing state: %s\n", raw.c_str());
-            throw;
+            return 0;
         }
     };
 
@@ -940,12 +949,22 @@ void runTerrainGeneration(world::OMChunkManager<16> &manager, std::atomic<bool> 
 
                 static constexpr int seaLevel = 7;
 
-                const uint32_t airId = blockStateRegistry.id(data::block::makeBlockState("minecraft:air[]"));
-                const uint32_t stoneId = blockStateRegistry.id(data::block::makeBlockState("minecraft:stone[]"));
-                const uint32_t dirtId = blockStateRegistry.id(data::block::makeBlockState("minecraft:dirt[]"));
-                const uint32_t grassId =
-                    blockStateRegistry.id(data::block::makeBlockState("minecraft:grass_block[snowy=false]"));
-                const uint32_t waterId = blockStateRegistry.id(data::block::makeBlockState("minecraft:water[level=0]"));
+                auto fetch = [](std::string n) {
+                    auto block = blockStateRegistry.id(data::block::makeBlockState(n));
+                    switch (block.type)
+                    {
+                    case util::Ok:
+                        return block.unwrap();
+                    case util::Err:
+                        return 0u;
+                    }
+                };
+
+                const uint32_t airId = fetch("minecraft:air[]");
+                const uint32_t stoneId = fetch("minecraft:stone[]");
+                const uint32_t dirtId = fetch("minecraft:dirt[]");
+                const uint32_t grassId = fetch("minecraft:grass_block[snowy=false]");
+                const uint32_t waterId = fetch("minecraft:water[level=0]");
 
                 const int64_t bx = static_cast<int64_t>(cx) + worldOffsetChunks;
                 const int64_t bz = static_cast<int64_t>(cz) + worldOffsetChunks;
