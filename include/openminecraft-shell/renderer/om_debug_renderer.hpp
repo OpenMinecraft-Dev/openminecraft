@@ -59,7 +59,6 @@ class OMDebugRenderer : public openminecraft::renderer::common::OMRendererHandle
 
     std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode> node, fpsTextNode, posTextNode,
         povTextNode, precisionNode, precisionNode2, tickNode, chunkInfoNode, compilerQueueNode;
-    std::shared_ptr<openminecraft::renderer::common::demiurge::node::OMDemiurgeSvgNode> crosshairNode;
     std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode> vState, vcState, vfState, vtState,
         vtcState, vtfState;
     std::array<std::shared_ptr<openminecraft::renderer::common::demiurge::OMDemiurgeNode>, 6> layerPercentNodes;
@@ -73,7 +72,6 @@ class OMDebugRenderer : public openminecraft::renderer::common::OMRendererHandle
     std::chrono::steady_clock::time_point lastCompiledRateTime = std::chrono::steady_clock::now();
     openminecraft::renderer::OMRenderer *renderer;
     openminecraft::renderer::common::basics::OMCamera *camera;
-
 
     std::function<int()> gameTickFetch;
     std::function<std::pair<uint32_t, uint32_t>()> chunkFetch;

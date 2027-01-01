@@ -7,6 +7,7 @@
 #include "openminecraft/renderer/common/animation/om_animation_easing.hpp"
 #include "openminecraft/renderer/common/demiurge/node/controls/om_demiurge_button.hpp"
 #include "openminecraft/renderer/common/demiurge/node/container/om_demiurge_pane.hpp"
+#include "openminecraft/renderer/common/demiurge/node/controls/om_demiurge_textinput.hpp"
 #include "openminecraft/renderer/common/demiurge/node/om_demiurge_rect.hpp"
 #include "openminecraft/renderer/common/demiurge/node/controls/om_demiurge_label.hpp"
 #include "openminecraft/renderer/common/demiurge/om_demiurge_geometry.hpp"
@@ -77,262 +78,268 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
     compilerQueueNode = std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get());
     compilerQueueNode->style({{"color", (int)0xffcccccc}, {"text", "Compiler queue: --"}, {"textHeight", 14}});
 
-    for (size_t i = 0; i < layerPercentNodes.size(); ++i)
+    for (auto &layerPercentNode : layerPercentNodes)
     {
-        layerPercentNodes[i] = std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get());
-        layerPercentNodes[i]->style({{"color", (int)0xff55ff55}, {"text", "(--)"}, {"textHeight", 14}});
+        layerPercentNode = std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get());
+        layerPercentNode->style({{"color", (int)0xff55ff55}, {"text", "(--)"}, {"textHeight", 14}});
     }
 
     std::shared_ptr<demiurge::OMDemiurgeNode> operationsPanel;
     std::shared_ptr<demiurge::OMDemiurgeNode> chunkStatsPanel;
 
     node = std::make_shared<node::OMDemiurgePane>()
-               ->style({
-                   {"flexDirection", Row},
-                   {"justifyContent", OMDemiurgeAlign::SpaceBetween},
-                   {"width", OMDemiurgeSize::fit()},
-                   {"height", OMDemiurgeSize::fit()},
-                   {"alignItems", OMDemiurgeAlign::FlexStart},
-               })
                ->mount(std::make_shared<node::OMDemiurgePane>()
                            ->style({
-                               {"flexDirection", Column},
-                               {"width", OMDemiurgeSize::fit()},
-                               {"height", OMDemiurgeSize::fit()},
-                               {"alignItems", OMDemiurgeAlign::FlexStart},
+                               {"position", OMDemiurgePosition::Absolute},
+                               {"top", 0_px},
+                               {"left", 0_px},
+                               {"width", OMDemiurgeSize::fill()},
+                               {"height", OMDemiurgeSize::fill()},
+                               {"justifyContent", OMDemiurgeAlign::Center},
+                               {"alignItems", OMDemiurgeAlign::Center},
                            })
-                           ->mount(std::make_shared<node::OMDemiurgeRectNode>()
-                                       ->style({
-                                           {"color", (int)0x2c2c3433},
-                                           {"flexDirection", Column},
-                                           {"flexGap", 5_px},
-                                           {"width", OMDemiurgeSize::fit()},
-                                           {"height", OMDemiurgeSize::fit()},
-                                           {"radius", glm::vec4(5.0f)},
-                                           {"margin", std::array<OMDemiurgeSize, 4>{10_px, 10_px, 10_px, 10_px}},
-                                           {"border", OMDemiurgeEdgeInsets{10, 10, 10, 10}},
-                                       })
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0x00d4ffff},
-                                                       {"text", fmt::format("OpenMinecraft {}-{}", OM_VERSION,
-                                                                            OM_VERSION_CHANNEL)},
-                                                       {"textHeight", 16},
-                                                   }))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", "\"virtual testing world\""},
-                                                       {"textHeight", 14},
-                                                   }))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", ""},
-                                                       {"textHeight", 14},
-                                                   })
-                                                   ->store(fpsTextNode))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", ""},
-                                                       {"textHeight", 14},
-                                                   })
-                                                   ->store(posTextNode))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", ""},
-                                                       {"textHeight", 14},
-                                                   })
-                                                   ->store(povTextNode))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", ""},
-                                                       {"textHeight", 14},
-                                                   })
-                                                   ->store(tickNode)))
-                           ->mount(std::make_shared<node::OMDemiurgeRectNode>()
-                                       ->style({
-                                           {"color", (int)0x2c2c3433},
-                                           {"flexDirection", Column},
-                                           {"flexGap", 5_px},
-                                           {"width", OMDemiurgeSize::fit()},
-                                           {"height", OMDemiurgeSize::fit()},
-                                           {"radius", glm::vec4(5.0f)},
-                                           {"margin", std::array<OMDemiurgeSize, 4>{10_px, 10_px, 10_px, 10_px}},
-                                           {"border", OMDemiurgeEdgeInsets{10, 10, 10, 10}},
-                                       })
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0x00d4ffff},
-                                                       {"text", "Operations"},
-                                                       {"textHeight", 16},
-                                                   }))
-                                       ->store(operationsPanel)
-                                       ->mount(button->style("animationSpeed", 1.0f)->style("label", "Main Menu"))))
-               ->mount(std::make_shared<node::OMDemiurgePane>()
-                           ->style({
-                               {"flexDirection", Column},
-                               {"width", OMDemiurgeSize::fit()},
-                               {"height", OMDemiurgeSize::fit()},
-                               {"alignItems", OMDemiurgeAlign::FlexEnd},
-                           })
-                           ->mount(std::make_shared<node::OMDemiurgeRectNode>()
-                                       ->style({
-                                           {"color", (int)0x2c2c3433},
-                                           {"flexDirection", Column},
-                                           {"flexGap", 5_px},
-                                           {"width", OMDemiurgeSize::fit()},
-                                           {"height", OMDemiurgeSize::fit()},
-                                           {"radius", glm::vec4(5.0f)},
-                                           {"margin", std::array<OMDemiurgeSize, 4>{10_px, 10_px, 10_px, 10_px}},
-                                           {"border", OMDemiurgeEdgeInsets{10, 10, 10, 10}},
-                                           {"alignItems", OMDemiurgeAlign::FlexEnd},
-                                       })
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0x00d4ffff},
-                                                       {"text", "Hardware/software stats"},
-                                                       {"textHeight", 16},
-                                                   }))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", renderer->driver()},
-                                                       {"textHeight", 14},
-                                                   }))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", vm::os::fetchCpuName()},
-                                                       {"textHeight", 14},
-                                                   }))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text",
-                                                        vm::os::fetchSystemName() + " " + vm::os::fetchSystemVersion()},
-                                                       {"textHeight", 14},
-                                                   }))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", fromBytes(vm::os::fetchMemoryTotal()) + " / Page " +
-                                                                    fromBytes(vm::os::fetchPageSize())},
-                                                       {"textHeight", 14},
-                                                   })))
-                           ->mount(std::make_shared<node::OMDemiurgeRectNode>()
-                                       ->style({
-                                           {"color", (int)0x2c2c3433},
-                                           {"flexDirection", Column},
-                                           {"flexGap", 5_px},
-                                           {"width", OMDemiurgeSize::fit()},
-                                           {"height", OMDemiurgeSize::fit()},
-                                           {"radius", glm::vec4(5.0f)},
-                                           {"margin", std::array<OMDemiurgeSize, 4>{10_px, 10_px, 10_px, 10_px}},
-                                           {"border", OMDemiurgeEdgeInsets{10, 10, 10, 10}},
-                                           {"alignItems", OMDemiurgeAlign::FlexEnd},
-                                       })
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0x00d4ffff},
-                                                       {"text", "Precision stats"},
-                                                       {"textHeight", 16},
-                                                   }))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", ""},
-                                                       {"textHeight", 14},
-                                                   })
-                                                   ->store(precisionNode))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", ""},
-                                                       {"textHeight", 14},
-                                                   })
-                                                   ->store(precisionNode2)))
-                           ->mount(std::make_shared<node::OMDemiurgeRectNode>()
-                                       ->style({
-                                           {"color", (int)0x2c2c3433},
-                                           {"flexDirection", Column},
-                                           {"flexGap", 5_px},
-                                           {"width", OMDemiurgeSize::fit()},
-                                           {"height", OMDemiurgeSize::fit()},
-                                           {"radius", glm::vec4(5.0f)},
-                                           {"margin", std::array<OMDemiurgeSize, 4>{10_px, 10_px, 10_px, 10_px}},
-                                           {"border", OMDemiurgeEdgeInsets{10, 10, 10, 10}},
-                                           {"alignItems", OMDemiurgeAlign::FlexEnd},
-                                       })
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0x00d4ffff},
-                                                       {"text", "Chunk stats"},
-                                                       {"textHeight", 16},
-                                                   }))
-                                       ->store(chunkStatsPanel)
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", ""},
-                                                       {"textHeight", 14},
-                                                   })
-                                                   ->store(vState))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", ""},
-                                                       {"textHeight", 14},
-                                                   })
-                                                   ->store(vcState))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", ""},
-                                                       {"textHeight", 14},
-                                                   })
-                                                   ->store(vfState))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", ""},
-                                                       {"textHeight", 14},
-                                                   })
-                                                   ->store(vtState))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", ""},
-                                                       {"textHeight", 14},
-                                                   })
-                                                   ->store(vtcState))
-                                       ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
-                                                   ->style({
-                                                       {"color", (int)0xffffffff},
-                                                       {"text", ""},
-                                                       {"textHeight", 14},
-                                                   })
-                                                   ->store(vtfState))));
-
-    crosshairNode = std::make_shared<node::OMDemiurgeSvgNode>();
-    {
-        auto ext = renderer->getLogicalExtent() / renderer->getUiScale();
-        crosshairNode->style({
-            {"position", OMDemiurgePosition::Absolute},
-            {"offsetX", OMDemiurgeSize::pixels((ext.x - debugCrosshairSize) * 0.5f)},
-            {"offsetY", OMDemiurgeSize::pixels((ext.y - debugCrosshairSize) * 0.5f)},
-            {"width", OMDemiurgeSize::pixels(debugCrosshairSize)},
-            {"height", OMDemiurgeSize::pixels(debugCrosshairSize)},
-            {"svgSize", glm::vec2(16.0f, 16.0f)},
-            {"svgPath", std::string(debugCrosshairPath)},
-            {"color", (int)0xffffffff},
-            {"factor", 0.08f},
-        });
-    }
-    node->mountDirect(crosshairNode);
+                           ->mount(std::make_shared<node::OMDemiurgeSvgNode>()->style({
+                               {"width", OMDemiurgeSize::pixels(debugCrosshairSize)},
+                               {"height", OMDemiurgeSize::pixels(debugCrosshairSize)},
+                               {"svgSize", glm::vec2(16.0f, 16.0f)},
+                               {"svgPath", std::string(debugCrosshairPath)},
+                               {"color", (int)0xffffffff},
+                               {"factor", 0.08f},
+                           })))
+               ->mount(
+                   std::make_shared<node::OMDemiurgePane>()
+                       ->style({
+                           {"position", OMDemiurgePosition::Absolute},
+                           {"flexDirection", Row},
+                           {"justifyContent", OMDemiurgeAlign::SpaceBetween},
+                           {"width", OMDemiurgeSize::fill()},
+                           {"height", OMDemiurgeSize::fill()},
+                           {"alignItems", OMDemiurgeAlign::FlexStart},
+                       })
+                       ->mount(
+                           std::make_shared<node::OMDemiurgePane>()
+                               ->style({
+                                   {"flexDirection", Column},
+                                   {"width", OMDemiurgeSize::fit()},
+                                   {"height", OMDemiurgeSize::fit()},
+                                   {"alignItems", OMDemiurgeAlign::FlexStart},
+                               })
+                               ->mount(std::make_shared<node::OMDemiurgeRectNode>()
+                                           ->style({
+                                               {"color", (int)0x2c2c3433},
+                                               {"flexDirection", Column},
+                                               {"flexGap", 5_px},
+                                               {"width", OMDemiurgeSize::fit()},
+                                               {"height", OMDemiurgeSize::fit()},
+                                               {"radius", glm::vec4(5.0f)},
+                                               {"margin", std::array<OMDemiurgeSize, 4>{10_px, 10_px, 10_px, 10_px}},
+                                               {"border", OMDemiurgeEdgeInsets{10, 10, 10, 10}},
+                                           })
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0x00d4ffff},
+                                                           {"text", fmt::format("OpenMinecraft {}-{}", OM_VERSION,
+                                                                                OM_VERSION_CHANNEL)},
+                                                           {"textHeight", 16},
+                                                       }))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", "\"virtual testing world\""},
+                                                           {"textHeight", 14},
+                                                       }))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", ""},
+                                                           {"textHeight", 14},
+                                                       })
+                                                       ->store(fpsTextNode))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", ""},
+                                                           {"textHeight", 14},
+                                                       })
+                                                       ->store(posTextNode))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", ""},
+                                                           {"textHeight", 14},
+                                                       })
+                                                       ->store(povTextNode))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", ""},
+                                                           {"textHeight", 14},
+                                                       })
+                                                       ->store(tickNode)))
+                               ->mount(std::make_shared<node::OMDemiurgeRectNode>()
+                                           ->style({
+                                               {"color", (int)0x2c2c3433},
+                                               {"flexDirection", Column},
+                                               {"flexGap", 5_px},
+                                               {"width", OMDemiurgeSize::fit()},
+                                               {"height", OMDemiurgeSize::fit()},
+                                               {"radius", glm::vec4(5.0f)},
+                                               {"margin", std::array<OMDemiurgeSize, 4>{10_px, 10_px, 10_px, 10_px}},
+                                               {"border", OMDemiurgeEdgeInsets{10, 10, 10, 10}},
+                                           })
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0x00d4ffff},
+                                                           {"text", "Operations"},
+                                                           {"textHeight", 16},
+                                                       }))
+                                           ->store(operationsPanel)
+                                           ->mount(button->style("animationSpeed", 1.0f)->style("label", "Main Menu"))))
+                       ->mount(
+                           std::make_shared<node::OMDemiurgePane>()
+                               ->style({
+                                   {"flexDirection", Column},
+                                   {"width", OMDemiurgeSize::fit()},
+                                   {"height", OMDemiurgeSize::fit()},
+                                   {"alignItems", OMDemiurgeAlign::FlexEnd},
+                               })
+                               ->mount(std::make_shared<node::OMDemiurgeRectNode>()
+                                           ->style({
+                                               {"color", (int)0x2c2c3433},
+                                               {"flexDirection", Column},
+                                               {"flexGap", 5_px},
+                                               {"width", OMDemiurgeSize::fit()},
+                                               {"height", OMDemiurgeSize::fit()},
+                                               {"radius", glm::vec4(5.0f)},
+                                               {"margin", std::array<OMDemiurgeSize, 4>{10_px, 10_px, 10_px, 10_px}},
+                                               {"border", OMDemiurgeEdgeInsets{10, 10, 10, 10}},
+                                               {"alignItems", OMDemiurgeAlign::FlexEnd},
+                                           })
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0x00d4ffff},
+                                                           {"text", "Hardware/software stats"},
+                                                           {"textHeight", 16},
+                                                       }))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", renderer->driver()},
+                                                           {"textHeight", 14},
+                                                       }))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", vm::os::fetchCpuName()},
+                                                           {"textHeight", 14},
+                                                       }))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", vm::os::fetchSystemName() + " " +
+                                                                        vm::os::fetchSystemVersion()},
+                                                           {"textHeight", 14},
+                                                       }))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", fromBytes(vm::os::fetchMemoryTotal()) + " / Page " +
+                                                                        fromBytes(vm::os::fetchPageSize())},
+                                                           {"textHeight", 14},
+                                                       })))
+                               ->mount(std::make_shared<node::OMDemiurgeRectNode>()
+                                           ->style({
+                                               {"color", (int)0x2c2c3433},
+                                               {"flexDirection", Column},
+                                               {"flexGap", 5_px},
+                                               {"width", OMDemiurgeSize::fit()},
+                                               {"height", OMDemiurgeSize::fit()},
+                                               {"radius", glm::vec4(5.0f)},
+                                               {"margin", std::array<OMDemiurgeSize, 4>{10_px, 10_px, 10_px, 10_px}},
+                                               {"border", OMDemiurgeEdgeInsets{10, 10, 10, 10}},
+                                               {"alignItems", OMDemiurgeAlign::FlexEnd},
+                                           })
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0x00d4ffff},
+                                                           {"text", "Precision stats"},
+                                                           {"textHeight", 16},
+                                                       }))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", ""},
+                                                           {"textHeight", 14},
+                                                       })
+                                                       ->store(precisionNode))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", ""},
+                                                           {"textHeight", 14},
+                                                       })
+                                                       ->store(precisionNode2)))
+                               ->mount(std::make_shared<node::OMDemiurgeRectNode>()
+                                           ->style({
+                                               {"color", (int)0x2c2c3433},
+                                               {"flexDirection", Column},
+                                               {"flexGap", 5_px},
+                                               {"width", OMDemiurgeSize::fit()},
+                                               {"height", OMDemiurgeSize::fit()},
+                                               {"radius", glm::vec4(5.0f)},
+                                               {"margin", std::array<OMDemiurgeSize, 4>{10_px, 10_px, 10_px, 10_px}},
+                                               {"border", OMDemiurgeEdgeInsets{10, 10, 10, 10}},
+                                               {"alignItems", OMDemiurgeAlign::FlexEnd},
+                                           })
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0x00d4ffff},
+                                                           {"text", "Chunk stats"},
+                                                           {"textHeight", 16},
+                                                       }))
+                                           ->store(chunkStatsPanel)
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", ""},
+                                                           {"textHeight", 14},
+                                                       })
+                                                       ->store(vState))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", ""},
+                                                           {"textHeight", 14},
+                                                       })
+                                                       ->store(vcState))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", ""},
+                                                           {"textHeight", 14},
+                                                       })
+                                                       ->store(vfState))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", ""},
+                                                           {"textHeight", 14},
+                                                       })
+                                                       ->store(vtState))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", ""},
+                                                           {"textHeight", 14},
+                                                       })
+                                                       ->store(vtcState))
+                                           ->mount(std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get())
+                                                       ->style({
+                                                           {"color", (int)0xffffffff},
+                                                           {"text", ""},
+                                                           {"textHeight", 14},
+                                                       })
+                                                       ->store(vtfState)))));
 
     if (operationsPanel)
     {
@@ -393,13 +400,6 @@ void OMDebugRenderer::afterFrame(openminecraft::util::OMTicker &ticker)
                                  frameTimes.begin() + static_cast<std::ptrdiff_t>(frameTimes.size() - 100));
             }
         }
-    }
-
-    if (crosshairNode)
-    {
-        auto ext = renderer->getLogicalExtent() / renderer->getUiScale();
-        crosshairNode->style("offsetX", OMDemiurgeSize::pixels((ext.x - debugCrosshairSize) * 0.5f))
-            ->style("offsetY", OMDemiurgeSize::pixels((ext.y - debugCrosshairSize) * 0.5f));
     }
 
     // Throttle HUD text/layout updates to 10 Hz instead of every frame.
