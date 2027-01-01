@@ -27,7 +27,6 @@ add_packages(
 	"shaderc",
 	"fmt",
 	"boost",
-	"nlohmann_json",
 	"libsdl3",
 	"zlib",
 	"yoga",
@@ -63,4 +62,11 @@ if is_plat("windows") then
 	add_links("opengl32", "dbghelp")
 elseif is_plat("mingw") then
 	add_links("pthread", "opengl32", "dbghelp")
+end
+
+if is_plat("windows", "mingw") then
+    add_links("dnsapi")
+end
+if not is_plat("windows", "mingw", "bsd", "android") then
+	add_links("resolv")
 end

@@ -15,6 +15,7 @@ enum OMGslTokenType
     LeftBrace,
     RightBrace,
     Separator,
+    Identifier,
     NumberLiteral,
     StringLiteral,
     ConstantLiteral,
@@ -22,6 +23,9 @@ enum OMGslTokenType
     Dot,
     QuestionMark,
     Colon,
+    LeftBracket,
+    RightBracket,
+    Keyword
 };
 
 class OMGslToken : public OMToken<OMGslTokenType>
