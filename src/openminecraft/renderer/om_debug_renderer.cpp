@@ -33,8 +33,6 @@ using namespace openminecraft::renderer::common;
 
 namespace openminecraft::shell::renderer
 {
-static constexpr float debugCrosshairSize = 18.0f;
-static constexpr const char *debugCrosshairPath = "M 7 0 H 9 V 7 H 16 V 9 H 9 V 16 H 7 V 9 H 0 V 7 H 7 Z";
 static inline auto fromBytes(uint64_t l) -> std::string
 {
     if (l < 1024)
@@ -96,6 +94,15 @@ void OMDebugRenderer::execute(std::string cmd)
         logBuffer.clear();
         logDirty = true;
         break;
+    case "help"_hash:
+        addLog("openminecraft dev shell");
+        addLog("available commands: ");
+        addLog("info - prints information");
+        addLog("dump - dumps frame ticker");
+        addLog("return - return to the main menu");
+        addLog("clear - clear command output");
+        addLog("help - prints this help information");
+        break;
     default:
         addLog("unknown command");
         break;
@@ -142,8 +149,9 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
 
     auto logPane = std::make_shared<node::container::OMDemiurgeScrollPane>();
     logPane->style("width", OMDemiurgeSize::fill());
-    logPane->style("height", OMDemiurgeSize::percent(0.5));
+    logPane->style("height", OMDemiurgeSize::fill());
     logPane->style("flexGrow", 1.0f);
+    logPane->style("justifyContent", OMDemiurgeAlign::FlexEnd);
     logPane->setOrientation(node::container::OMDemiurgeScrollPaneOrientation::Vertical);
     logPane->setContentStretch(true);
     logPane->setContentNode(std::make_shared<node::OMDemiurgeTextSdfMultilineNode>(fontset.get())
@@ -153,6 +161,7 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
                                     {"wrap", true},
                                 })
                                 ->store(logText));
+    logPane->setStickToBottom(true);
 
     node =
         std::make_shared<node::OMDemiurgePane>()
@@ -167,10 +176,10 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
                             {"alignItems", OMDemiurgeAlign::Center},
                         })
                         ->mount(std::make_shared<node::OMDemiurgeSvgNode>()->style({
-                            {"width", OMDemiurgeSize::pixels(debugCrosshairSize)},
-                            {"height", OMDemiurgeSize::pixels(debugCrosshairSize)},
+                            {"width", OMDemiurgeSize::pixels(18)},
+                            {"height", OMDemiurgeSize::pixels(18)},
                             {"svgSize", glm::vec2(16.0f, 16.0f)},
-                            {"svgPath", std::string(debugCrosshairPath)},
+                            {"svgPath", std::string("M 7 0 H 9 V 7 H 16 V 9 H 9 V 16 H 7 V 9 H 0 V 7 H 7 Z")},
                             {"color", (int)0xffffffff},
                             {"factor", 0.08f},
                         })))
@@ -318,7 +327,7 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
                                     ->style({
                                         {"flexDirection", Row},
                                         {"width", OMDemiurgeSize::fit()},
-                                        {"height", OMDemiurgeSize::percent(0.5)},
+                                        {"height", OMDemiurgeSize::fit()},
                                         {"justifyContent", OMDemiurgeAlign::Center},
                                         {"alignItems", OMDemiurgeAlign::FlexEnd},
                                     })

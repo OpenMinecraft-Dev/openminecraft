@@ -1,12 +1,13 @@
 #include "openminecraft/renderer/common/demiurge/node/container/om_demiurge_scrollpane.hpp"
-#include <cstdlib>
 #include "openminecraft/renderer/common/animation/om_animation_easing.hpp"
 #include "openminecraft/renderer/common/demiurge/om_demiurge_geometry.hpp"
 #include "openminecraft/renderer/common/demiurge/node/om_demiurge_rect.hpp"
 
 #include <algorithm>
-#include <mutex>
 #include <cmath>
+#include <cstdlib>
+#include <mutex>
+#include <optional>
 
 using namespace openminecraft::renderer::common::animation;
 
@@ -16,6 +17,8 @@ std::mutex overlayWheelMutex;
 const openminecraft::renderer::common::demiurge::node::container::OMDemiurgeScrollPane *overlayWheelOwner = nullptr;
 std::optional<openminecraft::renderer::common::demiurge::OMDemiurgeRect> overlayWheelRect;
 
+// Returns true when an overlay popup claimed the wheel region under the cursor
+// and the event should not be handled by this pane.
 auto wheelRegionBlocks(const openminecraft::renderer::common::demiurge::node::container::OMDemiurgeScrollPane *pane,
                        float x, float y) -> bool
 {
@@ -93,6 +96,7 @@ OMDemiurgeScrollPane::OMDemiurgeScrollPane() : disabledAmount(0.0f)
 
 OMDemiurgeScrollPane::~OMDemiurgeScrollPane() = default;
 
+// Applies the rubber-band resistance for a raw offset that may exceed [0, max].
 auto OMDemiurgeScrollPane::rubberBand(float raw, float maxValue) -> float
 {
     const float band = std::clamp(stylesStorage.get<float>("rubberBand", 0.45f), 0.02f, 1.0f);
@@ -110,6 +114,7 @@ auto OMDemiurgeScrollPane::rubberBand(float raw, float maxValue) -> float
     return raw;
 }
 
+// Springs the offset back inside the valid range after an overscroll.
 void OMDemiurgeScrollPane::applyBounce()
 {
     const float speed = std::max(0.01f, stylesStorage.get<float>("bounceSpeed", 0.3f));
@@ -135,6 +140,7 @@ void OMDemiurgeScrollPane::applyBounce()
     }
 }
 
+// Continues the scroll using the drag velocity captured on release.
 void OMDemiurgeScrollPane::applyInertia()
 {
     const auto now = std::chrono::steady_clock::now();
@@ -156,7 +162,6 @@ void OMDemiurgeScrollPane::applyInertia()
     if (inertX)
     {
         const float target = std::clamp(scrollX.get() + dragVelocityX * factor, 0.0f, maxScrollX);
-
         if (std::abs(target - scrollX.get()) > 0.5f)
         {
             scrollX.animateTo(target, easeOutCubic<float>, speed);
@@ -166,7 +171,6 @@ void OMDemiurgeScrollPane::applyInertia()
     if (inertY)
     {
         const float target = std::clamp(scrollY.get() + dragVelocityY * factor, 0.0f, maxScrollY);
-
         if (std::abs(target - scrollY.get()) > 0.5f)
         {
             scrollY.animateTo(target, easeOutCubic<float>, speed);
@@ -215,8 +219,8 @@ void OMDemiurgeScrollPane::preserveScrollOnContentChange()
     dragging = false;
     releaseMouse();
 
-    // Preserve the current offset as much as possible. The next update compares
-    // against the new content metrics and clamps it to min(offset, new max).
+    // Keep the current offset as much as possible. The next update() compares
+    // it against the new content metrics and clamps it to the new max.
     lastMaxScrollX = -1.0f;
     lastMaxScrollY = -1.0f;
 }
@@ -245,6 +249,57 @@ auto OMDemiurgeScrollPane::getScrollX() -> float
 auto OMDemiurgeScrollPane::getScrollY() -> float
 {
     return scrollY.get();
+}
+
+void OMDemiurgeScrollPane::scrollTo(float x, float y, bool smooth, bool notify)
+{
+    const float tx = std::clamp(x, 0.0f, maxScrollX);
+    const float ty = std::clamp(y, 0.0f, maxScrollY);
+
+    // Drop any leftover inertia/bounce so it cannot override the animation.
+    dragVelocityX = 0.0f;
+    dragVelocityY = 0.0f;
+
+    const float speed = std::max(0.01f, stylesStorage.get<float>("wheelSpeed", 0.18f));
+
+    if (smooth)
+    {
+        if (maxScrollX > 0.0f && std::abs(tx - scrollX.get()) > 0.5f)
+            scrollX.animateTo(tx, easeOutCubic<float>, speed);
+        else
+            scrollX.setTo(tx);
+
+        if (maxScrollY > 0.0f && std::abs(ty - scrollY.get()) > 0.5f)
+            scrollY.animateTo(ty, easeOutCubic<float>, speed);
+        else
+            scrollY.setTo(ty);
+    }
+    else
+    {
+        scrollX.setTo(tx);
+        scrollY.setTo(ty);
+    }
+
+    if (notify)
+    {
+        notifyScroll();
+    }
+}
+
+void OMDemiurgeScrollPane::scrollToBottom(bool smooth, bool notify)
+{
+    // Push the vertical offset to the bottom; the horizontal offset is kept.
+    scrollTo(scrollX.get(), maxScrollY, smooth, notify);
+}
+
+void OMDemiurgeScrollPane::setStickToBottom(bool value)
+{
+    stickToBottom = value;
+    if (value)
+    {
+        // Pin to the current bottom immediately.
+        scrollToBottom(true, true);
+    }
 }
 
 void OMDemiurgeScrollPane::setOnScroll(std::function<void(float, float)> handler)
@@ -277,7 +332,6 @@ void OMDemiurgeScrollPane::scrollRectIntoView(const OMDemiurgeRect &rect, bool c
             const float centerOffset = rect.y + rect.height * 0.5f - (viewport.y + viewHeight * 0.5f);
             const float visibleOffset = rect.y - viewport.y;
             const float target = center ? scrollY.get() + centerOffset : scrollY.get() + visibleOffset;
-
             scrollY.setTo(std::clamp(target, 0.0f, maxScrollY));
         }
     }
@@ -291,7 +345,6 @@ void OMDemiurgeScrollPane::scrollRectIntoView(const OMDemiurgeRect &rect, bool c
             const float centerOffset = rect.x + rect.width * 0.5f - (viewport.x + viewWidth * 0.5f);
             const float visibleOffset = rect.x - viewport.x;
             const float target = center ? scrollX.get() + centerOffset : scrollX.get() + visibleOffset;
-
             scrollX.setTo(std::clamp(target, 0.0f, maxScrollX));
         }
     }
@@ -439,6 +492,18 @@ void OMDemiurgeScrollPane::update()
     maxScrollX = std::max(0.0f, contentWidth - viewWidth);
     maxScrollY = std::max(0.0f, contentHeight - viewHeight);
 
+    // Sticky bottom: while enabled, follow the bottom as the content grows.
+    // This runs before the visibility clamp below so a shrinking case still
+    // benefits from the clamp. A smooth animation would lag behind a fast
+    // stream of appended lines, so we pin instantly.
+    if (stickToBottom && !dragging && !pressed && maxScrollY > 0.0f)
+    {
+        if (maxScrollY > lastMaxScrollY + 0.5f)
+        {
+            scrollY.setTo(maxScrollY);
+        }
+    }
+
     // If the content fits, the bar must disappear even if the previous layout
     // still reserved space for it during this frame.
     if (maxScrollY <= 0.5f)
@@ -507,8 +572,7 @@ void OMDemiurgeScrollPane::update()
     // from the previous frame.
     if (!verticalVisible)
     {
-        verticalBar->style("width", OMDemiurgeSize::pixels(0.0f))
-            ->style("height", OMDemiurgeSize::pixels(0.0f));
+        verticalBar->style("width", OMDemiurgeSize::pixels(0.0f))->style("height", OMDemiurgeSize::pixels(0.0f));
         if (!verticalReleased)
         {
             verticalBar->remove();
@@ -522,8 +586,7 @@ void OMDemiurgeScrollPane::update()
 
     if (!horizontalVisible)
     {
-        horizontalBar->style("width", OMDemiurgeSize::pixels(0.0f))
-            ->style("height", OMDemiurgeSize::pixels(0.0f));
+        horizontalBar->style("width", OMDemiurgeSize::pixels(0.0f))->style("height", OMDemiurgeSize::pixels(0.0f));
         if (!horizontalReleased)
         {
             horizontalBar->remove();
@@ -683,8 +746,8 @@ auto OMDemiurgeScrollPane::processNestedDrag(const std::shared_ptr<OMDemiurgeNod
 
     if (result == Handled && !hasMouseCapture())
     {
-        // The press started on a child that captured the mouse; take the capture
-        // over as soon as the drag threshold is crossed.
+        // The press started on a child that captured the mouse; take the
+        // capture over as soon as the drag threshold is crossed.
         captureMouse();
     }
 
@@ -737,17 +800,21 @@ auto OMDemiurgeScrollPane::processMouseScroll(float x, float y, float wx, float 
     const float speed = std::max(0.01f, stylesStorage.get<float>("wheelSpeed", 0.18f));
     bool consumed = false;
 
+    // Scrolling up while stick-to-bottom is on means the user wants to read
+    // history, so release the sticky anchor.
+    if (stickToBottom && wy < 0.0f)
+    {
+        stickToBottom = false;
+    }
+
     if (vertical && maxScrollY > 0.0f && wy != 0.0f)
     {
         const float current = scrollY.get();
         const float target = std::clamp(current - wy * step, 0.0f, maxScrollY);
-
         const bool atEdge = target <= 0.01f || target >= maxScrollY - 0.01f;
 
         if (std::abs(target - current) < 0.5f || (atEdge && std::abs(target - current) < 2.0f))
         {
-            // Already at/near the edge: snap instead of restarting an animation,
-            // so repeated wheel events cannot produce a sub-pixel shake.
             scrollY.setTo(target);
         }
         else
@@ -762,7 +829,6 @@ auto OMDemiurgeScrollPane::processMouseScroll(float x, float y, float wx, float 
     {
         const float current = scrollX.get();
         const float target = std::clamp(current - wx * step, 0.0f, maxScrollX);
-
         const bool atEdge = target <= 0.01f || target >= maxScrollX - 0.01f;
 
         if (std::abs(target - current) < 0.5f || (atEdge && std::abs(target - current) < 2.0f))

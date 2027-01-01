@@ -14,6 +14,7 @@ namespace openminecraft::renderer::common::demiurge::node::container
 using controls::OMDemiurgeControl;
 using controls::OMDemiurgeScrollBar;
 using controls::OMDemiurgeScrollBarOrientation;
+
 enum class OMDemiurgeScrollPaneOrientation
 {
     Horizontal,
@@ -70,6 +71,24 @@ class OMDemiurgeScrollPane : public OMDemiurgePane, public OMDemiurgeControl
     auto getScrollX() -> float;
     auto getScrollY() -> float;
 
+    // Smoothly scroll to an absolute target offset. The target is clamped to
+    // the valid range. When smooth is true the offset animates with an easing
+    // curve; otherwise it jumps instantly. Any leftover drag inertia is
+    // cancelled so it cannot fight the animation.
+    void scrollTo(float x, float y, bool smooth = true, bool notify = true);
+
+    // Convenience wrapper: scroll the vertical offset to the very bottom
+    // (i.e. maxScrollY). The horizontal offset is left untouched.
+    void scrollToBottom(bool smooth = true, bool notify = true);
+
+    // When enabled, the view stays pinned to the bottom whenever the content
+    // grows (maxScrollY increases). Useful for chat / log streams.
+    void setStickToBottom(bool value);
+    auto isStickToBottom() const -> bool
+    {
+        return stickToBottom;
+    }
+
     // Scrolls so `rect` (absolute screen bounds) is visible; with center=true
     // the rect is centered in the viewport when possible. Used by popups to
     // reveal their selected item.
@@ -108,6 +127,7 @@ class OMDemiurgeScrollPane : public OMDemiurgePane, public OMDemiurgeControl
     OMDemiurgeScrollPaneOrientation orientation = OMDemiurgeScrollPaneOrientation::Vertical;
     bool contentStretch = true;
     bool disabled = false;
+    bool stickToBottom = false;
 
     animation::OMAnimationValue<float> scrollX{0.0f};
     animation::OMAnimationValue<float> scrollY{0.0f};
