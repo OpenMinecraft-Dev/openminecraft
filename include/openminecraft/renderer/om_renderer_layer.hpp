@@ -54,7 +54,7 @@ class OMRenderer
         clearRegistry();
     }
 
-    virtual auto init() -> util::OMResult<std::monostate, OMRendererException> = 0;
+    virtual auto init(bool debug = false) -> util::OMResult<std::monostate, OMRendererException> = 0;
 
     // ---- Object registry: all buffers / textures / render targets are owned by the renderer and accessed by string
     // tag ----

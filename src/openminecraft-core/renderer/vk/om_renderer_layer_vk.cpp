@@ -114,9 +114,9 @@ OMRendererVk::OMRendererVk(AppInfo info, std::function<int(std::vector<std::stri
     }
 }
 
-auto OMRendererVk::init() -> util::OMResult<std::monostate, OMRendererException>
+auto OMRendererVk::init(bool debug) -> util::OMResult<std::monostate, OMRendererException>
 {
-    auto extResult = fetchRequiredExtensions();
+    auto extResult = fetchRequiredExtensions(debug);
     std::vector<const char *> exts;
 
     switch (extResult.type)
@@ -1071,7 +1071,7 @@ auto OMRendererVk::instanceCreation(AppInfo info, std::vector<const char *> exts
         return VkErrorTranslate(e, "openminecraft.renderer.vk.err.instance");
     }
 }
-auto OMRendererVk::fetchRequiredExtensions() -> OMResult<std::vector<const char *>, std::string>
+auto OMRendererVk::fetchRequiredExtensions(bool debug) -> OMResult<std::vector<const char *>, std::string>
 {
     try
     {
@@ -1092,7 +1092,7 @@ auto OMRendererVk::fetchRequiredExtensions() -> OMResult<std::vector<const char 
             logger->info(translate("openminecraft.renderer.vk.layerdata", l.layerName.data(), l.description.data(),
                                    OMVersion(l.implementationVersion).toString(), OMVersion(l.specVersion).toString()));
         }
-        validationLayer = std::make_shared<validation::OMRendererVkValidation>(layers);
+        validationLayer = std::make_shared<validation::OMRendererVkValidation>(layers, debug);
         validationLayer->attachExts(&exts);
         return exts;
     }

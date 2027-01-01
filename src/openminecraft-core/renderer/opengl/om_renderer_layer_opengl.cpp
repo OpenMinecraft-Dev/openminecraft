@@ -45,7 +45,7 @@ OMRendererOpenGL::OMRendererOpenGL(AppInfo info, void *window, std::string shade
 {
 }
 
-auto OMRendererOpenGL::init() -> util::OMResult<std::monostate, OMRendererException>
+auto OMRendererOpenGL::init(bool debug) -> util::OMResult<std::monostate, OMRendererException>
 {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, info.minApiVersion.majorVersion);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, info.minApiVersion.minorVersion);
@@ -60,7 +60,7 @@ auto OMRendererOpenGL::init() -> util::OMResult<std::monostate, OMRendererExcept
     defaultTarget = createRenderTarget();
     defaultTarget->build();
 
-    if (gl.glDebugMessageCallback && gl.glDebugMessageControl)
+    if (gl.glDebugMessageCallback && gl.glDebugMessageControl && debug)
     {
         gl.glEnable(GL_DEBUG_OUTPUT);
         gl.glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);

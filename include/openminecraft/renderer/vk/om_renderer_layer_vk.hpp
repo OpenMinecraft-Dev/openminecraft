@@ -50,9 +50,9 @@ class OMRendererVk : public OMRenderer
                  bool vsync = false);
     ~OMRendererVk() override;
 
-    auto init() -> util::OMResult<std::monostate, OMRendererException> override;
+    auto init(bool debug = false) -> util::OMResult<std::monostate, OMRendererException> override;
 
-    auto fetchRequiredExtensions() -> util::OMResult<std::vector<const char *>, std::string>;
+    auto fetchRequiredExtensions(bool debug) -> util::OMResult<std::vector<const char *>, std::string>;
     auto instanceCreation(AppInfo info, std::vector<const char *> exts) -> util::OMResult<::vk::Instance, std::string>;
     auto deviceSelection(std::function<int(std::vector<std::string>)> dev)
         -> util::OMResult<::vk::PhysicalDevice, std::string>;

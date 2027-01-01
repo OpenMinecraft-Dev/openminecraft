@@ -41,10 +41,14 @@ static auto notifyNew(DebugReportFlagBitsEXT flags, DebugReportObjectTypeEXT obj
     }
     return false;
 }
-OMRendererVkValidation::OMRendererVkValidation(std::vector<LayerProperties> props)
+OMRendererVkValidation::OMRendererVkValidation(std::vector<LayerProperties> props, bool debug)
 {
     logger = std::make_shared<log::OMLogger>("OMRendererVkValidation", this);
     enabled = false;
+    if (!debug)
+    {
+        return;
+    }
     for (auto p : props)
     {
         if (std::string(p.layerName.data()) == "VK_LAYER_KHRONOS_validation")

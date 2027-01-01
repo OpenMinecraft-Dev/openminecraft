@@ -13,7 +13,7 @@ namespace openminecraft::renderer::vk::validation
 class OMRendererVkValidation
 {
   public:
-    OMRendererVkValidation(std::vector<::vk::LayerProperties> props);
+    OMRendererVkValidation(std::vector<::vk::LayerProperties> props, bool enable);
     ~OMRendererVkValidation();
 
     void attachInstance(::vk::InstanceCreateInfo i);
