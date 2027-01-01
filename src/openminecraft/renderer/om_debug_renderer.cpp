@@ -24,6 +24,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <sstream>
 
 using namespace openminecraft::renderer;
 using namespace openminecraft;
