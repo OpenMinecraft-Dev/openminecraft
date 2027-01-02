@@ -1,6 +1,7 @@
 #include "openminecraft/compiler/om_compiler_utils.hpp"
 #include "openminecraft/geom/om_font.hpp"
 #include "openminecraft/geom/om_fontset.hpp"
+#include "openminecraft/renderer/common/demiurge/compiler/om_demiurge_compiler_yaml.hpp"
 #include "openminecraft/util/om_util_result.hpp"
 #include "yaml-cpp/node/parse.h"
 #include <optional>
@@ -167,9 +168,8 @@ auto OMApplication::entry() -> int
                 goto end;
             }
 
-            auto doc = YAML::Load(*f.unwrap());
-            auto node = doc[0];
-            logger->debug(node["id"].as<std::string>());
+            demiurge::compiler::OMDemiurgeCompilerYAML yaml(f.unwrap().get());
+            logger->info("{}", reinterpret_cast<void *>(yaml.buildNode().second.get()));
 
             goto end;
         }
