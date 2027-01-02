@@ -34,7 +34,7 @@ OMElysiaKlassloader::OMElysiaKlassloader(OMElysium *elysium) : elysium(elysium),
     constexpr auto path = "/Users/coder2/rt.jar";
     if (std::filesystem::exists(std::filesystem::path(path)))
     {
-        vfs::fsmountZipArchive(std::make_shared<std::ifstream>(path, std::ios::binary), "/jvm");
+        vfs::fsapi.fsMountZipArchive(std::make_shared<std::ifstream>(path, std::ios::binary), "/jvm");
     }
 }
 OMElysiaKlassloader::~OMElysiaKlassloader() = default;

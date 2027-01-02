@@ -1,6 +1,7 @@
 #include "openminecraft/vfs/om_vfs_base.hpp"
 #include "openminecraft/specs/zip/om_zip.hpp"
 #include "openminecraft/util/om_util_memstream.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #include "openminecraft/vfs/om_vfs_bundlefs.hpp"
 #include "openminecraft/vfs/om_vfs_realfs.hpp"
 #include "openminecraft/vfs/om_vfs_tcpfs.hpp"
@@ -19,7 +20,7 @@ auto mountinvaild(std::string mp) -> bool
 {
     return mp.empty() || mp[0] != '/' || mp == "/" || mp[mp.length() - 1] == '/';
 }
-auto fsumount(std::string mountpoint) -> bool
+auto OMFsApi::fsUmount(std::string mountpoint) -> bool
 {
     if (fshandlers.count(mountpoint))
     {
@@ -30,7 +31,7 @@ auto fsumount(std::string mountpoint) -> bool
     return false;
 }
 
-static auto fsmount(std::shared_ptr<OMFsProvider> p, std::string mountpoint) -> bool
+auto OMFsApi::fsMount(std::shared_ptr<OMFsProvider> p, std::string mountpoint) -> bool
 {
     if (mountinvaild(mountpoint))
     {
@@ -40,29 +41,29 @@ static auto fsmount(std::shared_ptr<OMFsProvider> p, std::string mountpoint) -> 
     return true;
 }
 
-auto fsmountTcp(std::string host, std::string port, std::string mountpoint) -> bool
+auto OMFsApi::fsMountTcp(std::string host, std::string port, std::string mountpoint) -> bool
 {
-    return fsmount(std::make_shared<OMFsProviderTcp>(host, port), mountpoint);
+    return fsMount(std::make_shared<OMFsProviderTcp>(host, port), mountpoint);
 }
-auto fsmountReal(std::string root, std::string mountpoint) -> bool
+auto OMFsApi::fsMountReal(std::string root, std::string mountpoint) -> bool
 {
-    return fsmount(std::make_shared<OMFsProviderReal>(root), mountpoint);
+    return fsMount(std::make_shared<OMFsProviderReal>(root), mountpoint);
 }
-auto fsmountBundle(std::shared_ptr<specs::vfsbundle::OMBundle> info, std::string mountpoint) -> bool
+auto OMFsApi::fsMountBundle(std::shared_ptr<specs::vfsbundle::OMBundle> info, std::string mountpoint) -> bool
 {
-    return fsmount(std::make_shared<OMFsProviderBundle>(info), mountpoint);
+    return fsMount(std::make_shared<OMFsProviderBundle>(info), mountpoint);
 }
-auto fsmountZipArchive(const char *src, std::size_t length, std::string mountpoint) -> bool
+auto OMFsApi::fsMountZipArchive(const char *src, std::size_t length, std::string mountpoint) -> bool
 {
-    return fsmountZipArchive(std::make_shared<util::OMMemoryStream>(src, length), mountpoint);
+    return fsMountZipArchive(std::make_shared<util::OMMemoryStream>(src, length), mountpoint);
 }
-auto fsmountZipArchive(std::shared_ptr<std::istream> istr, std::string mountpoint) -> bool
+auto OMFsApi::fsMountZipArchive(std::shared_ptr<std::istream> istr, std::string mountpoint) -> bool
 {
     auto zip = std::make_shared<specs::zip::OMZip>();
     zip->parse(istr);
-    return fsmount(std::make_shared<OMFsProviderZip>(zip), mountpoint);
+    return fsMount(std::make_shared<OMFsProviderZip>(zip), mountpoint);
 }
-auto compressPath(std::string vp) -> std::string
+static auto compressPath(std::string vp) -> std::string
 {
     std::vector<std::string> pathsegs;
     std::vector<int> slash;
@@ -106,28 +107,38 @@ auto compressPath(std::string vp) -> std::string
 
     return target;
 }
-auto fsfetch(std::string fullPath) -> std::shared_ptr<std::istream>
+auto OMFsApi::fsRead(std::string fullPath) -> util::OMResult<std::shared_ptr<std::istream>, std::string>
 {
     auto pth = compressPath(fullPath);
     for (auto p : fshandlers)
     {
         if (!pth.find(p.first))
         {
-            return p.second->read(pth.substr(p.first.length() + 1, pth.length()));
+            auto r = p.second->read(pth.substr(p.first.length() + 1, pth.length()));
+            if (r)
+            {
+                return r;
+            }
+            continue;
         }
     }
-    return nullptr;
+    return "file not found";
 }
-auto fswrite(std::string fullPath) -> std::shared_ptr<std::ostream>
+auto OMFsApi::fsWrite(std::string fullPath) -> util::OMResult<std::shared_ptr<std::ostream>, std::string>
 {
     auto pth = compressPath(fullPath);
     for (auto p : fshandlers)
     {
         if (!pth.find(p.first))
         {
-            return p.second->write(pth.substr(p.first.length() + 1, pth.length()));
+            auto r = p.second->write(pth.substr(p.first.length() + 1, pth.length()));
+            if (r)
+            {
+                return r;
+            }
+            continue;
         }
     }
-    return nullptr;
+    return "file not found";
 }
 } // namespace openminecraft::vfs

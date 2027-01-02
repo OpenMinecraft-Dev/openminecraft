@@ -206,7 +206,7 @@ void OMApplication::networkSetup(std::string host, std::string port)
         logger.info("=> {}:{}", host, port);
     }
 
-    vfs::fsmountTcp(host, port, "/mcserver_conn");
+    vfs::fsapi.fsMountTcp(host, port, "/mcserver_conn");
     auto in = vfs::fsapi.fsRead("/mcserver_conn/connect");
     auto out = vfs::fsapi.fsWrite("/mcserver_conn/connect");
 
@@ -1192,7 +1192,7 @@ void OMApplication::networkSetup(std::string host, std::string port)
                 .count());
         transformer.handle();*/
 
-        vfs::fsumount("/mcserver_conn");
+        vfs::fsapi.fsUmount("/mcserver_conn");
     }
     catch (std::logic_error &e)
     {
