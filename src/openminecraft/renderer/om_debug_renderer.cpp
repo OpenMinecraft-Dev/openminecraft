@@ -16,6 +16,7 @@
 #include "openminecraft/renderer/common/demiurge/node/controls/om_demiurge_label.hpp"
 #include "openminecraft/renderer/common/demiurge/node/om_demiurge_textsdf_multiline.hpp"
 #include "openminecraft/renderer/common/demiurge/om_demiurge_geometry.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #include "openminecraft/util/om_util_ticker_debug.hpp"
 #include "openminecraft/vfs/om_vfs_base.hpp"
 #include "openminecraft/vm/os/om_hardware.hpp"
@@ -116,8 +117,11 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
 
     fontset = std::make_shared<geom::OMFontSet>();
 
-    auto rawfile2 = vfs::fsfetch("/bootassets/openminecraft-renderer/font/MapleMono-NF-Regular.ttf");
-    fontset->fontList.push_back(std::make_shared<geom::OMFont>(*rawfile2.get()));
+    auto rawfile2 = vfs::fsapi.fsRead("/bootassets/openminecraft-renderer/font/MapleMono-NF-Regular.ttf");
+    if (rawfile2.type == util::Ok)
+    {
+        fontset->fontList.push_back(std::make_shared<geom::OMFont>(*rawfile2.unwrap().get()));
+    }
 
     chunkInfoNode = std::make_shared<node::controls::OMDemiurgeLabel>(fontset.get());
     chunkInfoNode->style({{"color", (int)0xffcccccc}, {"text", "-- chunks / -- rendered"}, {"textHeight", 14}});

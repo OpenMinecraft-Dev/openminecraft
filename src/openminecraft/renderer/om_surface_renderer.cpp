@@ -28,6 +28,7 @@
 #include "openminecraft/renderer/common/demiurge/node/om_demiurge_sector.hpp"
 #include "openminecraft/renderer/common/demiurge/om_demiurge_geometry.hpp"
 #include "openminecraft/renderer/common/event/om_eventbus_wrap.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #include "openminecraft/vfs/om_vfs_base.hpp"
 #include <memory>
 #include "openminecraft/renderer/common/demiurge/node/om_demiurge_shaderscene.hpp"
@@ -47,10 +48,16 @@ OMSurfaceRenderer::OMSurfaceRenderer(openminecraft::renderer::OMRenderer *render
     tag = "surface";
     fontset = std::make_shared<geom::OMFontSet>();
 
-    auto rawfile1 = vfs::fsfetch("/bootassets/openminecraft-renderer/font/MapleMono-NF-Regular.ttf");
-    fontset->fontList.push_back(std::make_shared<geom::OMFont>(*rawfile1.get()));
-    auto rawfile2 = vfs::fsfetch("/bootassets/openminecraft-renderer/font/Noto-COLRv1.ttf");
-    fontset->fontList.push_back(std::make_shared<geom::OMFont>(*rawfile2.get()));
+    auto rawfile1 = vfs::fsapi.fsRead("/bootassets/openminecraft-renderer/font/MapleMono-NF-Regular.ttf");
+    if (rawfile1.type == util::Ok)
+    {
+        fontset->fontList.push_back(std::make_shared<geom::OMFont>(*rawfile1.unwrap().get()));
+    }
+    auto rawfile2 = vfs::fsapi.fsRead("/bootassets/openminecraft-renderer/font/Noto-COLRv1.ttf");
+    if (rawfile2.type == util::Ok)
+    {
+        fontset->fontList.push_back(std::make_shared<geom::OMFont>(*rawfile2.unwrap().get()));
+    }
 
     node::controls::OMDemiurgeTooltip::instance().setFontSet(fontset.get());
     dialog = std::make_shared<node::controls::OMDemiurgeDialog>(fontset.get());

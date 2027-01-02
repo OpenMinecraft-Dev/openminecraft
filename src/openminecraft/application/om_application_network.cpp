@@ -1,11 +1,14 @@
 #include "openminecraft-shell/om_application.hpp"
 #include "openminecraft/network/om_network_dnsquery.hpp"
 #include "openminecraft/network/om_network_packet.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #include "openminecraft/vfs/om_vfs_base.hpp"
 #include "openminecraft-shell/network/transformers/om_protocol_minecraft_777.hpp"
 #include <algorithm>
 #include <condition_variable>
 #include <deque>
+#include <istream>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <cstdint>
@@ -204,8 +207,14 @@ void OMApplication::networkSetup(std::string host, std::string port)
     }
 
     vfs::fsmountTcp(host, port, "/mcserver_conn");
-    auto in = vfs::fsfetch("/mcserver_conn/connect");
-    auto out = vfs::fswrite("/mcserver_conn/connect");
+    auto in = vfs::fsapi.fsRead("/mcserver_conn/connect");
+    auto out = vfs::fsapi.fsWrite("/mcserver_conn/connect");
+
+    if (in.type == util::Err || out.type == util::Err)
+    {
+        logger.error("connect fail");
+        return;
+    }
 
     struct : network::OMProtocolMinecraftHandler
     {
@@ -1161,7 +1170,7 @@ void OMApplication::networkSetup(std::string host, std::string port)
         }
     } hnd;
     hnd.logger = &logger;
-    openminecraft::shell::network::OMProtocolMinecraft protocol(in, out);
+    openminecraft::shell::network::OMProtocolMinecraft protocol(in.unwrap(), out.unwrap());
     openminecraft::shell::network::transformers::OMProtocolMinecraftTransformer777 transformer(protocol, hnd);
     hnd.transformer = &transformer;
 

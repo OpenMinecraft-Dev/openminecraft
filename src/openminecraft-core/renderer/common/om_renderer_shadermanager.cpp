@@ -2,6 +2,7 @@
 #include "openminecraft/compiler/om_compiler_utils.hpp"
 #include "openminecraft/renderer/common/basics/om_vertex_format.hpp"
 #include "openminecraft/renderer/common/om_renderer_shader.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #include "openminecraft/vfs/om_vfs_base.hpp"
 #include <cstdint>
 #include <memory>
@@ -66,8 +67,12 @@ auto OMRendererShaderManager::preprocess(std::string name, OMShaderType type, OM
         }
     }
 
-    auto file = vfs::fsfetch(root + "/" + name);
-    auto raw = compiler::readOnce(file.get());
+    auto file = vfs::fsapi.fsRead(root + "/" + name);
+    if (file.type == util::Err)
+    {
+        return std::make_shared<OMShader>(filetype, std::vector<uint8_t>{}, name, "main", type);
+    }
+    auto raw = compiler::readOnce(file.unwrap().get());
 
     std::string str(raw.begin(), raw.end());
 
@@ -107,8 +112,12 @@ auto OMRendererShaderManager::preprocess(std::string name, OMShaderType type, OM
 
         for (auto rit = repl.rbegin(); rit != repl.rend(); ++rit)
         {
-            auto file = vfs::fsfetch(root + "/" + rit->filename);
-            auto raw = compiler::readOnce(file.get());
+            auto file = vfs::fsapi.fsRead(root + "/" + rit->filename);
+            if (file.type == util::Err)
+            {
+                continue;
+            }
+            auto raw = compiler::readOnce(file.unwrap().get());
 
             std::string strsub(raw.begin(), raw.end());
             strsub = fmt::format("#line 1 {}\n", inc) + strsub;

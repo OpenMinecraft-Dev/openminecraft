@@ -9,6 +9,7 @@
 #include "openminecraft/renderer/common/om_renderer_object_ref.hpp"
 #include "openminecraft/renderer/om_renderer_layer.hpp"
 #include "openminecraft/specs/png/om_png.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #include "openminecraft/vfs/om_vfs_base.hpp"
 #include "openminecraft/compiler/json/om_compiler_ast_builder_json.hpp"
 #include <array>
@@ -51,10 +52,15 @@ class OMTextureAtlas
         {
             return subtex[i];
         }
-        auto imgraw = vfs::fsfetch(fmt::format("{}/{}/textures/{}.png", root, i.namesp, i.path));
+        auto imgraw = vfs::fsapi.fsRead(fmt::format("{}/{}/textures/{}.png", root, i.namesp, i.path));
+
+        if (imgraw.type == util::Err)
+        {
+            return -1;
+        }
 
         subtexFiles[i] = std::make_shared<specs::png::OMPngFile>();
-        subtexFiles[i]->parseBase(imgraw);
+        subtexFiles[i]->parseBase(imgraw.unwrap());
 
         subtexSizes[i] = {subtexFiles[i]->getWidth(), subtexFiles[i]->getHeight()};
         if (subtexFiles[i]->getWidth() > 16 && subtexFiles[i]->getHeight() > 16)
@@ -66,10 +72,12 @@ class OMTextureAtlas
         {
             subtexAnimData[i] = {subtexFiles[i]->getHeight() / 16};
 
-            auto metadata = vfs::fsfetch(fmt::format("{}/{}/textures/{}.png.mcmeta", root, i.namesp, i.path));
-            if (metadata)
+            auto metadata = vfs::fsapi.fsRead(fmt::format("{}/{}/textures/{}.png.mcmeta", root, i.namesp, i.path));
+
+            if (metadata.type == util::Ok)
             {
-                compiler::json::OMJsonAstBuilder bld(std::make_shared<compiler::json::OMJsonTokenIter>(metadata));
+                compiler::json::OMJsonAstBuilder bld(
+                    std::make_shared<compiler::json::OMJsonTokenIter>(metadata.unwrap()));
                 auto c = bld.build();
                 if (c->getMap().count("animation"))
                 {
@@ -106,10 +114,14 @@ class OMTextureAtlas
         {
             return subtexWide[i];
         }
-        auto imgraw = vfs::fsfetch(fmt::format("{}/{}/textures/{}.png", root, i.namesp, i.path));
+        auto imgraw = vfs::fsapi.fsRead(fmt::format("{}/{}/textures/{}.png", root, i.namesp, i.path));
+        if (imgraw.type == util::Err)
+        {
+            return -1;
+        }
 
         subtexWideFiles[i] = std::make_shared<specs::png::OMPngFile>();
-        subtexWideFiles[i]->parseBase(imgraw);
+        subtexWideFiles[i]->parseBase(imgraw.unwrap());
 
         subtexSizes[i] = {subtexWideFiles[i]->getWidth(), subtexWideFiles[i]->getHeight()};
 
@@ -117,10 +129,11 @@ class OMTextureAtlas
         {
             subtexWideAnimData[i] = {subtexWideFiles[i]->getHeight() / 32};
 
-            auto metadata = vfs::fsfetch(fmt::format("{}/{}/textures/{}.png.mcmeta", root, i.namesp, i.path));
-            if (metadata)
+            auto metadata = vfs::fsapi.fsRead(fmt::format("{}/{}/textures/{}.png.mcmeta", root, i.namesp, i.path));
+            if (metadata.type == util::Ok)
             {
-                compiler::json::OMJsonAstBuilder bld(std::make_shared<compiler::json::OMJsonTokenIter>(metadata));
+                compiler::json::OMJsonAstBuilder bld(
+                    std::make_shared<compiler::json::OMJsonTokenIter>(metadata.unwrap()));
                 auto c = bld.build();
                 if (c->getMap().count("animation"))
                 {

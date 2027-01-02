@@ -25,6 +25,7 @@
 #include "openminecraft/renderer/common/wrap/om_renderer_temptarget.hpp"
 #include "openminecraft/renderer/common/wrap/voxel/om_renderer_voxel_manager.hpp"
 #include "openminecraft/specs/png/om_png.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #include "openminecraft/vfs/om_vfs_base.hpp"
 #include "openminecraft/world/om_world_chunkmanager.hpp"
 
@@ -371,14 +372,20 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
     tempTarget = new wrap::OMRendererTempTarget(renderer, "world.temp");
     tempTarget->construct(renderer->getExtent());
 
-    sunTex = openminecraft::renderer::common::OMRendererTextureRef(renderer, "world.sun");
-    renderer->registerTexture(sunTex.getTag(), 32, 32, 0, Dim2, R8G8B8A8Srgb);
-    specs::png::OMPngFile f;
-    f.parseBase(vfs::fsfetch("/external/assets/minecraft/textures/environment/celestial/sun.png"));
-    sunTex->updateData(f.fetchData());
-    sunTex->magFilter = Nearest;
-    sunTex->minFilter = Nearest;
-    sunTex->setupSampler();
+    {
+        auto rawfile = vfs::fsapi.fsRead("/external/assets/minecraft/textures/environment/celestial/sun.png");
+        if (rawfile.type == util::Ok)
+        {
+            sunTex = openminecraft::renderer::common::OMRendererTextureRef(renderer, "world.sun");
+            renderer->registerTexture(sunTex.getTag(), 32, 32, 0, Dim2, R8G8B8A8Srgb);
+            specs::png::OMPngFile f;
+            f.parseBase(rawfile.unwrap());
+            sunTex->updateData(f.fetchData());
+            sunTex->magFilter = Nearest;
+            sunTex->minFilter = Nearest;
+            sunTex->setupSampler();
+        }
+    }
 
     moonTex = openminecraft::renderer::common::OMRendererTextureRef(renderer, "world.moon");
     renderer->registerTexture(moonTex.getTag(), 32, 32, 8, 0, Dim2Array, R8G8B8A8Srgb);
@@ -386,9 +393,14 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
     for (auto p : {"new_moon", "waxing_crescent", "first_quarter", "waxing_gibbous", "full_moon", "waning_gibbous",
                    "third_quarter", "waning_crescent"})
     {
+        auto r =
+            vfs::fsapi.fsRead(fmt::format("/external/assets/minecraft/textures/environment/celestial/moon/{}.png", p));
+        if (r.type == util::Err)
+        {
+            continue;
+        }
         specs::png::OMPngFile f;
-        f.parseBase(
-            vfs::fsfetch(fmt::format("/external/assets/minecraft/textures/environment/celestial/moon/{}.png", p)));
+        f.parseBase(r.unwrap());
         moonTex->updateData(f.fetchData(), i);
         ++i;
     }
@@ -396,16 +408,22 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
     moonTex->minFilter = Nearest;
     moonTex->setupSampler();
 
-    cloudTex = openminecraft::renderer::common::OMRendererTextureRef(renderer, "world.cloud");
-    renderer->registerTexture(cloudTex.getTag(), 256, 256, 0, Dim2, R8G8B8A8Srgb);
     specs::png::OMPngFile f2;
-    f2.parseBase(vfs::fsfetch("/external/assets/minecraft/textures/environment/clouds.png"));
-    cloudTex->updateData(f2.fetchData());
-    cloudTex->addressModeU = Repeat;
-    cloudTex->addressModeV = Repeat;
-    cloudTex->magFilter = Nearest;
-    cloudTex->minFilter = Nearest;
-    cloudTex->setupSampler();
+    {
+        auto rawfile = vfs::fsapi.fsRead("/external/assets/minecraft/textures/environment/clouds.png");
+        if (rawfile.type == util::Ok)
+        {
+            cloudTex = openminecraft::renderer::common::OMRendererTextureRef(renderer, "world.cloud");
+            renderer->registerTexture(cloudTex.getTag(), 256, 256, 0, Dim2, R8G8B8A8Srgb);
+            f2.parseBase(rawfile.unwrap());
+            cloudTex->updateData(f2.fetchData());
+            cloudTex->addressModeU = Repeat;
+            cloudTex->addressModeV = Repeat;
+            cloudTex->magFilter = Nearest;
+            cloudTex->minFilter = Nearest;
+            cloudTex->setupSampler();
+        }
+    }
 
     std::vector<bool> stats;
     for (int x = 0; x < 256; ++x)
@@ -418,8 +436,13 @@ OMWorldRenderer::OMWorldRenderer(OMRenderer *renderer, std::shared_ptr<basics::O
 
     {
         auto loadColormap = [&](const char *name, std::array<glm::u8vec3, 256 * 256> &target) -> void {
+            auto r = vfs::fsapi.fsRead(fmt::format("/external/assets/minecraft/textures/colormap/{}.png", name));
+            if (r.type == util::Err)
+            {
+                return;
+            }
             specs::png::OMPngFile f;
-            f.parseBase(vfs::fsfetch(fmt::format("/external/assets/minecraft/textures/colormap/{}.png", name)));
+            f.parseBase(r.unwrap());
 
             if (f.getWidth() != 256 || f.getHeight() != 256)
             {

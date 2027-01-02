@@ -2,6 +2,7 @@
 #include "fmt/format.h"
 #include "openminecraft/binary/om_bin_hash.hpp"
 #include "openminecraft/specs/classfile/om_classfile.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #include "openminecraft/vm/elysia/executor/om_elysia_executor_zero.hpp"
 #include "openminecraft/vm/elysia/interface/om_elysia_interface_defs.hpp"
 #include "openminecraft/vm/elysia/om_elysia_descriptor.hpp"
@@ -224,10 +225,15 @@ auto OMElysiaKlassloader::loadClassWithoutMirror(std::string name, bool special)
         return arrk;
     }
 
-    std::shared_ptr<std::istream> istr = vfs::fsfetch(fmt::format("/jvm/{}.class", name));
-    if (!istr)
+    std::shared_ptr<std::istream> istr = nullptr;
+    auto istrraw = vfs::fsapi.fsRead(fmt::format("/jvm/{}.class", name));
+    if (istrraw.type == util::Err)
     {
         istr = std::make_shared<std::ifstream>(fmt::format("vmstd/out/{}.class", name), std::ios::binary);
+    }
+    else
+    {
+        istr = istrraw.unwrap();
     }
 
     if (!istr->good())

@@ -1,6 +1,7 @@
 #include "openminecraft/compiler/om_compiler_utils.hpp"
 #include "openminecraft/geom/om_font.hpp"
 #include "openminecraft/geom/om_fontset.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #include "yaml-cpp/node/parse.h"
 #include <optional>
 #define NOMINMAX
@@ -122,47 +123,6 @@ auto OMApplication::entry() -> int
             networkSetup(args[2], args[3]);
             goto end;
         }
-        else if (args[1] == "nbt")
-        {
-            specs::nbt::OMNbtReader reader(std::make_shared<std::ifstream>(args[2], std::ios::binary));
-            reader.parse(false);
-            goto end;
-        }
-        else if (args[1] == "json")
-        {
-            compiler::json::OMJsonAstBuilder bld(
-                std::make_shared<compiler::json::OMJsonTokenIter>(std::make_shared<std::ifstream>(args[2])));
-            auto document = bld.build();
-            logger->debug("doc at {}", (void *)document.get());
-            goto end;
-        }
-        else if (args[1] == "zlib")
-        {
-            specs::zlib::OMZLibDeflater def([](uint8_t *data, uint64_t l) {
-                for (int i = 0; i < l; ++i)
-                {
-                    std::cout << std::hex << std::setfill('0') << std::setw(2) << (int)data[i] << " ";
-                }
-                std::cout << std::endl;
-            });
-            def.input(reinterpret_cast<uint8_t *>(const_cast<char *>(args[2].c_str())), args[2].size());
-            def.finish();
-            goto end;
-        }
-        else if (args[1] == "blk")
-        {
-            compiler::json::OMJsonAstBuilder bld(
-                std::make_shared<compiler::json::OMJsonTokenIter>(std::make_shared<specs::zlib::OMZlibInflaterStream>(
-                    vfs::fsfetch("/bootassets/minecraft/blocks.json.zlib"))));
-            auto document = bld.build();
-
-            for (const auto &p : document->getMap())
-            {
-                logger->debug(p.first);
-            }
-
-            goto end;
-        }
         else if (args[1] == "prep")
         {
             try
@@ -172,12 +132,13 @@ auto OMApplication::entry() -> int
                 auto itt = std::make_shared<compiler::gsl::OMGslTokenIter>(
                     iff,
                     [](std::string name) -> std::optional<std::string> {
-                        auto f = vfs::fsfetch("/bootassets/openminecraft-renderer/shaders/" + name);
-                        if (f == nullptr)
+                        auto f = vfs::fsapi.fsRead("/bootassets/openminecraft-renderer/shaders/" + name);
+                        if (f.type == util::Err)
                         {
                             return std::nullopt;
                         }
-                        std::string input((std::istreambuf_iterator<char>(*f)), std::istreambuf_iterator<char>());
+                        std::string input((std::istreambuf_iterator<char>(*f.unwrap())),
+                                          std::istreambuf_iterator<char>());
                         return input;
                     },
                     args[2]);
@@ -195,29 +156,6 @@ auto OMApplication::entry() -> int
                 std::cerr << "  Error code: " << e.get_errorcode() << std::endl;
                 std::cerr << "  Severity: " << e.get_severity() << std::endl;
             }
-            goto end;
-        }
-        else if (args[1] == "pfont")
-        {
-            geom::OMFontSet set;
-            auto iff = std::make_shared<std::ifstream>(args[2]);
-            auto fnt = std::make_shared<geom::OMFont>(*iff);
-
-            set.fontList.push_back(fnt);
-
-            auto shp = set.shape(args[3]);
-
-            auto data = set.compile(shp[0]);
-            std::ofstream ss("test.out");
-            ss.write(reinterpret_cast<char *>(data.data()), sizeof(uint32_t) * data.size());
-            ss.close();
-
-            goto end;
-        }
-        else if (args[1] == "yaml")
-        {
-            auto f = vfs::fsfetch("/bootassets/openminecraft-shell/gui/" + args[2]);
-            auto doc = YAML::LoadAll(*f.get());
             goto end;
         }
         bk = args[1] == "gl" ? OpenGL : Vulkan;

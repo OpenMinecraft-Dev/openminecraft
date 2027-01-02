@@ -13,6 +13,7 @@
 #include "openminecraft/compiler/json/om_compiler_ast_builder_json.hpp"
 #include "openminecraft/compiler/json/om_compiler_ast_json.hpp"
 #include "openminecraft/renderer/common/wrap/voxel/om_renderer_voxel_objects.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #include "openminecraft/vfs/om_vfs_base.hpp"
 
 using namespace openminecraft;
@@ -919,8 +920,12 @@ static auto isNotInteger(std::shared_ptr<json::OMJsonNode> n) -> bool
 auto OMModelPrecompiler::precompile(OMIdentifier name, bool subsitute)
     -> std::shared_ptr<openminecraft::compiler::json::OMJsonNode>
 {
-    auto modelStream = vfs::fsfetch(fmt::format("{}/{}/models/{}.json", root, name.namesp, name.path));
-    json::OMJsonAstBuilder bld(std::make_shared<json::OMJsonTokenIter>(modelStream));
+    auto modelStream = vfs::fsapi.fsRead(fmt::format("{}/{}/models/{}.json", root, name.namesp, name.path));
+    if (modelStream.type == util::Err)
+    {
+        return std::make_shared<json::OMJsonNodeNull>();
+    }
+    json::OMJsonAstBuilder bld(std::make_shared<json::OMJsonTokenIter>(modelStream.unwrap()));
     auto document = bld.build();
 
     if (document->getMap().count("parent"))

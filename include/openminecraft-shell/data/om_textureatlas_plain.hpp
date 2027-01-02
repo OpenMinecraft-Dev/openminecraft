@@ -12,6 +12,7 @@
 #include "openminecraft/renderer/common/om_renderer_object_ref.hpp"
 #include "openminecraft/renderer/om_renderer_layer.hpp"
 #include "openminecraft/specs/png/om_png.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #include "openminecraft/vfs/om_vfs_base.hpp"
 
 using namespace openminecraft;
@@ -43,10 +44,15 @@ class OMTextureAtlasPlain
 
     void addTexture(OMIdentifier i)
     {
-        auto imgraw = vfs::fsfetch(fmt::format("{}/{}/textures/{}.png", root, i.namesp, i.path));
+        auto imgraw = vfs::fsapi.fsRead(fmt::format("{}/{}/textures/{}.png", root, i.namesp, i.path));
+
+        if (imgraw.type == util::Err)
+        {
+            return;
+        }
 
         texFiles[i] = std::make_shared<specs::png::OMPngFile>();
-        texFiles[i]->parseBase(imgraw);
+        texFiles[i]->parseBase(imgraw.unwrap());
 
         const int iw = static_cast<int>(texFiles[i]->getWidth());
         const int ih = static_cast<int>(texFiles[i]->getHeight());

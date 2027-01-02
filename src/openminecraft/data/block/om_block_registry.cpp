@@ -4,6 +4,7 @@
 #include "openminecraft-shell/data/om_identifier.hpp"
 #include "openminecraft/compiler/json/om_compiler_ast_builder_json.hpp"
 #include "openminecraft/specs/zlib/om_zlib_inflaterstream.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #include "openminecraft/vfs/om_vfs_base.hpp"
 #include <memory>
 #include <unordered_map>
@@ -29,8 +30,14 @@ static void registerBlock(OMIdentifier ident, std::shared_ptr<OMBlock> blk)
 
 void registerBlocks()
 {
+    auto rawfile = vfs::fsapi.fsRead("/bootassets/minecraft/blocks.json.zlib");
+    if (rawfile.type == util::Err)
+    {
+        return;
+    }
+
     compiler::json::OMJsonAstBuilder bld(std::make_shared<compiler::json::OMJsonTokenIter>(
-        std::make_shared<specs::zlib::OMZlibInflaterStream>(vfs::fsfetch("/bootassets/minecraft/blocks.json.zlib"))));
+        std::make_shared<specs::zlib::OMZlibInflaterStream>(rawfile.unwrap())));
     auto document = bld.build();
 
     for (const auto &p : document->getMap())

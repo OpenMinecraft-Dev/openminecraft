@@ -4,6 +4,7 @@
 #include "openminecraft-shell/data/block/om_blockstate.hpp"
 #include "openminecraft-shell/data/om_identifier.hpp"
 #include "openminecraft/compiler/json/om_compiler_ast_json.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #include "openminecraft/vfs/om_vfs_base.hpp"
 #include "openminecraft/compiler/json/om_compiler_ast_builder_json.hpp"
 #include <iostream>
@@ -54,8 +55,12 @@ void OMBlockStateResolver::resolve(OMIdentifier ident)
         return;
     }
 
-    auto blockstateStream = vfs::fsfetch(fmt::format("{}/{}/blockstates/{}.json", root, ident.namesp, ident.path));
-    json::OMJsonAstBuilder bld(std::make_shared<json::OMJsonTokenIter>(blockstateStream));
+    auto blockstateStream = vfs::fsapi.fsRead(fmt::format("{}/{}/blockstates/{}.json", root, ident.namesp, ident.path));
+    if (blockstateStream.type == util::Err)
+    {
+        return;
+    }
+    json::OMJsonAstBuilder bld(std::make_shared<json::OMJsonTokenIter>(blockstateStream.unwrap()));
     auto document = bld.build();
 
     if (document->getMap().count("variants"))

@@ -1,6 +1,7 @@
 #include "SDL3/SDL_pixels.h"
 #include "SDL3/SDL_surface.h"
 #include "openminecraft/specs/png/om_png.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #define NOMINMAX
 #include <SDL3/SDL_error.h>
 
@@ -97,8 +98,13 @@ void OMApplication::mainLoop(OMBackend backend)
                      "/bootassets/openminecraft-renderer/shaders");
 
         auto seticon = [&]() {
+            auto iconfile = vfs::fsapi.fsRead("/external/assets/icons/icon_256x256.png");
+            if (iconfile.type == util::Err)
+            {
+                return;
+            }
             specs::png::OMPngFile icon;
-            icon.parseBase(vfs::fsfetch("/external/assets/icons/icon_256x256.png"));
+            icon.parseBase(iconfile.unwrap());
 
             const int iconWidth = icon.getWidth();
             const int iconHeight = icon.getHeight();

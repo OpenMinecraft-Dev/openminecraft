@@ -4,6 +4,7 @@
 #include "openminecraft/compiler/json/om_compiler_tokeniter_json.hpp"
 #include "openminecraft/compiler/om_compiler_tokeniter_exception.hpp"
 #include "openminecraft/log/om_log_common.hpp"
+#include "openminecraft/util/om_util_result.hpp"
 #include "openminecraft/vfs/om_vfs_base.hpp"
 #include <SDL3/SDL_locale.h>
 #include <algorithm>
@@ -54,12 +55,12 @@ void load()
             {
                 auto p = fmt::format("{}/{}/lang/lang.json", rt, mod);
 
-                auto file = vfs::fsfetch(p);
-                if (!file || !file->good())
+                auto file = vfs::fsapi.fsRead(p);
+                if (file.type == util::Err)
                 {
                     logger.warn("Bad module language list file: {}", p);
                 }
-                json::OMJsonAstBuilder bld(std::make_shared<json::OMJsonTokenIter>(file));
+                json::OMJsonAstBuilder bld(std::make_shared<json::OMJsonTokenIter>(file.unwrap()));
                 auto document = bld.build();
 
                 std::vector<std::string> loc;
@@ -77,14 +78,14 @@ void load()
                     }
 
                     auto pr = fmt::format("{}/{}/lang/{}.json", rt, mod, l);
-                    auto fr = vfs::fsfetch(pr);
-                    if (!fr || !fr->good())
+                    auto fr = vfs::fsapi.fsRead(pr);
+                    if (fr.type == util::Err)
                     {
                         logger.warn("Bad module language file: {}", pr);
                         continue;
                     }
 
-                    json::OMJsonAstBuilder bld2(std::make_shared<json::OMJsonTokenIter>(fr));
+                    json::OMJsonAstBuilder bld2(std::make_shared<json::OMJsonTokenIter>(fr.unwrap()));
                     auto ll2 = bld2.build();
 
                     for (auto &p : ll2->getMap())
