@@ -454,6 +454,7 @@ static void runChunkTestGeneration(world::OMChunkManager<16> &manager, std::func
         {
         case util::Ok:
             return block.unwrap();
+        default:
         case util::Err:
             std::fprintf(stderr, "OM_CHUNK_TEST missing state: %s\n", raw.c_str());
             return 0;
@@ -955,6 +956,7 @@ void runTerrainGeneration(world::OMChunkManager<16> &manager, std::atomic<bool> 
                     {
                     case util::Ok:
                         return block.unwrap();
+                    default:
                     case util::Err:
                         return 0u;
                     }

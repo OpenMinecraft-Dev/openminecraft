@@ -77,6 +77,7 @@ auto OMModelPrecompiler::querySkipsRendering(int modelId, int tgmodelId,
     {
     case util::Ok:
         return block.unwrap()->get()->skipsRendering(b, tb, d);
+    default:
     case util::Err:
         return false;
     }
@@ -412,6 +413,7 @@ auto OMModelPrecompiler::queryBlockstateShape(int bsid,
     {
     case util::Ok:
         return block.unwrap()->get()->fetchShape(b.state, shape);
+    default:
     case util::Err:
         return {};
     }

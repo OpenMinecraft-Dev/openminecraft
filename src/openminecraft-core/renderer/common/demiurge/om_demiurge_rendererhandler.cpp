@@ -129,7 +129,7 @@ void OMDemiurgeRendererHandler::recordTask(bool resize)
     {
         return;
     }
-    task->beginDebugTag("demiurgeui_compose_" + name)->target(middleTarget->target());
+    task->target(middleTarget->target())->beginDebugTag("demiurgeui_compose_" + name);
 
     const auto bounds = currentLayerBounds();
     const uint32_t maxLayer = bounds.maxLayer;

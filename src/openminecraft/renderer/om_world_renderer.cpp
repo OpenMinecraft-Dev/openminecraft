@@ -332,6 +332,7 @@ class OMWorldPaletteProvider : public wrap::voxel::OMChunkPaletteProvider
         {
         case util::Ok:
             return biome.unwrap()->get();
+        default:
         case util::Err:
             return nullptr;
         }
