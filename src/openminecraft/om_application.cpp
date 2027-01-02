@@ -158,6 +158,21 @@ auto OMApplication::entry() -> int
             }
             goto end;
         }
+        else if (args[1] == "demiurge")
+        {
+            auto f = vfs::fsapi.fsRead("/bootassets/openminecraft-shell/gui/" + args[2]);
+            if (f.type == util::Err)
+            {
+                logger->error("file not found");
+                goto end;
+            }
+
+            auto doc = YAML::Load(*f.unwrap());
+            auto node = doc[0];
+            logger->debug(node["id"].as<std::string>());
+
+            goto end;
+        }
         bk = args[1] == "gl" ? OpenGL : Vulkan;
     }
 

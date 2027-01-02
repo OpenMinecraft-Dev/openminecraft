@@ -153,7 +153,7 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
 
     auto logPane = std::make_shared<node::container::OMDemiurgeScrollPane>();
     logPane->style("width", OMDemiurgeSize::fill());
-    logPane->style("height", OMDemiurgeSize::fill());
+    logPane->style("height", OMDemiurgeSize::fit());
     logPane->style("flexGrow", 1.0f);
     logPane->style("justifyContent", OMDemiurgeAlign::FlexEnd);
     logPane->setOrientation(node::container::OMDemiurgeScrollPaneOrientation::Vertical);
