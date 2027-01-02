@@ -1169,6 +1169,8 @@ static auto dumpNode(const OMDemiurgeNode &node, int depth, log::OMLogger &logge
     {
         if (child)
         {
+            auto n = node.getChildId(child);
+            logger.info("{}# {}", std::string(static_cast<size_t>(depth + 1) * 2, ' '), n.has_value() ? *n : "(none)");
             dumpNode(*child, depth + 1, logger);
         }
     }

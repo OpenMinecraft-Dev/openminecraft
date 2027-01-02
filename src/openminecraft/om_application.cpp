@@ -169,7 +169,7 @@ auto OMApplication::entry() -> int
             }
 
             demiurge::compiler::OMDemiurgeCompilerYAML yaml(f.unwrap().get());
-            logger->info("{}", reinterpret_cast<void *>(yaml.buildNode().second.get()));
+            yaml.buildNode().second->dumpTree();
 
             goto end;
         }
