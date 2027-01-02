@@ -322,7 +322,7 @@ void OMDemiurgeTextInput::update()
     float lastComposingActivity = 10.0f;
 
     {
-        std::lock_guard<std::mutex> lock(stateMutex);
+        std::scoped_lock lock(stateMutex);
 
         textState = text;
         composingState = composing;
@@ -633,7 +633,7 @@ auto OMDemiurgeTextInput::processMouseDown(float x, float y, uint8_t button) -> 
     }
 
     {
-        std::lock_guard<std::mutex> lock(stateMutex);
+        std::scoped_lock lock(stateMutex);
         caret = caretFromX(clipX + scrollForCaret());
         selectionAnchor = caret;
         selecting = true;
@@ -663,7 +663,7 @@ auto OMDemiurgeTextInput::processMouseMove(float x, float y) -> OMDemiurgeEventR
     }
 
     {
-        std::lock_guard<std::mutex> lock(stateMutex);
+        std::scoped_lock lock(stateMutex);
         caret = caretFromX(clipX + scrollForCaret());
         blinkStart = std::chrono::steady_clock::now();
     }
@@ -693,7 +693,7 @@ auto OMDemiurgeTextInput::processKeyDown(const OMDemiurgeEvent &event) -> OMDemi
     const bool ctrl = (event.modifier & SDL_KMOD_CTRL) != 0;
 
     {
-        std::lock_guard<std::mutex> lock(stateMutex);
+        std::scoped_lock lock(stateMutex);
 
         if (!composing.empty())
         {
@@ -884,7 +884,7 @@ auto OMDemiurgeTextInput::processTextInput(const OMDemiurgeEvent &event) -> OMDe
     bool changed = false;
 
     {
-        std::lock_guard<std::mutex> lock(stateMutex);
+        std::scoped_lock lock(stateMutex);
         composing.clear();
         composingEnded = false;
 
@@ -916,7 +916,7 @@ auto OMDemiurgeTextInput::processTextEditing(const OMDemiurgeEvent &event) -> OM
     bool changed = false;
 
     {
-        std::lock_guard<std::mutex> lock(stateMutex);
+        std::scoped_lock lock(stateMutex);
 
         if (event.text.empty())
         {
@@ -976,7 +976,7 @@ auto OMDemiurgeTextInput::processFocusLost() -> void
 void OMDemiurgeTextInput::setText(const std::string &value)
 {
     {
-        std::lock_guard<std::mutex> lock(stateMutex);
+        std::scoped_lock lock(stateMutex);
         text = value;
         caret = text.size();
         selectionAnchor = caret;
@@ -989,13 +989,13 @@ void OMDemiurgeTextInput::setText(const std::string &value)
 
 void OMDemiurgeTextInput::setPlaceholder(const std::string &value)
 {
-    std::lock_guard<std::mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
     placeholder = value;
 }
 
 auto OMDemiurgeTextInput::getPlaceholder() const -> std::string
 {
-    std::lock_guard<std::mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
     return placeholder;
 }
 
@@ -1033,7 +1033,7 @@ void OMDemiurgeTextInput::setColors(glm::vec4 background, glm::vec4 text, glm::v
 
 void OMDemiurgeTextInput::setDisabled(bool value, bool animate)
 {
-    std::lock_guard<std::mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
 
     if (disabled == value)
     {

@@ -22,7 +22,7 @@ std::optional<openminecraft::renderer::common::demiurge::OMDemiurgeRect> overlay
 auto wheelRegionBlocks(const openminecraft::renderer::common::demiurge::node::container::OMDemiurgeScrollPane *pane,
                        float x, float y) -> bool
 {
-    std::lock_guard<std::mutex> lock(overlayWheelMutex);
+    std::scoped_lock lock(overlayWheelMutex);
 
     if (!overlayWheelRect.has_value() || overlayWheelOwner == pane)
     {
@@ -354,14 +354,14 @@ void OMDemiurgeScrollPane::scrollRectIntoView(const OMDemiurgeRect &rect, bool c
 
 void OMDemiurgeScrollPane::setOverlayWheelRegion(const OMDemiurgeScrollPane *owner, const OMDemiurgeRect &rect)
 {
-    std::lock_guard<std::mutex> lock(overlayWheelMutex);
+    std::scoped_lock lock(overlayWheelMutex);
     overlayWheelOwner = owner;
     overlayWheelRect = rect;
 }
 
 void OMDemiurgeScrollPane::clearOverlayWheelRegion(const OMDemiurgeScrollPane *owner)
 {
-    std::lock_guard<std::mutex> lock(overlayWheelMutex);
+    std::scoped_lock lock(overlayWheelMutex);
 
     if (overlayWheelOwner == owner)
     {

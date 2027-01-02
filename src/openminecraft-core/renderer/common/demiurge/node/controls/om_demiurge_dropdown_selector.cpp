@@ -178,7 +178,7 @@ OMDemiurgeDropDownSelector::OMDemiurgeDropDownSelector(geom::OMFontSet *fontset)
 
 OMDemiurgeDropDownSelector::~OMDemiurgeDropDownSelector()
 {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
     alive->store(false);
 
     if (scrollPane)
@@ -239,7 +239,7 @@ auto OMDemiurgeDropDownSelector::processMouseDown(float, float, uint8_t button) 
     pressStarted = std::chrono::steady_clock::now();
     pressAmount.setTo(1.0f);
 
-    std::lock_guard<std::recursive_mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
 
     // While a popup exists (even if closure is queued), a click always closes;
     // otherwise a click on the backdrop would close and immediately reopen it.
@@ -303,7 +303,7 @@ auto OMDemiurgeDropDownSelector::computePanelRect(const OMDemiurgeRect &bound, c
 
 void OMDemiurgeDropDownSelector::update()
 {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
 
     if (pressing && opened.load() && std::chrono::steady_clock::now() - pressStarted > std::chrono::milliseconds(120))
     {
@@ -315,7 +315,7 @@ void OMDemiurgeDropDownSelector::update()
     const float press = std::clamp(pressAmount.get(), 0.0f, 1.0f);
     glm::vec4 headerColor = glm::mix(normalColor, hoverColor, hover);
     headerColor = glm::mix(headerColor, pressedColor, press);
-    background->style("color", (int)f4ToRgba(headerColor));
+    background->style("color", static_cast<int>(f4ToRgba(headerColor)));
 
     const std::string text =
         selectedIndex >= 0 && selectedIndex < static_cast<int>(items.size()) ? items[selectedIndex] : placeholder;
@@ -522,7 +522,7 @@ void OMDemiurgeDropDownSelector::rebuildPopupContent()
 
 void OMDemiurgeDropDownSelector::open()
 {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
 
     if (disabled.load() || opened.load() || popupLayer)
     {
@@ -596,7 +596,7 @@ void OMDemiurgeDropDownSelector::open()
 
 void OMDemiurgeDropDownSelector::close()
 {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
 
     opened.store(false);
 
@@ -630,7 +630,7 @@ void OMDemiurgeDropDownSelector::close()
                 return;
             }
 
-            std::lock_guard<std::recursive_mutex> lock(stateMutex);
+            std::scoped_lock lock(stateMutex);
 
             if (popupLayer == layer)
             {
@@ -658,7 +658,7 @@ void OMDemiurgeDropDownSelector::close()
 
 void OMDemiurgeDropDownSelector::selectItem(int index)
 {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
 
     if (index < 0 || index >= static_cast<int>(items.size()))
     {
@@ -677,7 +677,7 @@ void OMDemiurgeDropDownSelector::selectItem(int index)
 
 void OMDemiurgeDropDownSelector::setItems(const std::vector<std::string> &values)
 {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
     items = values;
 
     if (selectedIndex >= static_cast<int>(items.size()))
@@ -698,7 +698,7 @@ void OMDemiurgeDropDownSelector::setItems(const std::vector<std::string> &values
 
 void OMDemiurgeDropDownSelector::setSelectedIndex(int index, bool notify)
 {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
     const int next = index >= 0 && index < static_cast<int>(items.size()) ? index : -1;
 
     if (next == selectedIndex)
@@ -716,20 +716,20 @@ void OMDemiurgeDropDownSelector::setSelectedIndex(int index, bool notify)
 
 auto OMDemiurgeDropDownSelector::getSelectedIndex() const -> int
 {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
     return selectedIndex;
 }
 
 auto OMDemiurgeDropDownSelector::getSelectedValue() const -> std::string
 {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
     return selectedIndex >= 0 && selectedIndex < static_cast<int>(items.size()) ? items[selectedIndex] : std::string();
 }
 
 void OMDemiurgeDropDownSelector::setHeaderColors(const glm::vec4 &normal, const glm::vec4 &hovered,
                                                  const glm::vec4 &pressed)
 {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
     normalColor = normal;
     hoverColor = hovered;
     pressedColor = pressed;
@@ -737,19 +737,19 @@ void OMDemiurgeDropDownSelector::setHeaderColors(const glm::vec4 &normal, const 
 
 void OMDemiurgeDropDownSelector::setPlaceholder(const std::string &value)
 {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
     placeholder = value;
 }
 
 void OMDemiurgeDropDownSelector::setOnSelect(std::function<void(int, const std::string &)> handler)
 {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
     onSelect = std::move(handler);
 }
 
 void OMDemiurgeDropDownSelector::setDisabled(bool value, bool)
 {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex);
+    std::scoped_lock lock(stateMutex);
     disabled.store(value);
 
     if (disabled.load())

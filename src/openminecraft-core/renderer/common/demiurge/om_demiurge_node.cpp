@@ -533,7 +533,7 @@ auto OMDemiurgeNode::setChildId(const std::shared_ptr<OMDemiurgeNode> &child, co
         return false;
     }
 
-    std::lock_guard<std::mutex> lock(childIdMutex);
+    std::scoped_lock lock(childIdMutex);
 
     if (id.empty())
     {
@@ -581,7 +581,7 @@ void OMDemiurgeNode::clearChildId(const std::shared_ptr<OMDemiurgeNode> &child)
         return;
     }
 
-    std::lock_guard<std::mutex> lock(childIdMutex);
+    std::scoped_lock lock(childIdMutex);
     auto old = childIdByNode.find(child.get());
 
     if (old != childIdByNode.end())
@@ -598,14 +598,14 @@ auto OMDemiurgeNode::getChildId(const OMDemiurgeNode *child) const -> std::optio
         return std::nullopt;
     }
 
-    std::lock_guard<std::mutex> lock(childIdMutex);
+    std::scoped_lock lock(childIdMutex);
     auto it = childIdByNode.find(child);
     return it == childIdByNode.end() ? std::nullopt : std::optional<std::string>(it->second);
 }
 
 auto OMDemiurgeNode::findChildById(const std::string &id) -> std::shared_ptr<OMDemiurgeNode>
 {
-    std::lock_guard<std::mutex> lock(childIdMutex);
+    std::scoped_lock lock(childIdMutex);
     auto it = childById.find(id);
 
     if (it == childById.end())
@@ -768,7 +768,7 @@ void OMDemiurgeNode::acceptEvent(const OMDemiurgeEvent &event)
 
     if (parent == nullptr && event.isMouse())
     {
-        std::lock_guard<std::mutex> lock(modalMutex);
+        std::scoped_lock lock(modalMutex);
         modal = modalChild.lock();
     }
 

@@ -130,7 +130,7 @@ class OMChunkWriter
     ~OMChunkWriter()
     {
         {
-            std::lock_guard g(mutex);
+            std::scoped_lock g(mutex);
             stopping = true;
         }
         cv.notify_all();
@@ -144,7 +144,7 @@ class OMChunkWriter
     void push(const network::OMProtocolChunkDataAndLight &chunk)
     {
         {
-            std::lock_guard g(mutex);
+            std::scoped_lock g(mutex);
             queue.push_back(chunk);
 
             if (!worker.joinable())

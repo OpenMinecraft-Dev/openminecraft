@@ -53,7 +53,7 @@ OMElysiaHeap::OMElysiaHeap(const char *id, uint64_t maxSize, float expandFactor)
 auto OMElysiaHeap::allocate(uint64_t objLen) -> void *
 {
     objLen = align(objLen);
-    std::lock_guard guard(blockMutex);
+    std::scoped_lock guard(blockMutex);
 beginAlloc:
     auto blk = emptyBlocks;
     while (blk)
@@ -100,7 +100,7 @@ beginAlloc:
 
 void OMElysiaHeap::iterBlocks(std::function<void(OMElysiaHeapBlock *)> f)
 {
-    std::lock_guard guard(blockMutex);
+    std::scoped_lock guard(blockMutex);
 
     auto blk = emptyBlocks;
     while (blk)
@@ -113,7 +113,7 @@ void OMElysiaHeap::iterBlocks(std::function<void(OMElysiaHeapBlock *)> f)
 void OMElysiaHeap::deallocate(void *ptr, uint64_t length)
 {
     length = align(length);
-    std::lock_guard guard(blockMutex);
+    std::scoped_lock guard(blockMutex);
 
     auto rawblk = mem::allocator::tracedCallocElysia(1, sizeof(OMElysiaHeapBlock));
     auto newblk = new (rawblk) OMElysiaHeapBlock;

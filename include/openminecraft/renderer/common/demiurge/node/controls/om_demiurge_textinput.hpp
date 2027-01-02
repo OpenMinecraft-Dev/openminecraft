@@ -39,7 +39,7 @@ class OMDemiurgeTextInput : public OMDemiurgeRectNode, public OMDemiurgeControl
     void setText(const std::string &text);
     auto getText() const -> std::string
     {
-        std::lock_guard<std::mutex> lock(stateMutex);
+        std::scoped_lock lock(stateMutex);
         return text;
     }
     void setPlaceholder(const std::string &placeholder);

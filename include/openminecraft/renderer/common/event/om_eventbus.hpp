@@ -43,7 +43,7 @@ template <typename T, typename S> class OMEventBus
 
                 std::vector<std::function<void(S &)>> hs;
                 {
-                    std::lock_guard<std::mutex> hlock(handlersMtx);
+                    std::scoped_lock hlock(handlersMtx);
                     auto it = handlers.find(e.first);
                     if (it != handlers.end())
                     {
@@ -65,7 +65,7 @@ template <typename T, typename S> class OMEventBus
             {
                 std::vector<std::function<void()>> hs;
                 {
-                    std::lock_guard<std::mutex> hlock(generalHandlersMtx);
+                    std::scoped_lock hlock(generalHandlersMtx);
                     hs = generalHandlers;
                 }
 
@@ -82,7 +82,7 @@ template <typename T, typename S> class OMEventBus
     ~OMEventBus()
     {
         {
-            std::lock_guard<std::mutex> lock(queueMtx);
+            std::scoped_lock lock(queueMtx);
             active = false;
         }
         newEvents.notify_all();
@@ -113,20 +113,20 @@ template <typename T, typename S> class OMEventBus
 
     inline void append(T t, std::function<void(S &)> h)
     {
-        std::lock_guard<std::mutex> lock(handlersMtx);
+        std::scoped_lock lock(handlersMtx);
         handlers[t].emplace_back(std::move(h));
     }
 
     inline void appendGeneral(std::function<void()> h)
     {
-        std::lock_guard<std::mutex> lock(generalHandlersMtx);
+        std::scoped_lock lock(generalHandlersMtx);
         generalHandlers.emplace_back(std::move(h));
     }
 
     inline void handle(T t, S &s)
     {
         {
-            std::lock_guard<std::mutex> lock(queueMtx);
+            std::scoped_lock lock(queueMtx);
             eventQueue.push({std::move(t), s});
         }
         newEvents.notify_one();

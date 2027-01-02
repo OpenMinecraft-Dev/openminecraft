@@ -29,7 +29,7 @@ class OMVoxelCompilerPool
     void compile(int i, bool useCache = false, float distanceSq = 3.4e38f);
     auto pendingCount() -> uint64_t
     {
-        std::lock_guard g(poolMutex);
+        std::scoped_lock g(poolMutex);
         return static_cast<uint64_t>(queuedChunks.size() + visRequests.size());
     }
 
@@ -47,7 +47,7 @@ class OMVoxelCompilerPool
     void requestVisibility(int i);
     void dropCache(int i)
     {
-        std::lock_guard g(bufferMutex);
+        std::scoped_lock g(bufferMutex);
         cached.erase(i);
         cachedOrigin.erase(i);
         cutoutC.erase(i);

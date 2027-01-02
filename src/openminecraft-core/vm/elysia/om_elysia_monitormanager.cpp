@@ -11,7 +11,7 @@ OMElysiaMonitorManager::~OMElysiaMonitorManager() = default;
 
 auto OMElysiaMonitorManager::mutexTryFetch(OMElysiaOop *oop) -> bool
 {
-    std::lock_guard guard(objectMutex);
+    std::scoped_lock guard(objectMutex);
     if (!objects.count(oop))
     {
         objects[oop] = std::make_pair(0, std::make_shared<std::recursive_mutex>());
@@ -22,7 +22,7 @@ auto OMElysiaMonitorManager::mutexTryFetch(OMElysiaOop *oop) -> bool
 }
 void OMElysiaMonitorManager::mutexFetch(OMElysiaOop *oop)
 {
-    std::lock_guard guard(objectMutex);
+    std::scoped_lock guard(objectMutex);
     if (!objects.count(oop))
     {
         objects[oop] = std::make_pair(0, std::make_shared<std::recursive_mutex>());
@@ -33,7 +33,7 @@ void OMElysiaMonitorManager::mutexFetch(OMElysiaOop *oop)
 }
 void OMElysiaMonitorManager::mutexRelease(OMElysiaOop *oop)
 {
-    std::lock_guard guard(objectMutex);
+    std::scoped_lock guard(objectMutex);
     auto mutex = objects[oop].second;
     --objects[oop].first;
     if (!objects[oop].first)

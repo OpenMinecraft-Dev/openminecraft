@@ -140,7 +140,7 @@ class OMDemiurgeNode : public std::enable_shared_from_this<OMDemiurgeNode>
     // overlay popup) are deferred until the frame can safely traverse children.
     void deferAction(std::function<void()> action)
     {
-        std::lock_guard<std::mutex> lock(deferredMutex);
+        std::scoped_lock lock(deferredMutex);
         deferredActions.push_back(std::move(action));
     }
 
@@ -148,7 +148,7 @@ class OMDemiurgeNode : public std::enable_shared_from_this<OMDemiurgeNode>
     {
         std::vector<std::function<void()>> actions;
         {
-            std::lock_guard<std::mutex> lock(deferredMutex);
+            std::scoped_lock lock(deferredMutex);
             actions = std::move(deferredActions);
             deferredActions.clear();
         }
@@ -167,7 +167,7 @@ class OMDemiurgeNode : public std::enable_shared_from_this<OMDemiurgeNode>
     // cannot capture the pointer or steal the mouse-up.
     void setModalChild(const std::shared_ptr<OMDemiurgeNode> &child)
     {
-        std::lock_guard<std::mutex> lock(modalMutex);
+        std::scoped_lock lock(modalMutex);
         modalStack.erase(std::remove_if(modalStack.begin(), modalStack.end(),
                                         [&](const std::weak_ptr<OMDemiurgeNode> &item) {
                                             auto current = item.lock();
@@ -185,14 +185,14 @@ class OMDemiurgeNode : public std::enable_shared_from_this<OMDemiurgeNode>
 
     auto hasModalChild() -> bool
     {
-        std::lock_guard<std::mutex> lock(modalMutex);
+        std::scoped_lock lock(modalMutex);
         promoteModalChild();
         return !modalChild.expired();
     }
 
     auto modalIndex(const OMDemiurgeNode *child) -> int
     {
-        std::lock_guard<std::mutex> lock(modalMutex);
+        std::scoped_lock lock(modalMutex);
 
         for (size_t i = 0; i < modalStack.size(); ++i)
         {
@@ -214,7 +214,7 @@ class OMDemiurgeNode : public std::enable_shared_from_this<OMDemiurgeNode>
 
     void clearModalChild(const std::shared_ptr<OMDemiurgeNode> &child)
     {
-        std::lock_guard<std::mutex> lock(modalMutex);
+        std::scoped_lock lock(modalMutex);
         modalStack.erase(std::remove_if(modalStack.begin(), modalStack.end(),
                                         [&](const std::weak_ptr<OMDemiurgeNode> &item) {
                                             auto current = item.lock();

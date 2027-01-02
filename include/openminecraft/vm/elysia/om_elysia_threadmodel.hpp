@@ -84,14 +84,14 @@ class OMElysiaThread
 
     void registerThread()
     {
-        std::lock_guard lg(mapMutex);
+        std::scoped_lock lg(mapMutex);
 
         threadMap[std::this_thread::get_id()] = this;
     }
 
     ~OMElysiaThread()
     {
-        std::lock_guard lg(mapMutex);
+        std::scoped_lock lg(mapMutex);
         cleaner();
         threadMap.erase(std::this_thread::get_id());
     }

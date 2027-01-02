@@ -54,7 +54,7 @@ OMRendererShaderCompiler::OMRendererShaderCompiler() : logger("OMRendererShaderC
                 }
 
                 {
-                    std::lock_guard<std::mutex> lock(queueLock);
+                    std::scoped_lock lock(queueLock);
                     results[queued.id] = target;
                 }
 
@@ -77,7 +77,7 @@ void OMRendererShaderCompiler::stop()
     }
 
     {
-        std::lock_guard<std::mutex> lock(queueLock);
+        std::scoped_lock lock(queueLock);
         available.store(false);
         while (!shaderQueue.empty())
         {
@@ -101,13 +101,13 @@ void OMRendererShaderCompiler::stop()
     }
     compilerPool.clear();
 
-    std::lock_guard<std::mutex> lock(queueLock);
+    std::scoped_lock lock(queueLock);
     results.clear();
 }
 
 void OMRendererShaderCompiler::install(std::shared_ptr<OMRendererShaderCompilerBackend> backend)
 {
-    std::lock_guard<std::mutex> lock(queueLock);
+    std::scoped_lock lock(queueLock);
     backends.push_back(backend);
 }
 
@@ -116,7 +116,7 @@ auto OMRendererShaderCompiler::addCompileTask(std::shared_ptr<OMShader> shader) 
     int id = ++countTotal;
 
     {
-        std::lock_guard<std::mutex> lock(queueLock);
+        std::scoped_lock lock(queueLock);
         shaderQueue.push({shader, id});
     }
     queueCv.notify_one();
@@ -125,7 +125,7 @@ auto OMRendererShaderCompiler::addCompileTask(std::shared_ptr<OMShader> shader) 
 }
 auto OMRendererShaderCompiler::getResult(int source) -> std::shared_ptr<OMShader>
 {
-    std::lock_guard<std::mutex> lock(queueLock);
+    std::scoped_lock lock(queueLock);
     auto it = results.find(source);
     return it == results.end() ? nullptr : it->second;
 }

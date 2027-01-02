@@ -163,7 +163,7 @@ OMVoxelCompilerPool::OMVoxelCompilerPool(world::OMChunkManager<16> &manager, OMV
 
                             const uint64_t vis = compiler.computeVisibility(*visChunk, visAccessor);
 
-                            std::lock_guard<std::mutex> g(bufferMutex);
+                            std::scoped_lock g(bufferMutex);
                             visC[next] = vis;
                             visPending[next] = {visOrigin, vis};
                         }
@@ -259,7 +259,7 @@ OMVoxelCompilerPool::OMVoxelCompilerPool(world::OMChunkManager<16> &manager, OMV
                 if (cnk && cnk->isEmpty())
                 {
                     // Defensive: empty chunks are not compiled; write empty results (no blocks used)
-                    std::lock_guard<std::mutex> g(bufferMutex);
+                    std::scoped_lock g(bufferMutex);
                     cached[next] = true;
                     cachedOrigin[next] = {cnk->chunkx, cnk->chunky, cnk->chunkz};
                     cutout[next].clear();
@@ -288,7 +288,7 @@ OMVoxelCompilerPool::OMVoxelCompilerPool(world::OMChunkManager<16> &manager, OMV
                     // heap.
                     bool cacheHit = false;
                     {
-                        std::lock_guard<std::mutex> g(bufferMutex);
+                        std::scoped_lock g(bufferMutex);
 
                         auto cachedOriginIt = cachedOrigin.find(next);
                         const bool sameChunk = cachedOriginIt != cachedOrigin.end() && cachedOriginIt->second == origin;
@@ -362,7 +362,7 @@ void OMVoxelCompilerPool::upload(OMVoxelLayer<OMVoxel> *cutout, OMVoxelLayer<OMV
                                  const std::function<void(int, world::OMChunkIndex, uint64_t)> &visSink,
                                  const std::function<void(int)> &uploadSink)
 {
-    std::lock_guard g(bufferMutex);
+    std::scoped_lock g(bufferMutex);
 
     if (visSink)
     {
@@ -427,7 +427,7 @@ void OMVoxelCompilerPool::upload(OMVoxelLayer<OMVoxel> *cutout, OMVoxelLayer<OMV
 
 void OMVoxelCompilerPool::requestVisibility(int i)
 {
-    std::lock_guard g(poolMutex);
+    std::scoped_lock g(poolMutex);
 
     if (!visQueued.insert(i).second)
     {
@@ -439,7 +439,7 @@ void OMVoxelCompilerPool::requestVisibility(int i)
 
 void OMVoxelCompilerPool::compile(int i, bool useCache, float distanceSq)
 {
-    std::lock_guard g(poolMutex);
+    std::scoped_lock g(poolMutex);
 
     auto queuedIt = queuedIndex.find(i);
     if (queuedIt != queuedIndex.end())
