@@ -172,8 +172,6 @@ OMDebugRenderer::OMDebugRenderer(OMRenderer *renderer, openminecraft::renderer::
             ->mount(std::make_shared<node::OMDemiurgePane>()
                         ->style({
                             {"position", OMDemiurgePosition::Absolute},
-                            {"top", 0_px},
-                            {"left", 0_px},
                             {"width", OMDemiurgeSize::fill()},
                             {"height", OMDemiurgeSize::fill()},
                             {"justifyContent", OMDemiurgeAlign::Center},

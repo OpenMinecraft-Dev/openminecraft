@@ -1,0 +1,285 @@
+- id: root
+  type: OMDemiurgePane
+  children:
+    - id: crosshair_parent
+      type: OMDemiurgePane
+      style: 
+        position: absolute
+        width: fill
+        height: fill
+        justifyContent: center
+        alignItems: center
+      children:
+        - id: crosshair
+          type: OMDemiurgeSvgNode
+          style:
+            width: 18px
+            height: 18px
+            svgSize: [16px, 16px]
+            svgPath: "M 7 0 H 9 V 7 H 16 V 9 H 9 V 16 H 7 V 9 H 0 V 7 H 7 Z"
+            color: "#ffffffff"
+            factor: 0.08
+    - id: debuginfo_parent
+      type: OMDemiurgePane
+      style:
+        position: absolute
+        flexDirection: row
+        justifyContent: spaceBetween
+        width: fill
+        height: fill
+        alignItems: flexStart
+      children:
+        - id: leftpanel
+          type: OMDemiurgePane
+          style:
+            flexDirection: column
+            width: fit
+            height: fit
+            alignItems: flexStart
+        - id: rightpanel
+          type: OMDemiurgePane
+          style:
+            flexDirection: column
+            width: fit
+            height: fit
+            alignItems: flexEnd
+          children:
+            - id: basicinfo_panel
+              type: OMDemiurgeRectNode
+              style:
+                color: "#2c2c3433"
+                flexDirection: column
+                flexGap: 5px
+                width: fit
+                height: fit
+                radius: [5, 5, 5, 5]
+                margin:
+                  size: [10, 10, 10, 10]
+                border:
+                  edgeInsets: [10, 10, 10, 10]
+                alignItems: flexEnd
+              children:
+                - id: title
+                  type: OMDemiurgeLabel
+                  style:
+                    color: "#00d4ffff"
+                    text: Basics
+                    textHeight: 16
+                - id: fps
+                  type: OMDemiurgeLabel
+                  style:
+                    color: "#ffffffff"
+                    text: ""
+                    textHeight: 14
+                - id: position
+                  type: OMDemiurgeLabel
+                  style:
+                    color: "#ffffffff"
+                    text: ""
+                    textHeight: 14
+                - id: pov
+                  type: OMDemiurgeLabel
+                  style:
+                    color: "#ffffffff"
+                    text: ""
+                    textHeight: 14
+                - id: tick
+                  type: OMDemiurgeLabel
+                  style:
+                    color: "#ffffffff"
+                    text: ""
+                    textHeight: 14
+            - id: chunkstats_panel
+              type: OMDemiurgeRectNode
+              style:
+                color: "#2c2c3433"
+                flexDirection: column
+                flexGap: 5px
+                width: fit
+                height: fit
+                radius: [5, 5, 5, 5]
+                margin:
+                  size: [10, 10, 10, 10]
+                border:
+                  edgeInsets: [10, 10, 10, 10]
+                alignItems: flexEnd
+              children:
+                - id: title
+                  type: OMDemiurgeLabel
+                  style:
+                    color: "#00d4ffff"
+                    text: "Chunk stats"
+                    textHeight: 16
+                - id: chunk_info
+                  type: OMDemiurgeLabel
+                  style:
+                    color: "#ffcccccc"
+                    text: "-- chunks / -- rendered"
+                    textHeight: 14
+                - id: compiler_queue_info
+                  type: OMDemiurgeLabel
+                  style:
+                    color: "#ffcccccc"
+                    text: "Compiler queue: --"
+                    textHeight: 14
+                - id: vertex_state
+                  type: OMDemiurgePane
+                  style:
+                    flexDirection: row
+                    alignItems: center
+                    flexGap: 6px
+                  children:
+                    - id: state
+                      type: OMDemiurgeLabel
+                      style:
+                        color: "#ffffffff"
+                        text: ""
+                        textHeight: 14
+                    - id: percent
+                      type: OMDemiurgeLabel
+                      style:
+                        color: "#ff55ff55"
+                        text: "(--)"
+                        textHeight: 14
+                - id: vertex_complex_state
+                  type: OMDemiurgePane
+                  style:
+                    flexDirection: row
+                    alignItems: center
+                    flexGap: 6px
+                  children:
+                    - id: state
+                      type: OMDemiurgeLabel
+                      style:
+                        color: "#ffffffff"
+                        text: ""
+                        textHeight: 14
+                    - id: percent
+                      type: OMDemiurgeLabel
+                      style:
+                        color: "#ff55ff55"
+                        text: "(--)"
+                        textHeight: 14
+                - id: fluid_state
+                  type: OMDemiurgePane
+                  style:
+                    flexDirection: row
+                    alignItems: center
+                    flexGap: 6px
+                  children:
+                    - id: state
+                      type: OMDemiurgeLabel
+                      style:
+                        color: "#ffffffff"
+                        text: ""
+                        textHeight: 14
+                    - id: percent
+                      type: OMDemiurgeLabel
+                      style:
+                        color: "#ff55ff55"
+                        text: "(--)"
+                        textHeight: 14
+                - id: translucent_vertex_state
+                  type: OMDemiurgePane
+                  style:
+                    flexDirection: row
+                    alignItems: center
+                    flexGap: 6px
+                  children:
+                    - id: state
+                      type: OMDemiurgeLabel
+                      style:
+                        color: "#ffffffff"
+                        text: ""
+                        textHeight: 14
+                    - id: percent
+                      type: OMDemiurgeLabel
+                      style:
+                        color: "#ff55ff55"
+                        text: "(--)"
+                        textHeight: 14
+                - id: translucent_vertex_complex_state
+                  type: OMDemiurgePane
+                  style:
+                    flexDirection: row
+                    alignItems: center
+                    flexGap: 6px
+                  children:
+                    - id: state
+                      type: OMDemiurgeLabel
+                      style:
+                        color: "#ffffffff"
+                        text: ""
+                        textHeight: 14
+                    - id: percent
+                      type: OMDemiurgeLabel
+                      style:
+                        color: "#ff55ff55"
+                        text: "(--)"
+                        textHeight: 14
+                - id: translucent_fluid_state
+                  type: OMDemiurgePane
+                  style:
+                    flexDirection: row
+                    alignItems: center
+                    flexGap: 6px
+                  children:
+                    - id: state
+                      type: OMDemiurgeLabel
+                      style:
+                        color: "#ffffffff"
+                        text: ""
+                        textHeight: 14
+                    - id: percent
+                      type: OMDemiurgeLabel
+                      style:
+                        color: "#ff55ff55"
+                        text: "(--)"
+                        textHeight: 14
+    - id: cmdinput_parent
+      type: OMDemiurgePane
+      style:
+        position: absolute
+        flexDirection: column
+        width: fill
+        height: fill
+        justifyContent: flexEnd
+        alignItems: center
+      children:
+        - id: logPane
+          type: OMDemiurgeScrollPane
+          style:
+            width: fill
+            height: fill
+            flexGrow: 1.0
+            justifyContent: flexEnd
+          orientation: vertical
+          contentStretch: true
+          stickToBottom: true
+          content:
+            type: OMDemiurgeTextSdfMultilineNode
+            style:
+              color: "#ffffffff"
+              textHeight: 14
+              wrap: true
+        - id: cmdinput_container
+          type: OMDEmiurgePane
+          style:
+            flexDirection: row
+            width: fit
+            height: fit
+            justifyContent: center
+            alignItems: flexEnd
+          children:
+            - id: cmdinput
+              type: OMDemiurgeTextInput
+              style:
+                width: 80%
+                height: 35px
+                color: "#ffffffff"
+                factor: 0.08
+            - id: cmdinput_exec
+              type: OMDemiurgeIconButton
+              style:
+                svgPath: "M 14 11 L 9 4 L 4 11 L 7 11 L 7 13 L 11 13 L 11 11 Z"
+                svgSize: [14, 14]
