@@ -1,27 +1,18 @@
 #include "openminecraft/compiler/om_compiler_utils.hpp"
 #include "openminecraft/geom/om_font.hpp"
-#include "openminecraft/geom/om_font_outline.hpp"
 #include "openminecraft/geom/om_fontset.hpp"
+#include "yaml-cpp/node/parse.h"
 #include <optional>
 #define NOMINMAX
 #include <SDL3/SDL_error.h>
 
-#include "SDL3/SDL_events.h"
-#include "SDL3/SDL_mouse.h"
-#include "glm/ext/vector_float3.hpp"
 #include "openminecraft-shell/data/biome/om_biome_registry.hpp"
 #include "openminecraft-shell/data/block/om_block_registry.hpp"
 #include "openminecraft-shell/data/block/om_blockstate_registry.hpp"
-#include "openminecraft-shell/data/om_identifier.hpp"
-#include "openminecraft-shell/renderer/om_compose_renderer.hpp"
-#include "openminecraft-shell/renderer/om_surface_renderer.hpp"
 #include "openminecraft/i18n/om_i18n_res.hpp"
 #include "openminecraft/log/om_log_common.hpp"
 #include "openminecraft/log/om_log_threadname.hpp"
 #include "openminecraft/mem/om_mem_allocator.hpp"
-#include "openminecraft/renderer/common/basics/om_camera.hpp"
-#include "openminecraft/renderer/common/om_renderer_pipeline.hpp"
-#include "openminecraft/renderer/om_renderer_exception.hpp"
 #include "openminecraft/renderer/om_renderer_window.hpp"
 #include "openminecraft/specs/nbt/om_nbt_reader.hpp"
 #include "openminecraft/specs/zlib/om_zlib_deflate.hpp"
@@ -31,12 +22,7 @@
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_video.h>
-#include <algorithm>
-#include <array>
 #include <boost/stacktrace/stacktrace.hpp>
-#include "openminecraft/renderer/common/event/om_eventbus.hpp"
-#include "openminecraft/renderer/common/event/om_eventbus_wrap.hpp"
-#include <chrono>
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -65,60 +51,14 @@
 
 #include "openminecraft/compiler/gsl/om_compiler_tokeniter_gsl.hpp"
 
+#include "yaml-cpp/yaml.h"
+
 using namespace openminecraft;
 using namespace openminecraft::renderer::common;
 using namespace openminecraft::renderer;
 
 namespace openminecraft::shell
 {
-struct MyPreprocessingHooks : boost::wave::context_policies::default_preprocessing_hooks
-{
-    MyPreprocessingHooks() = default;
-
-    template <typename ContextT>
-    auto locate_include_file(ContextT &ctx, std::string &file_path, bool is_system, char const *current_name,
-                             std::string &dir_path, std::string &native_name) -> bool
-    {
-        if (vfs::fsfetch("/bootassets/openminecraft-renderer/shaders/" + file_path))
-        {
-            native_name = file_path;
-            dir_path = "";
-            return true;
-        }
-
-        return false;
-    }
-};
-
-std::vector<std::string> storage;
-class memory_input_policy
-{
-  public:
-    template <typename IterContext> class inner
-    {
-      public:
-        template <typename Position>
-        void init_iterators(IterContext &iter_ctx, Position const &act_pos, boost::wave::language_support language)
-        {
-            using iterator_type = typename IterContext::iterator_type;
-
-            const std::string &id = std::string(iter_ctx.filename.c_str());
-            auto pth = "/bootassets/openminecraft-renderer/shaders/" + id;
-            auto istr = vfs::fsfetch(pth);
-
-            auto cnt = compiler::readOnce(istr.get());
-            std::string data(cnt.begin(), cnt.end());
-
-            storage.emplace_back(data);
-
-            auto &content = storage.back();
-            iter_ctx.first =
-                typename IterContext::iterator_type(content.begin(), content.end(), Position(pth.c_str()), language);
-            iter_ctx.last = typename IterContext::iterator_type();
-        }
-    };
-};
-
 OMApplication::OMApplication(std::vector<std::string> args) : logger("OMApplication", this), args(args)
 {
 }
@@ -272,6 +212,12 @@ auto OMApplication::entry() -> int
             ss.write(reinterpret_cast<char *>(data.data()), sizeof(uint32_t) * data.size());
             ss.close();
 
+            goto end;
+        }
+        else if (args[1] == "yaml")
+        {
+            auto f = vfs::fsfetch("/bootassets/openminecraft-shell/gui/" + args[2]);
+            auto doc = YAML::LoadAll(*f.get());
             goto end;
         }
         bk = args[1] == "gl" ? OpenGL : Vulkan;

@@ -119,6 +119,7 @@ add_requires(
 	"libffi",
 	"libsdl3",
 	"yoga",
+	"yaml-cpp",
 	{ system = false }
 )
 add_requires("boost", { system = false, configs = { stacktrace = true, asio = true, wave = true, thread = true, system = true, filesystem = true } })

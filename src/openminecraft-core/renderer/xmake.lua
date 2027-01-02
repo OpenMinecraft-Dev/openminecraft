@@ -11,7 +11,8 @@ add_packages(
 	"libsdl3",
 	"opengl-headers",
 	"yoga",
-	"harfbuzz"
+	"harfbuzz",
+	"yaml-cpp"
 )
 add_files("**.cpp")
 add_includedirs(path.join(os.projectdir(), "include"))

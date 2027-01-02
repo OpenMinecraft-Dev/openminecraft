@@ -30,6 +30,7 @@ add_packages(
 	"libsdl3",
 	"zlib",
 	"yoga",
+	"yaml-cpp",
 	{ system = false }
 )
 
